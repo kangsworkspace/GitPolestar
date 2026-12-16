@@ -6,7 +6,7 @@ import { hasWip } from '../rows'
 import { useStore, WIP, type Tab } from '../store'
 import { Icon, type IconName } from './Icon'
 import { abortAction, askAbort, useConflict } from '../conflict'
-import type { ConflictState } from '@shared/conflict'
+import { opWord, type ConflictState } from '@shared/conflict'
 import { shortHome } from '@shared/home'
 import { t } from '@shared/i18n'
 import { usePr } from '../pr'
@@ -14,6 +14,7 @@ import { useAccount } from '../account'
 import { canPublish, publishLabel, startPublish } from '../publish'
 import { switchToRef } from '../menus'
 import { hiddenSlots, moreItems, nextHidden, type MoreEntry, type ToolSlot } from '../toolbarFit'
+import { term } from './Term'
 
 export type ToolOp = 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'pop'
 
@@ -130,9 +131,9 @@ export function whereLabel(
   const branch = head?.branch ?? (head?.hash ? head.hash.slice(0, 7) : '—')
   if (c?.op === 'rebase') {
     const step = c.step ? ` ${c.step.n}/${c.step.m}` : ''
-    return { name: c.mine.name, op: `rebase${step}`, title: `rebase${c.step ? ` ${c.step.n}/${c.step.m}` : ''} · ${c.mine.name}` }
+    return { name: c.mine.name, op: `${t('cmd.op.rebase')}${step}`, title: `${t('cmd.op.rebase')}${step} · ${c.mine.name}` }
   }
-  if (c && c.op !== 'stash') return { name: branch, op: t('toolbar.where.op', { op: c.op }), title: t('toolbar.where.stopped', { op: c.op }) }
+  if (c && c.op !== 'stash') return { name: branch, op: t('toolbar.where.op', { op: opWord(c.op) }), title: t('toolbar.where.stopped', { op: opWord(c.op) }) }
   return { name: head?.detached ? t('toolbar.where.detached', { hash: branch }) : branch }
 }
 
@@ -232,7 +233,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     const act = x.action ?? (x.line ? ({ kind: 'push', remote: 'origin', branch: head?.branch ?? 'HEAD', setUpstream: true } as const) : null)
     const lock = blockedBy(act, rules)
     const cmd = x.line ?? preview(x.action, x.fallback)
-    const tip = x.off ? `${x.label} — ${x.off}` : lock ? `${x.label} — ${lock}` : `${x.label} (${x.key})`
+    const tip = x.off ? `${x.label} — ${x.off}` : lock ? `${x.label} — ${lock}` : x.label.endsWith(')') ? `${x.label} · ${x.key}` : `${x.label} (${x.key})`
     const line = x.off ? `${cmd}  · ${x.off}` : lock ? t('toolbar.notRun', { cmd, why: lock }) : cmd
     const badge = x.op === 'push' && !x.off && st?.ahead ? st.ahead : x.op === 'pop' && !x.off ? (tab.refs?.stashes?.length ?? 0) : 0
     return (
@@ -249,7 +250,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
         onClick={() => runTool(tab, x.op)}
       >
         <Icon name={x.icon} />
-        <span className="tl">{x.label}</span>
+        <span className="tl">{term(x.label, true)}</span>
         {badge > 0 && <span className={x.op === 'push' ? 'bd go' : 'bd'}>{badge}</span>}
         {lock && <Icon name="lock" small className="lk" />}
       </button>
@@ -298,7 +299,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
           onClick={() => void reload(tab.root)}
         >
           <Icon name="reload" />
-          <span className="tl">{t('toolbar.reload')}</span>
+          <span className="tl">{term(t('toolbar.reload'), true)}</span>
         </button>
       </span>}
       <span className="tsp" />
@@ -438,7 +439,7 @@ function UndoButton(p: { tab: Tab; busy: boolean; onAsk: () => void; show: (c: s
         onClick={() => !off && !p.busy && p.onAsk()}
       >
         <Icon name="undo" />
-        <span className="tl">{t('toolbar.undo')}</span>
+        <span className="tl">{term(t('toolbar.undo'), true)}</span>
       </button>
     </span>
   )

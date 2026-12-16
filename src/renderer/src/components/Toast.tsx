@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { t } from '@shared/i18n'
+import { plain, t } from '@shared/i18n'
 import { motionInfo } from '@shared/motion'
 import { useStore, type Tab } from '../store'
 import { Icon } from './Icon'
@@ -53,7 +53,7 @@ function FxCue({ tab }: { tab: Tab }) {
   return (
     <div className="fxcue" role="status" aria-live="polite" data-fx={fx.kind}>
       <Motion key={fx.at} kind={fx.kind} size="xs" />
-      <span className="t">{motionInfo(fx.kind).git}</span>
+      <span className="t">{plain(motionInfo(fx.kind).git)}</span>
     </div>
   )
 }

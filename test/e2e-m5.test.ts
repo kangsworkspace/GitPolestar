@@ -100,8 +100,8 @@ describe.skipIf(!run)('Electron flow — M5 (⌘K · 툴바 넘침 · 끌어 놓
     await expect.poll(() => page.locator('.tb-more').count(), { timeout: 5000 }).toBe(1)
     await expect.poll(inside, { timeout: 5000 }).toBe(true)
     // 새로고침 leaves first; Fetch · Pull · Push · Undo stay. No remote here: Push's place is the longer 「GitHub에 올리기」.
-    expect(await tools.getByRole('button', { name: '새로고침', exact: true }).count()).toBe(0)
-    for (const name of ['Fetch', 'Pull', 'GitHub에 올리기', 'Undo']) expect(await tools.getByRole('button', { name, exact: true }).count()).toBe(1)
+    expect(await tools.getByRole('button', { name: '새로고침 (Refresh)', exact: true }).count()).toBe(0)
+    for (const name of ['원격 확인 (Fetch)', '내려받기 (Pull)', 'GitHub에 올리기', '실행 취소 (Undo)']) expect(await tools.getByRole('button', { name, exact: true }).count()).toBe(1)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 600))
     await expect.poll(inside, { timeout: 5000 }).toBe(true)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1500, 820))
@@ -161,7 +161,7 @@ describe.skipIf(!run)('Electron flow — M5 (⌘K · 툴바 넘침 · 끌어 놓
       const t = (globalThis as { __tailTray?: { items(): { label?: string }[] } }).__tailTray
       return t ? t.items().map((i) => i.label ?? '—') : null
     })
-    expect(labels).toEqual(['shop-web', '—', 'Fetch', '—', 'GitPolestar 열기', '종료'])
+    expect(labels).toEqual(['shop-web', '—', '원격 확인 (Fetch)', '—', 'GitPolestar 열기', '종료'])
     // The icon is really in the menu bar (the frames were made from the template PNG).
     const frame = await app.evaluate(() => (globalThis as { __tailTray?: { frameNow(): string | null } }).__tailTray?.frameNow() ?? null)
     expect(frame).toBe('plain')
@@ -173,7 +173,7 @@ describe.skipIf(!run)('Electron flow — M5 (⌘K · 툴바 넘침 · 끌어 놓
     await sheet.waitFor({ timeout: 5000 })
     await sheet.getByRole('button', { name: '일반' }).click()
     await expect.poll(() => sheet.getByTestId('git-version').textContent(), { timeout: 5000 }).toMatch(/^git version/)
-    await sheet.getByRole('radiogroup', { name: '앱 기본 자동 fetch' }).getByRole('radio', { name: '15분' }).click()
+    await sheet.getByRole('radiogroup', { name: '앱 기본 자동 원격 확인' }).getByRole('radio', { name: '15분' }).click()
     await expect.poll(() => page.evaluate(() => (window as unknown as { tail: { getSettings(): Promise<{ autoFetchMinutes: number }> } }).tail.getSettings().then((s) => s.autoFetchMinutes)), { timeout: 3000 }).toBe(15)
     await page.keyboard.press('Escape')
   })

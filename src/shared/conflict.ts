@@ -46,8 +46,7 @@ export function seqOp(op: ConflictOp): 'merge' | 'rebase' | 'cherry-pick' | 'rev
   return op === 'merge' || op === 'rebase' || op === 'cherry-pick' || op === 'revert' ? op : null
 }
 
-/** merge · rebase · … as git calls them; the two without a git word are in src/locales. */
-export const opWord = (op: ConflictOp): string => (op === 'stash' ? t('conflict.op.stash') : op === 'unknown' ? t('conflict.op.unknown') : op)
+export const opWord = (op: ConflictOp): string => (op === 'unknown' ? t('conflict.op.unknown') : t(`cmd.op.${op === 'stash' ? 'pop' : op}`))
 
 /** 「feature/refund 를 main 에 merge 하다가 멈췄습니다」 — the band title. */
 export function conflictTitle(c: ConflictState): string {

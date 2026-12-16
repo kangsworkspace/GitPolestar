@@ -94,7 +94,7 @@ describe('메뉴 막대 (Tray)', () => {
   it('menu: 최근 저장소 · Fetch · 앱 열기 · 종료', () => {
     const items = trayItems({ recent: ['/w/shop-web', '/w/admin'], open: ['/w/shop-web'], busy: false, alert: null }, 'GitPolestar')
     const labels = items.map((i) => ('separator' in i ? '—' : i.label))
-    expect(labels).toEqual(['shop-web', 'admin', '—', 'Fetch', '—', 'GitPolestar 열기', '종료'])
+    expect(labels).toEqual(['shop-web', 'admin', '—', '원격 확인 (Fetch)', '—', 'GitPolestar 열기', '종료'])
   })
   it('Fetch is off with nothing open or while busy; at most 5 recent; the alert comes first', () => {
     const off = trayItems({ recent: [], open: [], busy: false, alert: null }, 'G').find((i) => !('separator' in i) && i.id === 'fetch')
@@ -102,7 +102,7 @@ describe('메뉴 막대 (Tray)', () => {
     const many = trayItems({ recent: Array.from({ length: 9 }, (_, i) => `/r/${i}`), open: ['/a', '/b'], busy: false, alert: 'conflict' }, 'G')
     expect(many.filter((i) => !('separator' in i) && i.id.startsWith('recent:'))).toHaveLength(TRAY_RECENT)
     expect(!('separator' in many[0]) && many[0].label).toBe('충돌로 멈춤')
-    expect(many.some((i) => !('separator' in i) && i.label === 'Fetch · 2개')).toBe(true)
+    expect(many.some((i) => !('separator' in i) && i.label === '원격 확인 (Fetch) · 2개')).toBe(true)
   })
   it('frames: blink while busy, a dot when something stopped', () => {
     expect(trayFrame({ busy: false, alert: false, blink: true })).toBe('plain')

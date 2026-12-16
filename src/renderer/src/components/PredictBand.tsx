@@ -5,6 +5,7 @@ import { preview } from '../actions'
 import { predictCommand, usePredict } from '../predict'
 import { useStore, type Tab } from '../store'
 import { BandArt } from './BandArt'
+import { tx } from './Term'
 
 const kindWords = (k: TargetKind): string => t(`predict.kind.${k}`)
 
@@ -40,7 +41,7 @@ export function PredictBand({ tab, item }: { tab: Tab; item: PredictItem }) {
         <span className="sp" />
         <span className="bx">
           <button className="btn sm pri" onClick={() => void run(tab.root, merge)} {...hover(merge, t('predict.band.resolveNow'))}>
-            {t('predict.band.resolveNow')}
+            {tx('predict.band.resolveNow')}
           </button>
           <button className="btn sm" aria-expanded={open} onClick={() => toggle(tab.root)}>
             {t('predict.band.files')}
@@ -70,7 +71,7 @@ export function PredictBand({ tab, item }: { tab: Tab; item: PredictItem }) {
           </ul>
           <span className="pdalt">
             <button className="btn sm" onClick={() => void run(tab.root, rebase)} {...hover(rebase, t('predict.files.rebase.tip'))}>
-              {t('predict.files.rebase', { head, target: item.target })}
+              {tx('predict.files.rebase', { head, target: item.target })}
             </button>
           </span>
         </div>

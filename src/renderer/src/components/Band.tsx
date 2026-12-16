@@ -14,6 +14,7 @@ import { gapParts, gapWords, needsFetch, pushWay, type PushGap } from '@shared/p
 import { loginFixes } from '@shared/account'
 import { t } from '@shared/i18n'
 import { loginInSettings } from '../account'
+import { tx } from './Term'
 
 /**
  * The band between the toolbar and the list. One at a time:
@@ -220,7 +221,7 @@ function TabBand({ tab, band }: { tab: Tab; band: BandT }) {
               {t('band.switch.carry')}
             </button>
             <button className="btn sm" onClick={() => void run(root, stash, { then: [band.action] })}>
-              {t('band.switch.stash')}
+              {tx('band.switch.stash')}
             </button>
             <button className="btn sm ghost" onClick={close}>
               {t('common.cancel')}
@@ -242,10 +243,10 @@ function TabBand({ tab, band }: { tab: Tab; band: BandT }) {
           <span className="sp" />
           <span className="bx">
             <button className="btn sm pri" autoFocus onClick={() => void run(root, { kind: 'pull', mode: 'merge' })}>
-              {t('band.diverged.merge')}
+              {tx('band.diverged.merge')}
             </button>
             <button className="btn sm" onClick={() => void run(root, { kind: 'pull', mode: 'rebase' })}>
-              {t('band.diverged.rebase')}
+              {tx('band.diverged.rebase')}
             </button>
             <button className="btn sm ghost" onClick={close}>
               {t('common.cancel')}
@@ -317,7 +318,7 @@ function InputBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'input' 
       <span className="sp" />
       <span className="bx">
         <button className="btn sm pri" type="submit" disabled={!can}>
-          {band.what === 'branch' ? t('band.input.createGo') : band.what === 'rename' ? t('band.input.renameGo') : t('stash.do')}
+          {band.what === 'branch' ? t('band.input.createGo') : band.what === 'rename' ? t('band.input.renameGo') : tx('stash.do')}
         </button>
         <button className="btn sm ghost" type="button" onClick={() => setBand(tab.root, undefined)}>
           {t('common.cancel')}
@@ -375,17 +376,17 @@ function FailBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'fail' }>
         <>
           {way === 'fetch' && a?.kind === 'push' && (
             <button className="btn sm pri" onClick={() => void run(root, { kind: 'fetch' }).then(() => setBand(root, { ...band, fetched: true }))}>
-              {t('toolbar.fetch')}
+              {tx('toolbar.fetch')}
             </button>
           )}
           {(way === 'pull' || way === 'none') && push && (
             <button className="btn sm pri" onClick={() => void run(root, { kind: 'pull', mode: 'ff-only' }, { then: [push] })}>
-              {t('band.fail.pullPush')}
+              {tx('band.fail.pullPush')}
             </button>
           )}
           {way === 'force' && force && !blockedBy(force, rules) && (
             <button className="btn sm pri" title="--force-with-lease" onClick={() => void run(root, force)}>
-              {t('band.fail.forcePush')}
+              {tx('band.fail.forcePush')}
             </button>
           )}
           {way === 'terminal' && (
@@ -449,7 +450,7 @@ function FailBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'fail' }>
       if (a)
         buttons = (
         <button className="btn sm pri" onClick={() => void run(root, { kind: 'stash-push', message: t('band.fail.stashMessage', { app: APP_NAME, what: commandFor(a).label }) }, { then: [a] })}>
-          {t('band.fail.stashRetry')}
+          {tx('band.fail.stashRetry')}
         </button>
       )
       break

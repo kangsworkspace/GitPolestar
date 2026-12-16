@@ -12,6 +12,7 @@ import { usePr } from '../pr'
 import { ClashMark } from './Motion'
 import { useClashMap } from '../predict'
 import { clashTitle } from '@shared/predict'
+import { tx } from './Term'
 
 /** Group → the icon each item gets (local items get their lane colour dot instead). */
 const GROUPS: { kind: 'local' | 'remote' | 'tag'; icon: IconName | null }[] = [
@@ -150,7 +151,7 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
         )
       })}
       <section className="sg" data-group="stash">
-        {fold('stash', t('sidebar.stash'), stashes.length)}
+        {fold('stash', tx('sidebar.stash'), stashes.length)}
         {open('stash') && stashes.map((x) => (
           <button
             key={x.hash}

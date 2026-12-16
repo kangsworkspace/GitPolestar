@@ -240,8 +240,8 @@ describe('rules · cancel · slow', () => {
     expect(p.failure?.kind).toBe('blocked')
     expect(f.failure?.kind).toBe('blocked')
     expect(recs.map((r) => [r.blocked, r.args.slice(0, 2)])).toEqual([
-      ['push 금지 저장소', ['push', '--progress']],
-      ['강제 push 금지 저장소', ['push', '--force-with-lease']]
+      ['올리기 금지 저장소', ['push', '--progress']],
+      ['강제 올리기 금지 저장소', ['push', '--force-with-lease']]
     ])
     expect(git(bare, 'rev-parse', 'main').trim()).not.toBe(git(work, 'rev-parse', 'HEAD').trim())
     expect(changed).toEqual([]) // nothing ran, nothing to reload

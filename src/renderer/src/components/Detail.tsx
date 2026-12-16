@@ -12,6 +12,7 @@ import { useConflict } from '../conflict'
 import { DiffView } from './DiffView'
 import { Icon } from './Icon'
 import { WorkStrip } from './WorkStrip'
+import { tx } from './Term'
 
 /** The right pane: the 「바뀐 파일」 strip, then what is selected. */
 export function Detail(p: { tab: Tab; laneCount: number }) {
@@ -191,10 +192,10 @@ function StashDetail(props: { tab: Tab; hash: string; stashRef: string; subject:
       <div className="acts">
         <button className="btn sm pri" onClick={() => void run(tab.root, { kind: 'stash-pop', ref: stashRef })}>
           <Icon name="pop" small />
-          {t('stash.pop')}
+          {tx('stash.pop')}
         </button>
         <button className="btn sm" onClick={() => void run(tab.root, { kind: 'stash-apply', ref: stashRef })}>
-          {t('stash.apply')}
+          {tx('stash.apply')}
         </button>
         <button className="btn sm ghost" onClick={() => stashMenu(tab, stashRef)}>
           {t('detail.more')}

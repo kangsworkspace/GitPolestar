@@ -9,6 +9,7 @@ import { Motion } from './Motion'
 import { AccountSection } from './Account'
 import { motions } from '@shared/motion'
 import type { Probe } from '@shared/types'
+import { term, tx } from './Term'
 
 /**
  * 「설정」 (⌘,): a sheet over the window. Sections are a list: 테마 · 움직임 (M4c — 별자리 움직임
@@ -81,7 +82,7 @@ function GeneralSection() {
         )}
       </label>
       <div className="rsblk" role="radiogroup" aria-label={t('settings.general.fetch.aria')}>
-        <span className="rsl" title={t('settings.general.fetch.tip')}>{t('settings.autoFetch')}</span>
+        <span className="rsl" title={t('settings.general.fetch.tip')}>{tx('settings.autoFetch')}</span>
         <span className="rsseg">
           {FETCH_CHOICES.map((m) => (
             <button key={m} role="radio" aria-checked={fetch === m} className={fetch === m ? 'seg on' : 'seg'} onClick={() => save({ autoFetchMinutes: m })}>
@@ -194,7 +195,7 @@ function RepoSection() {
         <label className="rsck">
           <input type="checkbox" checked={noPush} onChange={(e) => setRules(root, { push: e.target.checked ? false : undefined })} />
           <span title={t('settings.repo.noPush.tip')}>
-            <b>{t('settings.repo.noPush')}</b>
+            <b>{tx('settings.repo.noPush')}</b>
           </span>
         </label>
         <label className="rsck" data-off={noPush || undefined}>
@@ -205,7 +206,7 @@ function RepoSection() {
             onChange={(e) => setRules(root, { forcePush: e.target.checked ? false : undefined })}
           />
           <span title="--force-with-lease">
-            <b>{t('settings.repo.noForce')}</b>
+            <b>{tx('settings.repo.noForce')}</b>
           </span>
         </label>
         <div className="rsblk">
@@ -223,7 +224,7 @@ function RepoSection() {
           />
         </div>
         <div className="rsblk" role="radiogroup" aria-label={t('settings.autoFetch')}>
-          <span className="rsl">{t('settings.autoFetch')}</span>
+          <span className="rsl">{tx('settings.autoFetch')}</span>
           <span className="rsseg">
             <button role="radio" aria-checked={fetch === undefined} className={fetch === undefined ? 'seg on' : 'seg'} onClick={() => setRules(root, { autoFetch: undefined })}>
               {t('settings.repo.fetchDefault', { what: minutes(appFetch) })}
@@ -267,7 +268,7 @@ function MotionSection() {
           <button key={m.kind} className="mvc" title={m.words} onClick={() => setReplay((r) => ({ ...r, [m.kind]: (r[m.kind] ?? 0) + 1 }))}>
             <Motion key={replay[m.kind] ?? 0} kind={m.kind} />
             <span className="mvt">
-              <b>{m.git}</b>
+              <b>{term(m.git)}</b>
             </span>
           </button>
         ))}

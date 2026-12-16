@@ -280,6 +280,16 @@ html[data-tool='stacked'] .tb { flex-direction: column; justify-content: center;
 html[data-tool='stacked'] .tb .bd, html[data-tool='icon'] .tb .bd { position: absolute; top: var(--sp-1); right: var(--sp-1); }
 html[data-tool='stacked'] .tb .lk, html[data-tool='icon'] .tb .lk { position: absolute; bottom: var(--sp-1); right: var(--sp-1); }
 html[data-tool='icon'] .tb .tl { display: none; }
+/* 내려받기 (Pull): git's own word beside the Korean, small and faint — under it in the toolbar (결정 12-16) */
+.tm { white-space: nowrap; }
+.tm .en { font-size: calc(var(--fs-xs) - var(--sp-1) / 2); font-weight: 400; letter-spacing: 0; opacity: 0.68; }
+/* three buttons in one narrow line: the word is in the tooltip */
+.cpanel .hbtn .en { display: none; }
+.tm.under { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+html[data-tool='stacked'] .tm.under { align-items: center; }
+/* one row of icons: a button without the second line (브랜치 · PR) starts at the same height */
+html[data-tool='stacked'] .tools:has(.tm.under) .tb { justify-content: flex-start; padding-top: var(--sp-2); }
+html[lang='ko'] .sth { font-family: var(--sans); }
 html[data-tool='icon'] .tb { width: calc(var(--h-control) + var(--sp-2)); padding: 0; justify-content: center; }
 html[data-tool='icon'] .tb .bd { min-width: calc(var(--sp-6)); height: var(--sp-6); line-height: var(--sp-6); box-shadow: 0 0 0 var(--bw) var(--bg); }
 html[data-tool='text'] .tb > .ic:first-child { display: none; }
@@ -521,11 +531,15 @@ html[data-fx~='scan'] .app::after { content: ''; position: absolute; inset: 0; p
 .dfa { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: 0 var(--sp-3); }
 .dfnote { margin: 0; padding: 0 var(--sp-4); font-size: var(--fs-xs); color: var(--mute); }
 .dpad { padding: var(--sp-4); margin: 0; }
-.dfb { overflow: auto; min-height: 0; }
+.dfb { overflow: auto; min-height: 0; container-type: inline-size; }
 .diffv.wide .dfb { flex: 1; }
 .diffv:not(.wide) .dfb { max-height: calc(var(--rh) * 22); }
 .dft { font: var(--fs-xs) / 1.6 var(--mono); min-width: max-content; width: 100%; }
 .dhk { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) var(--sp-4); color: var(--mute); background: var(--p2); border-top: var(--bw) solid var(--line); border-bottom: var(--bw) solid var(--line); position: sticky; left: 0; }
+/* as wide as what is seen, not as the longest code line: its buttons are always in sight */
+.dhk { width: 100cqw; }
+.dhk > .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dhk .hbtn { flex: none; }
 .dhk .sp { flex: 1; }
 .hbtn { border: var(--bw) solid var(--line); background: var(--p2); color: var(--ink2); font: var(--fs-xs) var(--sans); border-radius: var(--r-sm); padding: 0 var(--sp-3); cursor: pointer; white-space: nowrap; }
 .hbtn.ghost { background: none; }

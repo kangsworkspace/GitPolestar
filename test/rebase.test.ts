@@ -53,7 +53,7 @@ describe('todo model', () => {
     expect(todoProblem(it5)).toBeNull()
     expect(todoProblem([{ ...it5[1] }, it5[0]])).toMatch(/합칠 위 커밋 없음/)
     expect(todoProblem([{ ...it5[4] }, { ...it5[1], op: 'fixup' }, it5[0]])).toMatch(/합칠 위 커밋 없음/) // drop doesn't count
-    expect(todoProblem(it5.map((i) => ({ ...i, op: 'drop' as const })))).toMatch(/reset/)
+    expect(todoProblem(it5.map((i) => ({ ...i, op: 'drop' as const })))).toMatch(/되감기/)
     expect(todoProblem([{ ...it5[3], message: '  ' }])).toMatch(/비어 있음/)
     expect(todoProblem([it5[0], it5[0]])).toMatch(/두 번/)
     expect(todoProblem([{ ...it5[0], hash: '--exec' }])).toMatch(/해시/)
@@ -66,8 +66,8 @@ describe('todo model', () => {
     ])
     expect(moveItem([1, 2, 3, 4], 0, 2)).toEqual([2, 3, 1, 4])
     expect(moveItem([1, 2, 3, 4], 3, 0)).toEqual([4, 1, 2, 3])
-    expect(summary(it5)).toBe('2개를 위 커밋에 합치고 1개의 메시지를 바꾸고 1개를 뺍니다')
-    expect(summary([it5[3], { ...it5[0] }].map((i) => ({ ...i, op: 'pick' as const })), [it5[0].hash, it5[3].hash])).toBe('순서를 바꿉니다')
+    expect(summary(it5)).toBe('2개 합침 · 메시지 1개 바꿈 · 1개 뺌')
+    expect(summary([it5[3], { ...it5[0] }].map((i) => ({ ...i, op: 'pick' as const })), [it5[0].hash, it5[3].hash])).toBe('순서 바꿈')
     expect(isUnchanged(it5.map((i) => ({ ...i, op: 'pick' as const })), it5.map((i) => i.hash))).toBe(true)
   })
 
@@ -78,7 +78,7 @@ describe('todo model', () => {
     expect(spec.sequence).toBe(true)
     expect(spec.editor).toBe(true)
     expect(spec.danger).toContain('커밋 5개를 main(3f1a2b0) 위에')
-    expect(spec.danger).toContain('강제 push')
+    expect(spec.danger).toContain('강제 올리기')
     expect(formatCommand(commandFor({ ...a, base: null }).args)).toBe('git rebase -i --no-autosquash --root')
     expect(() => commandFor({ ...a, items: [] })).toThrow()
   })
@@ -141,7 +141,7 @@ describe('plan', () => {
     git(d, 'switch', '-q', 'main')
     git(d, 'merge', '-q', '--no-edit', 'side')
     const r = await readRebasePlan(d, h['feat: 환불 API'])
-    expect(r.ok && r.value.problem).toMatch(/merge 커밋 1개/)
+    expect(r.ok && r.value.problem).toMatch(/병합 커밋 1개/)
     git(d, 'switch', '-q', '--detach', h['feat: 환불 API'])
     const n = await readRebasePlan(d, side)
     expect(n.ok).toBe(false)
@@ -177,7 +177,7 @@ describe('rebase -i in a temp repository', () => {
     expect(await readConflictState(d)).toBeNull()
     // Undo: back to where it started (reset --keep), one level.
     const u = h1.undoState(d)
-    expect(u && 'entry' in u && u.entry.label).toBe('다시 정리')
+    expect(u && 'entry' in u && u.entry.label).toBe('커밋 정리')
     expect((await h1.undo(d)).ok).toBe(true)
     expect(git(d, 'rev-parse', 'HEAD').trim()).toBe(before)
     await h1.closeAll()
@@ -205,7 +205,7 @@ describe('rebase -i in a temp repository', () => {
     expect(c?.step?.n).toBeGreaterThanOrEqual(1)
     // Undo while stopped = 「그만두기」
     const u = h1.undoState(d)
-    expect(u && 'off' in u && u.off).toMatch(/그만두기/)
+    expect(u && 'off' in u && u.off).toMatch(/중단만 가능/)
     // 1st stop: 「fixup: 오타」 on init (refund.ts isn't there yet) → keep its version (= 2).
     // 2nd stop: 「feat: 환불 API」 adds refund.ts again → a third text (3), so the commit isn't empty.
     const answers = ['export const refund = 2\n', 'export const refund = 3\n']

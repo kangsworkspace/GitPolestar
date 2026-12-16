@@ -62,8 +62,8 @@ describe.skipIf(!run)('Electron flow — 줄 두 번 누르기 · Discard 별가
     await expect.poll(() => row('feat: 메일').locator('.chip.head').count(), { timeout: 10000 }).toBe(1)
   })
 
-  it('a commit without a branch asks: 「이 커밋 체크아웃」 from the menu', async () => {
-    await pickMenu(app, '이 커밋 체크아웃', () => message('chore: 시작').dblclick())
+  it('a commit without a branch asks: 「이 커밋으로 전환」 from the menu', async () => {
+    await pickMenu(app, '이 커밋으로 전환', () => message('chore: 시작').dblclick())
     await expect.poll(branch, { timeout: 10000 }).toBe('HEAD')
     await expect.poll(() => row('chore: 시작').locator('.chip.head').count(), { timeout: 10000 }).toBe(1)
     await message('feat: 결제').dblclick()
@@ -73,23 +73,23 @@ describe.skipIf(!run)('Electron flow — 줄 두 번 누르기 · Discard 별가
   it('Discard: hover fades the row with a little dust; leaving puts it back', async () => {
     writeFileSync(join(repo, 'cart.ts'), 'export const a = 2\n')
     writeFileSync(join(repo, 'pay.ts'), 'export const p = 2\n')
-    await page.getByRole('button', { name: '새로고침', exact: true }).click()
+    await page.getByRole('button', { name: '새로고침 (Refresh)', exact: true }).click()
     await page.getByText('작업 중').first().click()
     const li = file('cart.ts')
     await li.hover()
     const look = () => li.evaluate((e) => [Number(getComputedStyle(e.querySelector('.pth')!).opacity), getComputedStyle(e.querySelector('.specks')!).visibility])
     expect(await look()).toEqual([1, 'hidden'])
-    await li.getByRole('button', { name: 'cart.ts 버리기' }).hover()
+    await li.getByRole('button', { name: 'cart.ts 버리기 (Discard)' }).hover()
     await expect.poll(async () => (await look())[0]).toBeLessThan(0.6)
     expect((await look())[1]).toBe('visible')
     await shot('discard-hover')
-    await li.getByRole('button', { name: 'cart.ts stage' }).hover()
+    await li.getByRole('button', { name: 'cart.ts 담기 (Stage)' }).hover()
     await expect.poll(look).toEqual([1, 'hidden'])
   })
 
   it('it asks first — cancelled, nothing flies and the file is as it was', async () => {
     await file('cart.ts').hover()
-    await file('cart.ts').getByRole('button', { name: 'cart.ts 버리기' }).click()
+    await file('cart.ts').getByRole('button', { name: 'cart.ts 버리기 (Discard)' }).click()
     const ask = page.getByRole('alertdialog', { name: '확인' })
     await ask.waitFor({ timeout: 5000 })
     // Which file it is about stays visible while it asks.
@@ -104,7 +104,7 @@ describe.skipIf(!run)('Electron flow — 줄 두 번 누르기 · Discard 별가
   const discard = async (name: string) => {
     await file(name).hover()
     const at = (await file(name).boundingBox())!
-    await file(name).getByRole('button', { name: `${name} 버리기` }).click()
+    await file(name).getByRole('button', { name: `${name} 버리기 (Discard)` }).click()
     await page.getByRole('alertdialog', { name: '확인' }).locator('button.danger').click()
     return at
   }
@@ -130,7 +130,7 @@ describe.skipIf(!run)('Electron flow — 줄 두 번 누르기 · Discard 별가
 
   it('「줄이기」: no dust', async () => {
     writeFileSync(join(repo, 'cart.ts'), 'export const a = 3\n')
-    await page.getByRole('button', { name: '새로고침', exact: true }).click()
+    await page.getByRole('button', { name: '새로고침 (Refresh)', exact: true }).click()
     await page.getByRole('button', { name: /바뀐 파일 1개/ }).click()
     await page.evaluate(() => (document.documentElement.dataset.motion = 'reduce'))
     await discard('cart.ts')

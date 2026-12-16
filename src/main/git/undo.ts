@@ -12,7 +12,7 @@ import { formatCommand } from '../../shared/gitParse'
 import type { UndoView } from '../../shared/types'
 import { runGit } from './runGit'
 import { APP_NAME } from '../../shared/brand'
-import { t } from '../../shared/i18n'
+import { plain, t } from '../../shared/i18n'
 
 export interface HeadState {
   head: string | null
@@ -96,15 +96,15 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
     case 'commit':
       if (!b.head) return { off: t('undo.off.firstCommit') }
       return a.amend
-        ? headEntry(t('commit.amend'), t('undo.text.amend', { hash: short(b.head) }), resetBack('soft'))
+        ? headEntry(plain(t('commit.amend')), t('undo.text.amend', { hash: short(b.head) }), resetBack('soft'))
         : headEntry(t('cmd.commit.label'), t('undo.text.commit', { hash: short(b.head) }), resetBack('soft'))
     case 'reset':
       if (!b.head || !moved) return 'neutral'
-      if (a.mode === 'soft') return headEntry('reset', t('undo.text.resetSoft', { hash: short(b.head) }), resetBack('soft'))
+      if (a.mode === 'soft') return headEntry(t('cmd.op.reset'), t('undo.text.resetSoft', { hash: short(b.head) }), resetBack('soft'))
       if (a.mode === 'mixed')
-        return headEntry('reset', t('undo.text.resetMixed', { hash: short(b.head) }), resetBack('mixed'))
+        return headEntry(t('cmd.op.reset'), t('undo.text.resetMixed', { hash: short(b.head) }), resetBack('mixed'))
       return headEntry(
-        'reset',
+        t('cmd.op.reset'),
         t('undo.text.resetHard', { hash: short(b.head) }),
         resetBack('keep')
       )
@@ -113,7 +113,7 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
     case 'pull':
       if (!b.head || !moved) return 'neutral'
       return headEntry(
-        a.kind === 'pull' ? 'pull' : a.kind,
+        t(`cmd.op.${a.kind}`),
         a.kind === 'pull'
           ? t('undo.text.pull', { hash: short(b.head) })
           : `HEAD → ${short(b.head)}`,
@@ -125,10 +125,10 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
       // Finished without conflicts (a stop is handled by the hub: Undo = 그만두기 until it ends).
       if (!b.head || !moved) return 'neutral'
       return headEntry(
-        a.kind === 'rebase-i' ? t('cmd.rebaseI.verb') : a.kind,
+        a.kind === 'rebase-i' ? t('cmd.rebaseI.verb') : t(`cmd.op.${a.kind}`),
         a.kind === 'merge'
           ? t('undo.text.merge', { hash: short(b.head), name: a.name })
-          : t('undo.text.rebase', { what: a.kind === 'rebase-i' ? t('cmd.rebaseI.verb') : 'rebase', hash: short(b.head) }),
+          : t('undo.text.rebase', { what: a.kind === 'rebase-i' ? t('cmd.rebaseI.verb') : t('cmd.op.rebase'), hash: short(b.head) }),
         resetBack('keep')
       )
     case 'switch':
@@ -169,8 +169,8 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
       if (!after.stash) return 'neutral'
       return {
         entry: {
-          label: 'stash',
-          text: 'stash pop',
+          label: t('cmd.op.stash'),
+          text: t('cmd.op.pop'),
           steps: [{ kind: 'stash-pop', ref: 'stash@{0}' }],
           checks: [{ ref: 'refs/stash', want: after.stash }]
         }

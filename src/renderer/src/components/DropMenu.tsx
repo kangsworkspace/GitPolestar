@@ -7,6 +7,7 @@ import { preview } from '../actions'
 import { useDrop } from '../drop'
 import { useStore } from '../store'
 import { ClashMark } from './Motion'
+import { tx } from './Term'
 
 /**
  * After dropping a label on another (M5): Merge (focused — ↵) · Rebase. Picking one runs it: the
@@ -59,13 +60,13 @@ export function DropMenu() {
           </span>
         )}
         <button role="menuitem" className="dropi pri" onClick={() => go('merge')} {...hover('merge')}>
-          <b>{t('drop.merge.do')}</b>
+          <b>{tx('drop.merge.do')}</b>
           <span className="mono">
             {m.other} → {m.head}
           </span>
         </button>
         <button role="menuitem" className="dropi" onClick={() => go('rebase')} {...hover('rebase')}>
-          <b>{t('drop.rebase.do')}</b>
+          <b>{tx('drop.rebase.do')}</b>
           <span className="mono" title={commandFor(a.rebase).danger}>
             {t('drop.rebase', { head: m.head, other: m.other })}
           </span>

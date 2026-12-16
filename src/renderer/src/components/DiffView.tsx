@@ -5,6 +5,7 @@ import { t } from '@shared/i18n'
 import { preview } from '../actions'
 import { useStore, type DiffState, type Tab } from '../store'
 import { Icon } from './Icon'
+import { tx } from './Term'
 
 /** Lines drawn before 「나머지 보기」: a huge generated file shouldn't freeze the window. */
 const LINE_CAP = 3000
@@ -58,7 +59,7 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
         </span>
       )}
       <span className="sp" />
-      {work && <span className="dtag">{req.untracked ? t('diff.newFile') : req.staged ? t('commit.staged') : t('diff.worktree')}</span>}
+      {work && <span className="dtag">{req.untracked ? t('diff.newFile') : req.staged ? tx('commit.staged') : t('diff.worktree')}</span>}
       {req.kind === 'range' && req.label && (
         <span className="dtag mono" title={`git diff ${req.base.slice(0, 7)}...${req.tip.slice(0, 7)}`}>
           {req.label}
@@ -115,11 +116,11 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
         <div className="dfa">
           <button className="btn sm" disabled={busy} onClick={act({ kind: 'unstage', paths: req.from ? [p, req.from] : [p], unborn: !tab.refs?.head.hash })} {...hover({ kind: 'unstage', paths: [p], unborn: false }, t('diff.unstageFile'))}>
             <Icon name="minus" small />
-            {t('diff.unstageFile')}
+            {tx('diff.unstageFile')}
           </button>
           {canPick && lines && (
             <button className="btn sm pri" disabled={busy} onClick={act(lines)} {...hover(lines, t('diff.unstageLines.tip'))}>
-              {t('diff.unstageLines', { n })}
+              {tx('diff.unstageLines', { n })}
             </button>
           )}
         </div>
@@ -133,20 +134,20 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
       <div className="dfa">
         <button className="btn sm" disabled={busy} onClick={act(stage)} {...hover(stage, t('diff.stageFile'))}>
           <Icon name="plus" small />
-          {t('diff.stageFile')}
+          {tx('diff.stageFile')}
         </button>
         {canPick && lines && (
           <>
             <button className="btn sm pri" disabled={busy} onClick={act(lines)} {...hover(lines, t('diff.stageLines.tip'))}>
-              {t('diff.stageLines', { n })}
+              {tx('diff.stageLines', { n })}
             </button>
             <button className="btn sm ghost" disabled={busy || !linesOut} onClick={act(linesOut)} {...hover(linesOut, t('diff.discardLines.tip'))}>
-              {t('diff.discardLines')}
+              {tx('diff.discardLines')}
             </button>
           </>
         )}
         <button className="btn sm ghost" disabled={busy} onClick={act(discard)} {...hover(discard, t('diff.discardFile.tip'))}>
-          {t('diff.discardFile')}
+          {tx('diff.discardFile')}
         </button>
       </div>
     )
@@ -201,13 +202,13 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
           </span>
           <span className="sp" />
           {hunkSel && (
-            <button className="hbtn" disabled={busy} onClick={act(hunkSel)} {...hover(hunkSel, t(req.kind === 'work' && req.staged ? 'diff.unstageHunk' : 'diff.stageHunk'))}>
-              {t(req.kind === 'work' && req.staged ? 'diff.unstageHunk' : 'diff.stageHunk')}
+            <button className="hbtn" title={t(req.kind === 'work' && req.staged ? 'diff.unstageHunk' : 'diff.stageHunk')} disabled={busy} onClick={act(hunkSel)} {...hover(hunkSel, t(req.kind === 'work' && req.staged ? 'diff.unstageHunk' : 'diff.stageHunk'))}>
+              {tx(req.kind === 'work' && req.staged ? 'diff.unstageHunk' : 'diff.stageHunk')}
             </button>
           )}
           {hunkOut && (
-            <button className="hbtn ghost" disabled={busy} onClick={act(hunkOut)} {...hover(hunkOut, t('diff.discardHunk'))}>
-              {t('common.discardAsk')}
+            <button className="hbtn ghost" title={t('diff.discardHunk')} disabled={busy} onClick={act(hunkOut)} {...hover(hunkOut, t('diff.discardHunk'))}>
+              {tx('common.discardAsk')}
             </button>
           )}
           {canPick && (

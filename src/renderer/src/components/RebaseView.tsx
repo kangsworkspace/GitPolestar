@@ -7,6 +7,7 @@ import { useStore, type Tab } from '../store'
 import { Band } from './Band'
 import { Icon } from './Icon'
 import '../rebase.css'
+import { tx } from './Term'
 
 /**
  * 「여기서부터 다시 정리…」 (M4b): the commits from the picked one to HEAD,
@@ -79,7 +80,7 @@ export function RebaseView({ tab }: { tab: Tab }) {
     <header className="mvh rb-head">
       <b className="rb-title">
         <Icon name="rebase" small />
-        {t('rebase.title')}
+        {tx('rebase.title')}
       </b>
       {plan && (
         <span className="mute">

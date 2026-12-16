@@ -64,10 +64,10 @@ describe.skipIf(!run)('Electron flow — 언어', () => {
     await page.getByText('작업 중 · 파일 1개').first().waitFor()
     expect(await bar()).toContain('저장소 열기…')
     // An app action, so the Undo button has words to change.
-    await page.getByRole('button', { name: 'Branch', exact: true }).click()
+    await page.locator('.tools .tb', { hasText: '브랜치' }).click()
     await page.locator('.strip input').fill('feature/lang')
     await page.locator('.strip input').press('Enter')
-    await page.locator('button[aria-label="Undo"][title*="브랜치 만들기"]').waitFor()
+    await page.locator('button[aria-label="실행 취소 (Undo)"][title*="브랜치 만들기"]').waitFor()
   })
 
   it('English: window · menu bar · tray · Undo change at once, and the choice is saved', async () => {

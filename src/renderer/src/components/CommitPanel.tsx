@@ -9,6 +9,7 @@ import { identityMissing } from '@shared/account'
 import { t } from '@shared/i18n'
 import { useEffect } from 'react'
 import { Icon } from './Icon'
+import { tx } from './Term'
 
 /** Summary length after which the counter turns accent (2판). */
 const SUMMARY_SOFT_MAX = 72
@@ -137,18 +138,18 @@ export function CommitPanel({ tab }: { tab: Tab }) {
     <aside className="detail cpanel" aria-label={t('commit.panel')}>
       {unstaged.length > 0 && (
         <div className="dsec">
-          {t('commit.unstaged')} <span className="n">{unstaged.length}</span>
+          {tx('commit.unstaged')} <span className="n">{unstaged.length}</span>
           <button className="lnk" disabled={busy} onClick={act(stageAll)} {...hover(stageAll)}>
-            {t('commit.stageAll')}
+            {tx('commit.stageAll')}
           </button>
         </div>
       )}
       {list(unstaged, 'u')}
       {staged.length > 0 && (
         <div className="dsec">
-          {t('commit.staged')} <span className="n">{staged.length}</span>
+          {tx('commit.staged')} <span className="n">{staged.length}</span>
           <button className="lnk" disabled={busy} onClick={act(unstageAll)} {...hover(unstageAll)}>
-            {t('commit.unstageAll')}
+            {tx('commit.unstageAll')}
           </button>
         </div>
       )}
@@ -184,7 +185,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
       </div>
       <label className="chk">
         <input type="checkbox" checked={d.amend} disabled={unborn} onChange={(e) => void amend(e.target.checked)} />
-        {t('commit.amend')}
+        {tx('commit.amend')}
       </label>
       {pushedNote && <span className="note2 warnt">{pushedNote}</span>}
       {(d.amend || staged.length > 0) && noIdentity && (
@@ -194,7 +195,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
       )}
       {(d.amend || staged.length > 0) && !noIdentity && (
         <button className="btn pri wide" disabled={!can} title="⌘↵" onClick={() => void run(tab.root, commit)} {...hover(can ? commit : null)}>
-          {d.amend ? t('commit.amend') : t('commit.go', { n: staged.length })}
+          {d.amend ? tx('commit.amend') : t('commit.go', { n: staged.length })}
         </button>
       )}
       <button
@@ -204,7 +205,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
         {...hover({ kind: 'stash-push', message: t('commit.stashMessage', { branch }) })}
       >
         <Icon name="stash" small />
-        {t('stash.do')}
+        {tx('stash.do')}
       </button>
     </aside>
   )

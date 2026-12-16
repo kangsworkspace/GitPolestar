@@ -7,6 +7,7 @@ import { usePr, type PrForm } from '../pr'
 import { useStore, type Tab } from '../store'
 import { Icon } from './Icon'
 import { LoginBox } from './Account'
+import { tx } from './Term'
 
 /**
  * 「PR 만들기…」 (M4b): the current branch → title · body · base → the `gh pr create` it will run →
@@ -140,7 +141,7 @@ export function PrSheet({ tab }: { tab: Tab }) {
                   {push && (
                     <button className="btn sm" onClick={() => void useStore.getState().run(root, push)} onMouseEnter={() => setPreview(preview(push), t('toolbar.push'))} onMouseLeave={() => setPreview(null)}>
                       <Icon name="push" small />
-                      {t('toolbar.push')}
+                      {tx('toolbar.push')}
                     </button>
                   )}
                 </p>

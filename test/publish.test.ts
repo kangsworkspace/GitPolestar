@@ -47,7 +47,7 @@ describe('올리기 — 순수 함수', () => {
   it('주소로 잇기: an address git can push to, never one with a login in it', () => {
     expect(urlProblem('https://github.com/shop/shop-web.git')).toBeNull()
     expect(urlProblem('git@github.com:shop/shop-web.git')).toBeNull()
-    expect(urlProblem('https://mina:pw@github.com/shop/shop-web.git')).toBe('주소에 로그인 정보')
+    expect(urlProblem('https://mina:pw@github.com/shop/shop-web.git')).toBe('주소에 비밀번호 · 토큰 있음')
     for (const bad of ['', 'shop-web', '--upload-pack=x', 'ext::sh -c x']) expect(urlProblem(bad), bad).not.toBeNull()
     expect(() => remoteAddArgs('--x')).toThrow()
   })
@@ -107,7 +107,7 @@ describe('올리기 — 가짜 gh · 임시 저장소', () => {
     expect(git(d, 'rev-parse', '--abbrev-ref', 'main@{upstream}').trim()).toBe('origin/main')
     const rec = seen.filter((s) => s.tool === 'gh' && s.args[1] === 'create')
     expect(rec.map((s) => [s.running ?? false, s.code])).toEqual([[true, null], [false, 0]])
-    expect(last?.undo).toEqual({ off: 'push · 이미 원격에' })
+    expect(last?.undo).toEqual({ off: '올리기 · 이미 원격에' })
   })
 
   it('noreply goes into this repository only', async () => {

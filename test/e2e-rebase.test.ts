@@ -66,7 +66,7 @@ describe.skipIf(!run)('Electron flow — interactive rebase (Playwright)', () =>
 
   it('squash from the commit menu → confirm → one commit fewer → Undo', async () => {
     const before = git(repo, 'rev-parse', 'HEAD')
-    await pickMenu(app, '여기서부터 다시 정리', () => page.getByText('feat: 환불 API', { exact: true }).first().click({ button: 'right' }))
+    await pickMenu(app, '여기부터 커밋 정리 (rebase -i)', () => page.getByText('feat: 환불 API', { exact: true }).first().click({ button: 'right' }))
     const list = page.getByRole('list', { name: '정리할 커밋' })
     await list.waitFor({ timeout: 10000 }).catch(async (e) => {
       await page.screenshot({ path: '/private/tmp/claude-501/s/098429755405/scratchpad/rb-fail.png' })
@@ -78,11 +78,11 @@ describe.skipIf(!run)('Electron flow — interactive rebase (Playwright)', () =>
     const todo = page.getByLabel('todo')
     await expect.poll(async () => (await todo.textContent()) ?? '', { timeout: 5000 }).toMatch(/^pick \w+ feat: 환불 API\nsquash \w+ feat: 사유 저장\npick \w+ refactor: 계산 분리/)
 
-    await page.getByRole('button', { name: '다시 정리…', exact: true }).click()
-    const confirm = page.getByRole('alertdialog', { name: '다시 정리 확인' })
+    await page.getByRole('button', { name: '커밋 정리…', exact: true }).click()
+    const confirm = page.getByRole('alertdialog', { name: '커밋 정리 확인' })
     await confirm.waitFor({ timeout: 10000 })
     expect(await confirm.textContent()).toContain('git rebase -i --no-autosquash')
-    await confirm.getByRole('button', { name: '다시 정리', exact: true }).click()
+    await confirm.getByRole('button', { name: '커밋 정리', exact: true }).click()
 
     await expect.poll(() => git(repo, 'log', '--format=%s', 'main'), { timeout: 15000 }).toBe('refactor: 계산 분리\nfeat: 환불 API\nchore: 시작')
     const squashed = git(repo, 'log', '-1', '--format=%B', 'HEAD~1')
@@ -94,13 +94,13 @@ describe.skipIf(!run)('Electron flow — interactive rebase (Playwright)', () =>
     await expect.poll(() => page.getByText('feat: 사유 저장', { exact: true }).count(), { timeout: 10000 }).toBe(0)
 
     // Undo → band → 되돌리기: back to before the rebase.
-    const undo = page.getByRole('button', { name: 'Undo', exact: true })
+    const undo = page.getByRole('button', { name: '실행 취소 (Undo)', exact: true })
     await expect.poll(() => undo.getAttribute('aria-disabled'), { timeout: 10000 }).toBe('false')
     await undo.click()
-    const band = page.getByRole('alertdialog', { name: '되돌리기' })
+    const band = page.getByRole('alertdialog', { name: '실행 취소' })
     await band.waitFor({ timeout: 10000 })
-    expect(await band.textContent()).toContain('다시 정리')
-    await band.getByRole('button', { name: '되돌리기' }).click()
+    expect(await band.textContent()).toContain('커밋 정리')
+    await band.getByRole('button', { name: '실행 취소' }).click()
     await expect.poll(() => git(repo, 'rev-parse', 'HEAD'), { timeout: 10000 }).toBe(before)
   }, 90000)
 })

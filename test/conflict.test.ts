@@ -96,8 +96,8 @@ describe('3-way model (git merge-file --diff3 output)', () => {
   })
 
   it('words: rebase swaps which side 「지움」 belongs to; whole-file flag follows the stages', () => {
-    expect(conflictKind('UD', 'merge')).toBe('들어오는 쪽에서 지움')
-    expect(conflictKind('UD', 'rebase')).toBe('내 쪽에서 지움')
+    expect(conflictKind('UD', 'merge')).toBe('들어오는 쪽에서 삭제')
+    expect(conflictKind('UD', 'rebase')).toBe('내 쪽에서 삭제')
     const reb = { mine: { name: 'feat', stage: 3 as const }, incoming: { name: 'main', stage: 2 as const } }
     expect(checkoutFlag('mine', reb)).toBe('--theirs')
     expect(checkoutFlag('incoming', reb)).toBe('--ours')
@@ -157,10 +157,10 @@ describe('merge: stop → 3-way → save → continue → Undo', () => {
 
     const c = (await h.conflict(d)) as ConflictState
     expect(c).toMatchObject({ op: 'merge', mine: { name: 'main', stage: 2 }, incoming: { name: 'feat', stage: 3 }, canContinue: true, canSkip: false })
-    expect(conflictTitle(c)).toBe('merge 충돌 · feat → main')
+    expect(conflictTitle(c)).toBe('병합 충돌 · feat → main')
     expect(c.message).toBe("Merge branch 'feat'")
     // While stopped, Undo is off and says 「그만두기」.
-    expect(last().undo?.off).toContain('그만두기')
+    expect(last().undo?.off).toContain('중단')
 
     const doc = await h.mergeDoc(d, 'f.txt')
     expect(doc.ok).toBe(true)
@@ -201,7 +201,7 @@ describe('merge: stop → 3-way → save → continue → Undo', () => {
     expect((await h.write(d, { kind: 'seq', op: 'merge', step: 'abort' })).ok).toBe(true)
     expect(await h.conflict(d)).toBeNull()
     expect(head(d)).toBe(before)
-    expect(last().undo?.off).toContain('그만둠')
+    expect(last().undo?.off).toContain('중단함')
 
     git(d, 'switch', '-qc', 'side', 'HEAD~1')
     writeFileSync(join(d, 'g.txt'), 'g\n')
@@ -226,12 +226,12 @@ describe('rebase: n/m, sides flipped, whole file, skip', () => {
     expect(r.failure?.kind).toBe('conflict')
     const c = (await h.conflict(d)) as ConflictState
     expect(c).toMatchObject({ op: 'rebase', branch: 'feat', mine: { name: 'feat', stage: 3 }, incoming: { name: 'main', stage: 2 }, step: { n: 1, m: 2, subject: 'feat: 1' }, canSkip: true })
-    expect(conflictTitle(c)).toBe('rebase 충돌 · feat → main')
+    expect(conflictTitle(c)).toBe('재배치 충돌 · feat → main')
 
     // 「파일 통째로 내 것」 = my commit = --theirs while rebasing
     const flag = checkoutFlag('mine', c)
     expect(flag).toBe('--theirs')
-    expect((await h.write(d, { kind: 'checkout-side', path: 'f.txt', flag, who: '내 것' })).ok).toBe(true)
+    expect((await h.write(d, { kind: 'checkout-side', path: 'f.txt', flag, who: '내 쪽' })).ok).toBe(true)
     expect((await h.write(d, { kind: 'stage', paths: ['f.txt'] })).ok).toBe(true)
     expect(readFileSync(join(d, 'f.txt'), 'utf8')).toBe('a\nB-feat\nc\nd\nE-feat\n')
     // …then edited by hand in the result pane (so feat: 2 conflicts again)

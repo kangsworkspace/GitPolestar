@@ -55,7 +55,7 @@ describe.skipIf(!run)('Electron flow — 충돌 미리 알림 · 움직임 (Play
     // The label of main carries the two leaning stars.
     await expect.poll(() => page.locator('.chip .clashmark').count(), { timeout: 5000 }).toBeGreaterThan(0)
     await band.getByRole('button', { name: '파일 보기' }).click()
-    const list = band.getByRole('list', { name: '부딪힐 파일' })
+    const list = band.getByRole('list', { name: '충돌 예상 파일' })
     expect(await list.textContent()).toContain('pay.ts')
     expect(await list.textContent()).toContain('줄 1')
     expect(git(repo, 'count-objects', '-v')).toBe(objects)
@@ -74,8 +74,8 @@ describe.skipIf(!run)('Electron flow — 충돌 미리 알림 · 움직임 (Play
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu', { type: 'settings' }))
     const sheet = page.getByRole('dialog', { name: '설정' })
     await sheet.waitFor({ timeout: 5000 })
-    await sheet.getByRole('button', { name: '움직임' }).click()
-    await sheet.getByRole('radio', { name: '줄이기' }).click()
+    await sheet.getByRole('button', { name: '애니메이션' }).click()
+    await sheet.getByRole('radio', { name: '줄임' }).click()
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.motion), { timeout: 3000 }).toBe('reduce')
     // 18 motions to look at.
     expect(await sheet.locator('.mvc').count()).toBe(18)

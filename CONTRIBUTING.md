@@ -50,7 +50,7 @@ src/main/        메인 프로세스 — 창 · 메뉴 · IPC · 설정 파일
   git/rebase.ts  다시 정리(interactive rebase) 계획 읽기 — todo 는 shared/rebase.ts
   git/predict.ts 충돌 미리 알림 — merge-tree 로 시험 합치기(저장소는 그대로) · 옛 git 이면 겹친 파일
   gh.ts          사용자의 gh 를 부르는 곳 · PR 목록 · 만들기. 시험은 scripts/fake-gh/gh 만
-  publish.ts     「GitHub에 올리기」 · 「주소로 잇기」
+  publish.ts     「GitHub에 올리기」 · 「주소로 연결」
   settings.ts    ~/Library/Application Support/GitPolestar/settings.json (저장소 안엔 아무것도 안 씀)
   migrate.ts     첫 실행 때 옛 이름 폴더(Tail)의 settings.json 을 복사해 온다 (옛 폴더는 그대로)
 src/preload/     window.tail — 화면이 부를 수 있는 것 전부
@@ -85,7 +85,7 @@ scripts/make-fixtures.sh   시험용 git log 고정 파일을 임시 저장소�
 
 시스템 `gh` 를 그대로 부른다 — 앱은 GitHub 토큰을 들지 않는다. 사이드바 「PR · gh」 칸에 열린 PR, 그래프 이름표에 `#번호`. 툴바 「PR」 또는 ⇧⌘P 로 지금 브랜치의 PR 만들기(제목 · 본문 · base · 초안 → 실행할 `gh pr create …` → 확인 띠). gh 가 없으면 PR 칸에 「gh 설치」, 로그인 안 됐으면 「GitHub 로그인」. gh 자리는 `TAIL_GH` → PATH → `/opt/homebrew/bin` · `/usr/local/bin`.
 
-「GitHub에 올리기」는 `gh repo create <올릴 곳>/<이름> --private|--public --source . --remote origin --push`. gh 는 저장소를 먼저 만들고 push 를 나중에 하므로, 실패 뒤 `origin` 이 있으면 「만들어졌고 push 만 실패」로 보고 보통 Push 실패 띠로 넘긴다. 「주소로 잇기」는 `git remote add origin` + `push -u` 이고, 안 되는 주소면 `origin` 을 도로 뺀다.
+「GitHub에 올리기」는 `gh repo create <올릴 곳>/<이름> --private|--public --source . --remote origin --push`. gh 는 저장소를 먼저 만들고 push 를 나중에 하므로, 실패 뒤 `origin` 이 있으면 「만들어졌고 push 만 실패」로 보고 보통 Push 실패 띠로 넘긴다. 「주소로 연결」는 `git remote add origin` + `push -u` 이고, 안 되는 주소면 `origin` 을 도로 뺀다.
 
 ## 충돌 미리 알림
 
@@ -94,8 +94,8 @@ merge · rebase 를 하기 전에, 지금 브랜치를 다른 브랜치와 합�
 git 이 2.38 보다 낮으면 「양쪽이 같은 파일을 고쳤나」로 대신 보고 「충돌 가능」이라고 말한다.
 
 - **언제** — 탭을 열 때 · `.git` 이 바뀔 때(커밋 · fetch · 브랜치 전환) 뒤 0.9초 묶어서. 타이핑마다 돌지 않는다. 결과는 (HEAD, 상대 tip) 쌍으로 기억한다.
-- **누구와** — 고른 브랜치(이름표 메뉴 「… 와 부딪히는지 미리 보기」) → 추적 원격 → 기본 브랜치(`origin/HEAD`, 없으면 main · master) → 다른 로컬 브랜치(최대 16개).
-- **어디에** — 띠 「충돌 예상 · feature/refund ↔ main · 파일 2개」(미리 풀기 = 그 브랜치를 merge → 충돌 화면 · 파일 보기 = 파일과 줄 · 닫기 = 두 tip 이 그대로인 동안 숨김) · 그래프 이름표와 사이드바 줄에 기운 별 둘.
+- **누구와** — 고른 브랜치(브랜치 메뉴 「… 와 충돌 미리 보기」) → 추적 원격 → 기본 브랜치(`origin/HEAD`, 없으면 main · master) → 다른 로컬 브랜치(최대 16개).
+- **어디에** — 띠 「충돌 예상 · feature/refund ↔ main · 파일 2개」(지금 병합 = 그 브랜치를 merge → 충돌 화면 · 파일 보기 = 파일과 줄 · 닫기 = 두 tip 이 그대로인 동안 숨김) · 그래프 이름표와 사이드바 줄에 기운 별 둘.
 - **멈추는 때** — 충돌을 푸는 중 · 브랜치 위에 있지 않을 때(detached).
 - 큰 저장소(파일 3,000 · 커밋 300 · 브랜치 18)에서 대상 17개를 0.53초, 하나가 가장 오래 걸린 게 39ms(`test/predict.test.ts` speed).
 

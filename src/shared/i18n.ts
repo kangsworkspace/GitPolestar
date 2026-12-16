@@ -52,3 +52,19 @@ export function maybe(key: string, vars?: Vars): string | undefined {
   const s = TEXTS[lang][key] ?? TEXTS.ko[key]
   return s === undefined ? undefined : fill(s, vars)
 }
+
+// 「내려받기 (Pull)」 (결정 12-16): Korean texts carry git's own word in brackets. Only these words count as
+// one — 「닫기 (Esc)」 is an ordinary text.
+export const TERMS = [
+  'Fetch', 'Pull', 'Push', 'Force push', 'Pull · Push', 'Stage', 'Stage all', 'Staged', 'Unstage', 'Unstage all', 'Unstaged', 'Discard', 'Stash', 'Pop', 'Apply',
+  'Merge', 'Rebase', 'Reset', 'Revert', 'Cherry-pick', 'Amend', 'Checkout', 'Undo', 'Refresh', 'rebase -i'
+] as const
+const TERM = new RegExp(` \\((${TERMS.join('|')})\\)`)
+
+/** 「버리기 (Discard)…」 → 버리기 · Discard (en) · … — the window draws the en part small (components/Term). */
+export function splitTerm(text: string): { text: string; en?: true }[] {
+  return text.split(TERM).flatMap((s, i) => (i % 2 ? [{ text: s, en: true as const }] : s ? [{ text: s }] : []))
+}
+
+/** Without the git word: for states and history, which are Korean only. */
+export const plain = (text: string): string => splitTerm(text).flatMap((p) => (p.en ? [] : [p.text])).join('')

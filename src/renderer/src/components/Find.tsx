@@ -11,6 +11,7 @@ import { themeName, THEMES } from '../theme'
 import { Icon, type IconName } from './Icon'
 import { loginInSettings, useAccount } from '../account'
 import { canPublish, usePublish } from '../publish'
+import { term } from './Term'
 
 /** ⌘K 찾기 (M5): open / closed. */
 export const useFind = create<{ open: boolean; toggle(open?: boolean): void }>((set) => ({
@@ -236,7 +237,7 @@ export function FindBox({ tab }: { tab: Tab | null }) {
                   }}
                 >
                   <Icon name={cmd?.icon ?? (it.kind === 'branch' ? 'branch' : it.kind === 'commit' ? 'commit' : 'file')} small />
-                  <span className={it.kind === 'file' ? 'findt mono' : 'findt'}>{it.text}</span>
+                  <span className={it.kind === 'file' ? 'findt mono' : 'findt'}>{cmd ? term(it.text) : it.text}</span>
                   {it.sub && <span className="finds mono">{it.sub}</span>}
                 </div>
               </li>

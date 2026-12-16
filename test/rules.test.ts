@@ -24,9 +24,9 @@ describe('rules (pure)', () => {
     const push = { kind: 'push', remote: 'origin', branch: 'main', setUpstream: false } as const
     const force = { kind: 'push-force', remote: 'origin', branch: 'main' } as const
     const del = { kind: 'push-delete', remote: 'origin', branch: 'main' } as const
-    expect(ruleBlock(push, { push: false })).toBe('push 금지 저장소')
-    expect(ruleBlock(force, { push: false })).toBe('강제 push 금지 저장소')
-    expect(ruleBlock(force, { forcePush: false })).toBe('강제 push 금지 저장소')
+    expect(ruleBlock(push, { push: false })).toBe('올리기 금지 저장소')
+    expect(ruleBlock(force, { push: false })).toBe('강제 올리기 금지 저장소')
+    expect(ruleBlock(force, { forcePush: false })).toBe('강제 올리기 금지 저장소')
     expect(ruleBlock(push, { forcePush: false })).toBeNull()
     expect(ruleBlock(force, { protect: ['main'] })).toBe('보호 브랜치(main)')
     expect(ruleBlock(del, { protect: ['main'] })).toBe('보호 브랜치(main)')
@@ -62,7 +62,7 @@ describe('hub obeys the rules (temp repo + bare origin)', () => {
     const h = new Hub({ changed: () => undefined, state: () => undefined }, async () => ({ push: false }))
     const r = await h.write(work, { kind: 'push', remote: 'origin', branch: 'main', setUpstream: false })
     expect(r.ok).toBe(false)
-    expect(r.failure).toEqual({ kind: 'blocked', title: 'push 금지 저장소 · 실행 안 함' })
+    expect(r.failure).toEqual({ kind: 'blocked', title: '올리기 금지 저장소 · 실행 안 됨' })
     expect(git(bare, 'rev-parse', 'main').trim()).not.toBe(git(work, 'rev-parse', 'main').trim())
     await h.closeAll()
   })

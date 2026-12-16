@@ -36,7 +36,7 @@ describe.skipIf(!run)('Electron flow — push 거절 띠 · ~ 경로', () => {
   })
 
   for (const [lang, core, force] of [
-    ['ko', 'push 거절됨 · 옛 커밋 1개', '강제 push…'],
+    ['ko', '올리기 거절됨 · 옛 커밋 1개', '강제 올리기 (Force push)…'],
     ['en', 'Push rejected · 1 old commit', 'Force push…']
   ] as const)
     it(`${lang}: the count stays whole from 1320 down to 760`, async () => {
@@ -48,7 +48,7 @@ describe.skipIf(!run)('Electron flow — push 거절 띠 · ~ 경로', () => {
       await page.getByText('feat: refund (fixed)').first().waitFor({ timeout: 20000 })
       expect(await page.getByRole('tab', { name: 'shop-web' }).getAttribute('title')).toBe('~/work/shop-web')
 
-      await page.getByRole('button', { name: 'Push', exact: true }).click()
+      await page.getByRole('button', { name: lang === 'ko' ? '올리기 (Push)' : 'Push', exact: true }).click()
       const band = page.getByRole('alert')
       await band.getByRole('button', { name: force }).waitFor({ timeout: 15000 })
       const seen = band.locator('.core')

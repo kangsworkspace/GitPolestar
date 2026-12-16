@@ -15,7 +15,7 @@ describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
   let profile = ''
   let app: ElectronApplication
   let page: Page
-  const cell = { 이름표: '.refs', 그래프: '.gwrap', 작성자: '.au', 날짜: '.when' } as const
+  const cell = { '브랜치 · 태그': '.refs', 그래프: '.gwrap', 작성자: '.au', 날짜: '.when' } as const
   type Col = keyof typeof cell
   const grip = (c: Col) => page.getByRole('separator', { name: `${c} 칸 너비` })
   const width = async (c: Col) => Math.round((await page.locator(`.row ${cell[c]}`).last().boundingBox())!.width)
@@ -64,10 +64,10 @@ describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
   it('이름표 and 그래프 are two columns: each edge moves only its own', async () => {
     await shot('cols-default')
     const before = await widths()
-    await drag('이름표', 40)
-    expect(await widths()).toEqual({ ...before, 이름표: before.이름표 + 40 })
+    await drag('브랜치 · 태그', 40)
+    expect(await widths()).toEqual({ ...before, '브랜치 · 태그': before['브랜치 · 태그'] + 40 })
     await drag('그래프', 24)
-    expect(await widths()).toEqual({ ...before, 이름표: before.이름표 + 40, 그래프: before.그래프 + 24 })
+    expect(await widths()).toEqual({ ...before, '브랜치 · 태그': before['브랜치 · 태그'] + 40, 그래프: before.그래프 + 24 })
   })
 
   it('작성자 and 날짜 too; their edge is on the left', async () => {
@@ -104,7 +104,7 @@ describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
 
   it('double click on an edge puts that column back', async () => {
     const before = await widths()
-    for (const c of ['그래프', '작성자', '이름표', '날짜'] as Col[]) await grip(c).dblclick()
+    for (const c of ['그래프', '작성자', '브랜치 · 태그', '날짜'] as Col[]) await grip(c).dblclick()
     const after = await widths()
     expect(after.그래프).toBeGreaterThan(before.그래프)
     expect(after.작성자).toBeGreaterThan(before.작성자)

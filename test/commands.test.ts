@@ -69,7 +69,7 @@ describe('command previews (one button = one git command)', () => {
     expect(show({ kind: 'commit', message: 'x', amend: true })).toBe(`git commit --amend -F ${msgFile()}`)
     expect(show({ kind: 'commit', message: '', amend: true })).toBe('git commit --amend --no-edit')
     expect(commandFor({ kind: 'commit', message: 'x', amend: false }, '/tmp/m').args).toEqual(['commit', '-F', '/tmp/m'])
-    expect(() => commandFor({ kind: 'commit', message: '  ', amend: false })).toThrow(/메시지 없음/)
+    expect(() => commandFor({ kind: 'commit', message: '  ', amend: false })).toThrow(/메시지 필요/)
   })
 
   it('refuses inputs that could become options or bad refs', () => {
@@ -127,9 +127,9 @@ describe('what the buttons mean in the current state', () => {
   it('repository rules: push off also blocks force push; 「실행 안 함」 reason', () => {
     const push: WriteAction = { kind: 'push', remote: 'origin', branch: 'main', setUpstream: false }
     const force: WriteAction = { kind: 'push-force', remote: 'origin', branch: 'main' }
-    expect(blockedBy(push, { push: false })).toBe('push 금지 저장소')
-    expect(blockedBy(force, { push: false })).toBe('강제 push 금지 저장소')
-    expect(blockedBy(force, { forcePush: false })).toBe('강제 push 금지 저장소')
+    expect(blockedBy(push, { push: false })).toBe('올리기 금지 저장소')
+    expect(blockedBy(force, { push: false })).toBe('강제 올리기 금지 저장소')
+    expect(blockedBy(force, { forcePush: false })).toBe('강제 올리기 금지 저장소')
     expect(blockedBy(push, { forcePush: false })).toBeNull()
     expect(blockedBy({ kind: 'fetch' }, { push: false })).toBeNull()
     expect(blockedBy(push, undefined)).toBeNull()

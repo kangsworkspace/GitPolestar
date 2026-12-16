@@ -251,7 +251,7 @@ describe('main/account with the fake gh · brew', () => {
     expect(existsSync(join(empty, '.git'))).toBe(true)
     const full = tmp('tail-full-')
     writeFileSync(join(full, 'notes.txt'), 'x')
-    expect(await initRepo(full)).toEqual({ ok: false, error: '빈 폴더 아님', code: 'not-empty' })
+    expect(await initRepo(full)).toEqual({ ok: false, error: '비어 있지 않은 폴더', code: 'not-empty' })
     expect(existsSync(join(full, '.git'))).toBe(false)
   })
 

@@ -2,7 +2,7 @@
 // Pure: the renderer uses the same function to show the preview that the main process runs,
 // so the command line never shows something different from what is executed.
 
-import { t } from './i18n'
+import { plain, t } from './i18n'
 import { rebaseIArgs, summary, todoProblem, type TodoItem } from './rebase'
 
 export type PullMode = 'ff-only' | 'merge' | 'rebase'
@@ -55,7 +55,7 @@ export type WriteAction =
 
 export type WriteKind = WriteAction['kind']
 export type SeqOp = 'merge' | 'rebase' | 'cherry-pick' | 'revert'
-const SEQ_WORD: Record<SeqOp, string> = { merge: 'merge', rebase: 'rebase', 'cherry-pick': 'cherry-pick', revert: 'revert' }
+const SEQ_OPS: readonly SeqOp[] = ['merge', 'rebase', 'cherry-pick', 'revert']
 
 /** Placeholder shown in previews for the temporary commit-message file. */
 export const msgFile = (): string => t('cmd.file.message')
@@ -99,14 +99,14 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       return { args: ['fetch', '--all', '--prune', '--progress'], label: t('cmd.fetch.label'), remote: true }
     case 'pull': {
       const mode = a.mode === 'ff-only' ? ['--ff-only'] : a.mode === 'merge' ? ['--no-rebase', '--no-edit'] : ['--rebase']
-      return { args: ['pull', ...mode, '--progress'], label: `pull${a.mode === 'ff-only' ? '' : ` · ${a.mode}`}`, remote: true }
+      return { args: ['pull', ...mode, '--progress'], label: `${t('cmd.op.pull')}${a.mode === 'ff-only' ? '' : ` · ${t(`cmd.op.${a.mode}`)}`}`, remote: true }
     }
     case 'push':
       needRef(a.remote, t('cmd.what.remote'))
       needRef(a.branch, t('cmd.what.branch'))
       return {
         args: ['push', ...(a.setUpstream ? ['-u'] : []), '--progress', a.remote, a.branch],
-        label: `push · ${a.remote}/${a.branch}`,
+        label: `${t('cmd.op.push')} · ${a.remote}/${a.branch}`,
         remote: true,
         rule: 'push'
       }
@@ -162,15 +162,15 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'stash-push':
       return {
         args: ['stash', 'push', '-u', ...(a.message.trim() ? ['-m', a.message.trim()] : [])],
-        label: 'stash',
+        label: t('cmd.op.stash'),
         remote: false
       }
     case 'stash-pop':
       if (a.ref !== undefined) needStash(a.ref)
-      return { args: ['stash', 'pop', ...(a.ref ? [a.ref] : [])], label: `stash pop${a.ref ? ` · ${a.ref}` : ''}`, remote: false }
+      return { args: ['stash', 'pop', ...(a.ref ? [a.ref] : [])], label: `${t('cmd.op.pop')}${a.ref ? ` · ${a.ref}` : ''}`, remote: false }
     case 'stash-apply':
       needStash(a.ref)
-      return { args: ['stash', 'apply', a.ref], label: `stash apply · ${a.ref}`, remote: false }
+      return { args: ['stash', 'apply', a.ref], label: `${t('cmd.op.apply')} · ${a.ref}`, remote: false }
     case 'stash-drop':
       needStash(a.ref)
       return {
@@ -198,7 +198,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       // The message goes through a temp file (plan): no quoting problems, any length.
       return {
         args: ['commit', ...(a.amend ? ['--amend'] : []), ...(a.amend && !a.message.trim() ? ['--no-edit'] : ['-F', msg])],
-        label: a.amend ? t('commit.amend') : t('cmd.commit.label'),
+        label: a.amend ? plain(t('commit.amend')) : t('cmd.commit.label'),
         remote: false
       }
     case 'apply': {
@@ -213,7 +213,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
           danger: t('cmd.danger.noUndo')
         }
       }
-      return { args, label: `${a.reverse ? 'unstage' : 'stage'} · ${a.what}`, remote: false }
+      return { args, label: `${t(a.reverse ? 'cmd.op.unstage' : 'cmd.op.stage')} · ${a.what}`, remote: false }
     }
     case 'discard':
       needPaths(a.paths)
@@ -237,7 +237,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needHash(a.hash)
       return {
         args: ['cherry-pick', ...(a.merge ? ['-m', '1'] : []), a.hash],
-        label: `cherry-pick · ${a.hash.slice(0, 7)}`,
+        label: `${t('cmd.op.cherry-pick')} · ${a.hash.slice(0, 7)}`,
         remote: false,
         danger: t('cmd.cherryPick.danger', { more: a.merge ? t('cmd.firstParent') : '' })
       }
@@ -245,7 +245,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needHash(a.hash)
       return {
         args: ['revert', '--no-edit', ...(a.merge ? ['-m', '1'] : []), a.hash],
-        label: `revert · ${a.hash.slice(0, 7)}`,
+        label: `${t('cmd.op.revert')} · ${a.hash.slice(0, 7)}`,
         remote: false,
         danger: t('cmd.revert.danger', { more: a.merge ? t('cmd.firstParent') : '' })
       }
@@ -260,7 +260,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
             : a.mode === 'keep'
               ? t('cmd.reset.keep')
               : t('cmd.reset.hard', { files: a.files ? t('cmd.reset.hardFiles', { n: a.files }) : '' })
-      return { args: ['reset', `--${a.mode}`, a.hash], label: `reset ${a.mode} · ${short}`, remote: false, danger, severe: a.mode === 'hard' }
+      return { args: ['reset', `--${a.mode}`, a.hash], label: `${t('cmd.op.reset')} ${a.mode} · ${short}`, remote: false, danger, severe: a.mode === 'hard' }
     }
     case 'branch-restore':
       needBranch(a.name)
@@ -273,7 +273,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needRef(a.name, t('cmd.what.branch'))
       return {
         args: ['merge', '--no-edit', a.name],
-        label: `merge · ${a.name}${a.into ? ` → ${a.into}` : ''}`,
+        label: `${t('cmd.op.merge')} · ${a.name}${a.into ? ` → ${a.into}` : ''}`,
         remote: false,
         danger: `${a.name} → ${a.into ?? 'HEAD'}`
       }
@@ -281,13 +281,13 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needRev(a.onto)
       return {
         args: ['rebase', a.onto],
-        label: `rebase · ${a.branch ?? 'HEAD'} → ${a.onto.length === 40 ? a.onto.slice(0, 7) : a.onto}`,
+        label: `${t('cmd.op.rebase')} · ${a.branch ?? 'HEAD'} → ${a.onto.length === 40 ? a.onto.slice(0, 7) : a.onto}`,
         remote: false,
         danger: t('cmd.danger.hashes')
       }
     case 'seq': {
-      const w = SEQ_WORD[a.op]
-      if (!w) throw new Error(t('cmd.err.badOp'))
+      if (!SEQ_OPS.includes(a.op)) throw new Error(t('cmd.err.badOp'))
+      const w = t(`cmd.op.${a.op}`)
       const args = [a.op, `--${a.step}`]
       if (a.step === 'continue') return { args, label: t('cmd.continue.label', { op: w }), remote: false, editor: true }
       if (a.step === 'skip')

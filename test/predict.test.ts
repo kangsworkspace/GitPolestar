@@ -256,7 +256,7 @@ describe('trial merges on temp repositories', () => {
     } catch {
       /* conflict */
     }
-    expect((await predict(d)).skipped).toBe('충돌 푸는 중')
+    expect((await predict(d)).skipped).toBe('충돌 해결 중')
     git(d, 'merge', '--abort')
     git(d, 'switch', '-q', '--detach', 'HEAD')
     expect((await predict(d)).skipped).toBe('브랜치 아님')

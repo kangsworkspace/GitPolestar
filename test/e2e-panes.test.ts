@@ -17,7 +17,7 @@ describe.skipIf(!run)('Electron flow — 바뀐 파일 띠 · 왼쪽 영역 줄�
   let app: ElectronApplication | undefined
   let page: Page
   const strip = () => page.locator('.wstrip')
-  const side = () => page.getByRole('navigation', { name: '이름표' })
+  const side = () => page.getByRole('navigation', { name: '브랜치 · 태그' })
   const width = () => side().evaluate((e) => e.getBoundingClientRect().width)
   const shot = async (name: string) => {
     if (process.env.TAIL_SHOTS) await page.screenshot({ path: join(process.env.TAIL_SHOTS, `${name}.png`) })
@@ -108,7 +108,7 @@ describe.skipIf(!run)('Electron flow — 바뀐 파일 띠 · 왼쪽 영역 줄�
     expect(await items.evaluateAll((els) => els.map((e) => [e.getAttribute('aria-label'), e.textContent, e.querySelectorAll('svg').length]))).toEqual([
       ['로컬 2', '2', 1],
       ['원격 1', '1', 1],
-      ['Stash 0', '0', 1],
+      ['임시 보관 (Stash) 0', '0', 1],
       ['PR 0', '0', 1]
     ])
     expect(await side().getByRole('textbox').count()).toBe(0)
@@ -132,7 +132,7 @@ describe.skipIf(!run)('Electron flow — 바뀐 파일 띠 · 왼쪽 영역 줄�
   it('no changes, no strip', async () => {
     git(repo, 'checkout', '-q', '--', '.')
     rmSync(join(repo, 'new.ts'))
-    await page.getByRole('button', { name: '새로고침', exact: true }).click()
+    await page.getByRole('button', { name: '새로고침 (Refresh)', exact: true }).click()
     await expect.poll(() => strip().count(), { timeout: 10000 }).toBe(0)
   })
 })

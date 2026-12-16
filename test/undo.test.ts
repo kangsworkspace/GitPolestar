@@ -67,7 +67,7 @@ describe('undoFor (pure)', () => {
     expect(undoFor({ kind: 'stage-all' }, b, b)).toBe('neutral')
     expect(undoFor({ kind: 'fetch' }, b, b)).toBe('neutral')
     expect(undoFor({ kind: 'push', remote: 'origin', branch: 'main', setUpstream: false }, b, b)).toEqual({
-      off: 'push · 이미 원격에'
+      off: '올리기 · 이미 원격에'
     })
     expect(undoFor({ kind: 'discard', paths: ['a'] }, b, b)).toHaveProperty('off')
     expect(undoFor({ kind: 'commit', message: 'x', amend: false }, { head: null, branch: 'main' }, after)).toHaveProperty('off')
@@ -212,7 +212,7 @@ describe('Undo on real repositories (reflog)', () => {
     await hub.write(r, { kind: 'commit', message: 'x', amend: true })
     writeFileSync(join(r, 'z.ts'), 'z\n')
     await hub.write(r, { kind: 'stage', paths: ['z.ts'] })
-    expect(undoView(hub.undoState(r)).label).toBe('amend')
+    expect(undoView(hub.undoState(r)).label).toBe('마지막 커밋 고치기')
   })
 
   it('push turns Undo off with the reason; a terminal commit invalidates a commit undo', async () => {
@@ -223,7 +223,7 @@ describe('Undo on real repositories (reflog)', () => {
     await hub.write(work, { kind: 'commit', message: 'feat: p', amend: false })
     expect(states.at(-1)?.undo?.label).toBe('커밋')
     await hub.write(work, { kind: 'push', remote: 'origin', branch: 'main', setUpstream: false })
-    expect(states.at(-1)?.undo?.off).toMatch(/push · 이미 원격에/)
+    expect(states.at(-1)?.undo?.off).toMatch(/올리기 · 이미 원격에/)
 
     const r = repo()
     await hub.write(r, { kind: 'commit', message: 'again', amend: true })
@@ -274,7 +274,7 @@ describe('기록 (History)', () => {
     ])
     expect(w[0].code).not.toBe(0)
     expect(w[0].stderr).toMatch(/nope/)
-    expect(w[1].blocked).toBe('push 금지 저장소')
+    expect(w[1].blocked).toBe('올리기 금지 저장소')
     expect(w[2].code).toBe(0)
     expect(w.every((x) => typeof x.ms === 'number' && x.startedAt > 0)).toBe(true)
   })

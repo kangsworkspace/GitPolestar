@@ -50,10 +50,10 @@ describe('pushWay (pure)', () => {
     expect(pushWay(g({}), false)).toBe('none')
   })
   it('words for the band (fragments, no sentences)', () => {
-    expect(gapWords(g({ rewritten: 2 }), 'force')).toBe('origin/x 에 옛 커밋 2개 · 다시 정리한 브랜치')
+    expect(gapWords(g({ rewritten: 2 }), 'force')).toBe('origin/x 에 옛 커밋 2개 · 정리한 브랜치')
     expect(gapWords(g({ theirs: 1, rewritten: 1 }), 'terminal')).toBe('origin/x · 새 커밋 1개 · 옛 커밋 1개')
     // On screen: the counts first (never cut), the branch after.
-    expect(gapParts(g({ rewritten: 2 }), 'force')).toEqual({ core: '옛 커밋 2개', rest: 'origin/x · 다시 정리한 브랜치' })
+    expect(gapParts(g({ rewritten: 2 }), 'force')).toEqual({ core: '옛 커밋 2개', rest: 'origin/x · 정리한 브랜치' })
     expect(gapParts(g({ theirs: 1, rewritten: 1 }), 'terminal')).toEqual({ core: '새 커밋 1개 · 옛 커밋 1개', rest: 'origin/x' })
     for (const w of ['force', 'terminal', 'pull'] as const) expect(gapWords(g({ theirs: 1, rewritten: 1 }), w)).not.toMatch(/습니다/)
   })
