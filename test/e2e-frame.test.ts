@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ElectronApplication, Page } from 'playwright-core'
 import { git, launch, MAIN, pickMenu } from './helpers/electron'
 
+const { version: VERSION } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
+
 // 창 틀 (12-15) through the built app (needs `npm run build:js`), throwaway repositories and profile:
 //   tabs open · close · reorder · middle click · ⌘T ⌘W ⌘⇧T ⌘⇧[ ⌘⇧] · restore after a restart · overflow ⌄ ·
 //   the 새 탭 screen (열기 · 복제 · 새로 만들기 · 최근) · the status bar (branch · 확대 · 버전 · 단축키) ·
@@ -63,7 +65,7 @@ describe.skipIf(!run)('Electron flow — 창 틀 (탭 막대 · 새 탭 · 상�
   it('status bar is always there: branch · 확대 · 테마 · 단축키 · 버전', async () => {
     await expect.poll(() => bar().textContent(), { timeout: 8000 }).toContain('main')
     expect(await bar().getByRole('button', { name: '확대' }).textContent()).toBe('100%')
-    expect(await bar().getByRole('button', { name: '버전' }).textContent()).toBe('0.1.0')
+    expect(await bar().getByRole('button', { name: '버전' }).textContent()).toBe(VERSION)
     await bar().getByRole('button', { name: '단축키' }).click()
     const sheet = page.getByRole('dialog', { name: '단축키' })
     await sheet.waitFor({ timeout: 5000 })
@@ -89,7 +91,7 @@ describe.skipIf(!run)('Electron flow — 창 틀 (탭 막대 · 새 탭 · 상�
     await expect.poll(() => selected()).toBe('새 탭')
     const group = page.getByRole('group', { name: '저장소' })
     for (const b of ['열기', '복제', '새로 만들기']) await group.getByRole('button', { name: b, exact: true }).waitFor({ timeout: 5000 })
-    expect(await bar().getByRole('button').allTextContents()).toEqual(['100%', '0.1.0'])
+    expect(await bar().getByRole('button').allTextContents()).toEqual(['100%', VERSION])
     // The recent entry that is not a repository is dimmed.
     const gone = page.locator('.recent button.gone')
     await expect.poll(() => gone.count(), { timeout: 5000 }).toBe(1)
