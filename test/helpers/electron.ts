@@ -23,8 +23,9 @@ export const GIT_ENV = {
   GIT_CONFIG_NOSYSTEM: '1'
 }
 
+/** GIT_OPTIONAL_LOCKS=0 as the app's own reads: a polled `git status` must not hold index.lock while the app writes. */
 export const git = (cwd: string, ...args: string[]): string =>
-  execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...GIT_ENV } }).trim()
+  execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...GIT_ENV, GIT_OPTIONAL_LOCKS: '0' } }).trim()
 
 /**
  * Start the built app on a throwaway profile. The PR section reads PRs when a tab opens, so every
