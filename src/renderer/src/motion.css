@@ -193,7 +193,7 @@ html[data-motion='on'] .chip[data-joined] { animation: drop-join 1.2s ease-out 1
 
 /* 바뀐 파일 띠 (12-16): a star crosses the strip, then the sky is quiet for a while. 줄이기 = no flight. */
 html[data-motion='on'] .wstrip .comet { animation: strip-fly 9s linear infinite; }
-@keyframes strip-fly { 0% { transform: translate(-100%, 18%); opacity: 0; } 2% { opacity: 0.6; } 10% { opacity: 0.6; } 14% { opacity: 0; } 18% { transform: translate(20%, -18%); opacity: 0; } 100% { transform: translate(20%, -18%); opacity: 0; } }
+@keyframes strip-fly { 0% { transform: translate(-41%, 12%); opacity: 0; } 3% { opacity: 0.6; } 8% { opacity: 0.6; } 11% { transform: translate(-22%, -6%); opacity: 0; } 100% { transform: translate(-22%, -6%); opacity: 0; } }
 
 /* 별가루 (12-16): Discard — hovering trembles, done scatters. 줄이기 = only the faded row. */
 html[data-motion='on'] .fl .specks::before { animation: dust-tremble 0.5s ease-in-out infinite alternate; }

@@ -139,7 +139,7 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
                   )}
                   {clashes.has(r.name) && <ClashMark title={clashTitle(tab.refs?.head.branch ?? 'HEAD', clashes.get(r.name)!)} />}
                   {r.kind === 'local' && r.upstream && !tr.ahead && !tr.behind && !tr.gone && (
-                    <span className="mt ok" title={t('chip.upToDate', { name: r.upstream })}>
+                    <span className="mt" title={t('chip.upToDate', { name: r.upstream })}>
                       <Icon name="cloud" small />
                     </span>
                   )}

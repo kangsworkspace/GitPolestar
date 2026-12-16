@@ -47,11 +47,11 @@
 .cfile .fsu, .cfile .fsx { min-width: calc(var(--sp-10) + var(--sp-1)); height: calc(var(--sp-8) + var(--sp-1)); display: grid; place-items: center; border-radius: var(--r-sm); font: 700 calc(var(--fs-xs) - var(--sp-1)) var(--mono); flex: none; }
 .cfile .fsu { color: var(--err); background: color-mix(in srgb, var(--err) 16%, transparent); }
 .cfile .fsx { color: var(--mute); background: color-mix(in srgb, var(--ink2) 10%, transparent); }
-.pth { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; flex: 1; }
-.pth > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm); color: var(--ink2); }
-.pth b { color: var(--ink); }
-.pth .why { font-size: var(--fs-xs); color: var(--mute); }
-.pth .okt { font-size: var(--fs-xs); color: var(--ok); display: flex; align-items: center; gap: var(--sp-1); }
+.cfile .pth { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; flex: 1; }
+.cfile .pth > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm); color: var(--ink2); }
+.cfile .pth b { color: var(--ink); }
+.cfile .pth .why { font-size: var(--fs-xs); color: var(--mute); }
+.cfile .pth .okt { font-size: var(--fs-xs); color: var(--ok); display: flex; align-items: center; gap: var(--sp-1); }
 .cfile.done .pth b { color: var(--ink2); font-weight: 500; }
 .cfile .qk { position: absolute; right: var(--sp-3); display: none; gap: var(--sp-2); }
 .cfile:hover .qk { display: flex; }

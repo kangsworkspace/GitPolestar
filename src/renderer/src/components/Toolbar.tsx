@@ -250,7 +250,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
       >
         <Icon name={x.icon} />
         <span className="tl">{x.label}</span>
-        {badge > 0 && <span className="bd">{badge}</span>}
+        {badge > 0 && <span className={x.op === 'push' ? 'bd go' : 'bd'}>{badge}</span>}
         {lock && <Icon name="lock" small className="lk" />}
       </button>
     )

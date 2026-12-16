@@ -299,7 +299,7 @@ function ThemeSection() {
   )
 }
 
-/** A small picture of the theme in its own colours: chrome · panel · list with lanes · selected row in accent. */
+/** A small picture of the theme in its own colours: chrome · panel · list with lanes · one row selected. */
 function ThemeCard({ theme, on, auto, pick }: { theme: Theme; on: boolean; auto: boolean; pick: () => void }) {
   const c = theme.c
   const lanes = theme.L.slice(0, 4)
@@ -318,7 +318,7 @@ function ThemeCard({ theme, on, auto, pick }: { theme: Theme; on: boolean; auto:
         </span>
         <span className="thp-list" style={{ background: c.bg }}>
           {lanes.map((l, i) => (
-            <span key={l + i} className="thp-row" style={i === 1 ? { background: c.p3, boxShadow: `inset var(--bar) 0 0 ${c.acc}` } : undefined}>
+            <span key={l + i} className="thp-row" style={i === 1 ? { background: c.p3 } : undefined}>
               <i className="thp-dot" style={{ background: l }} />
               <i className="thp-txt" style={{ background: i === 1 ? c.ink : c.ink2 }} />
             </span>
