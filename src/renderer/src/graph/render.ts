@@ -52,6 +52,11 @@ export function graphWidth(g: GraphTokens, lanes: number): number {
   return graphPad(g) * 2 + Math.max(0, lanes - 1) * g.lane
 }
 
+/** True when the dot of `lane` does not fit in a graph column this wide. */
+export function isCut(g: GraphTokens, width: number, lane: number): boolean {
+  return laneX(g, lane) + g.dot + g.lw > width
+}
+
 export function colorVar(color: number, laneCount: number): string {
   if (color < 0 || laneCount <= 0) return 'var(--mute)'
   return `var(--l${color % laneCount})`

@@ -180,8 +180,11 @@ export interface Settings {
   theme: string
   /** 「맥 설정 따라」: macOS dark mode = 밤, light mode = 낮 (theme is kept for when it is turned off). Off by default. */
   themeFollowSystem?: boolean
-  /** rail: the sidebar is folded to icons + numbers (its width is kept in `sidebar`) */
-  layout: { sidebar: number; detail: number; graph: number | null; rail?: boolean }
+  /**
+   * rail: the sidebar is folded to icons + numbers (its width is kept in `sidebar`).
+   * cols: commit list columns the user resized (missing = the theme's width); graph null = auto
+   */
+  layout: { sidebar: number; detail: number; graph: number | null; rail?: boolean; cols?: { ref?: number; author?: number; date?: number; hash?: number } }
   window?: { width: number; height: number; x?: number; y?: number }
   /** Minutes between automatic fetches; 0 = off (plan: every 5 minutes, can be turned off) */
   autoFetchMinutes: number

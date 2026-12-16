@@ -99,8 +99,8 @@ describe.skipIf(!run)('Electron flow — M5 (⌘K · 툴바 넘침 · 끌어 놓
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 700))
     await expect.poll(() => page.locator('.tb-more').count(), { timeout: 5000 }).toBe(1)
     await expect.poll(inside, { timeout: 5000 }).toBe(true)
-    // 다시 읽기 leaves first; Fetch · Pull · Push · Undo stay. No remote here: Push's place is the longer 「GitHub에 올리기」.
-    expect(await tools.getByRole('button', { name: '다시 읽기' }).count()).toBe(0)
+    // 새로고침 leaves first; Fetch · Pull · Push · Undo stay. No remote here: Push's place is the longer 「GitHub에 올리기」.
+    expect(await tools.getByRole('button', { name: '새로고침', exact: true }).count()).toBe(0)
     for (const name of ['Fetch', 'Pull', 'GitHub에 올리기', 'Undo']) expect(await tools.getByRole('button', { name, exact: true }).count()).toBe(1)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 600))
     await expect.poll(inside, { timeout: 5000 }).toBe(true)

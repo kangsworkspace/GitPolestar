@@ -63,10 +63,10 @@ describe('툴바 넘침', () => {
     const all: MoreEntry[] = [
       { slot: 'branch', label: 'Branch', accel: 'CmdOrCtrl+B', enabled: true },
       { slot: 'pr', label: 'PR 만들기…', enabled: true },
-      { slot: 'reload', label: '다시 읽기', accel: 'CmdOrCtrl+R', enabled: true },
+      { slot: 'reload', label: '새로고침', accel: 'CmdOrCtrl+R', enabled: true },
       { slot: 'terminal', label: '터미널', enabled: true }
     ]
-    expect(moreItems(hiddenSlots(3), all).map((m) => m.label)).toEqual(['PR 만들기…', '다시 읽기', '터미널'])
+    expect(moreItems(hiddenSlots(3), all).map((m) => m.label)).toEqual(['PR 만들기…', '새로고침', '터미널'])
   })
 })
 

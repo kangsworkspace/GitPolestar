@@ -1,6 +1,6 @@
 // PRs of each tab (M4b), through the user's logged-in gh — kept apart from store.ts like conflict.ts.
 // Read when a tab first shows up, after an app push / fetch, after 「PR 만들기」, and on the PR
-// section's 다시 읽기. Never on every reload: gh talks to GitHub.
+// section's 새로고침. Never on every reload: gh talks to GitHub.
 import { create } from 'zustand'
 import { prByBranch, type GhState, type PrDraft, type PullRequest } from '@shared/pr'
 import { useStore } from './store'

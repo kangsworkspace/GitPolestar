@@ -132,7 +132,7 @@ describe.skipIf(!run)('Electron flow — 바뀐 파일 띠 · 왼쪽 영역 줄�
   it('no changes, no strip', async () => {
     git(repo, 'checkout', '-q', '--', '.')
     rmSync(join(repo, 'new.ts'))
-    await page.getByRole('button', { name: '다시 읽기' }).click()
+    await page.getByRole('button', { name: '새로고침', exact: true }).click()
     await expect.poll(() => strip().count(), { timeout: 10000 }).toBe(0)
   })
 })

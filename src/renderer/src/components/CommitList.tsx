@@ -3,15 +3,17 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '@shared/i18n'
 import type { Commit, RefList } from '@shared/types'
 import type { LayoutRow } from '../graph/layout'
-import { colorVar, graphWidth, rowPrims } from '../graph/render'
+import { colorVar, dotPrims, graphWidth, isCut, rowPrims, type DotPrim } from '../graph/render'
 import type { GraphMarks, GraphTokens, Theme } from '../theme/types'
 import { resolveLook } from '../theme'
 import { chipsFor, shortDate, shortHash, type Chip } from '../format'
 import { branchMenu, checkoutRow, commitMenu, switchToRef } from '../menus'
 import { ancestorMask } from '../rows'
+import { colWidths, dragCol, faceOnly, template, type ColId } from '../cols'
 import { useStore, WIP, type Tab } from '../store'
 import { Band } from './Band'
 import { Chips, type ChipHandlers } from './Chips'
+import { Face } from './Face'
 import { Toast } from './Toast'
 import { useDrag } from './Splitter'
 
@@ -19,8 +21,18 @@ import { useDrag } from './Splitter'
 const AUTO_MAX_LANES = 10
 /** Load the next page when this many rows remain below the viewport. */
 const PREFETCH_ROWS = 60
-/** Below this list width (CSS pixels) the author column steps aside so messages stay readable. */
-const COMPACT_WIDTH = 640
+
+function Dots({ dots }: { dots: DotPrim[] }) {
+  return dots.map((d, i) =>
+    d.kind === 'circle' ? (
+      <circle key={i} className={d.cls} cx={d.cx} cy={d.cy} r={d.r} fill={d.fill} stroke={d.stroke} strokeWidth={d.sw} strokeDasharray={d.dash} opacity={d.opacity} />
+    ) : d.kind === 'path' ? (
+      <path key={i} className={d.cls} d={d.d} fill={d.fill} stroke={d.stroke} strokeWidth={d.sw} />
+    ) : (
+      <rect key={i} x={d.x} y={d.y} width={d.w} height={d.h} rx={d.rx} fill={d.fill} />
+    )
+  )
+}
 
 const GraphCell = memo(function GraphCell({
   row,
@@ -42,22 +54,27 @@ const GraphCell = memo(function GraphCell({
   marks: GraphMarks
 }) {
   const tag = commit.refs.some((r) => r.kind === 'tag')
-  const p = rowPrims(row, { merge: commit.parents.length > 1, head: isHead, wip: isWip, stash: !!commit.stash, tag }, g, laneCount, marks)
+  const flags = { merge: commit.parents.length > 1, head: isHead, wip: isWip, stash: !!commit.stash, tag }
+  const p = rowPrims(row, flags, g, laneCount, marks)
+  // Too narrow for this commit's lane: who made it stays at the edge. HEAD · 작업 중 · stash keep their own mark.
+  const cut = isCut(g, width, row.col)
+  const own = isHead || isWip || !!commit.stash
+  const r = g.dot + g.headGap + g.lw
   return (
+    <>
     <svg className="gcell" width={width} height={g.rh} aria-hidden="true">
       {p.paths.map((x, i) => (
         <path key={i} d={x.d} stroke={x.color} className={x.dashed ? 'edge dashed' : 'edge'} />
       ))}
-      {p.dots.map((d, i) =>
-        d.kind === 'circle' ? (
-          <circle key={i} className={d.cls} cx={d.cx} cy={d.cy} r={d.r} fill={d.fill} stroke={d.stroke} strokeWidth={d.sw} strokeDasharray={d.dash} opacity={d.opacity} />
-        ) : d.kind === 'path' ? (
-          <path key={i} className={d.cls} d={d.d} fill={d.fill} stroke={d.stroke} strokeWidth={d.sw} />
-        ) : (
-          <rect key={i} x={d.x} y={d.y} width={d.w} height={d.h} rx={d.rx} fill={d.fill} />
-        )
-      )}
+      <Dots dots={p.dots} />
     </svg>
+      {cut && own && (
+        <svg className="gpin" width={2 * r} height={g.rh} aria-hidden="true">
+          <Dots dots={dotPrims(r, g.rh / 2, flags, colorVar(row.color, laneCount), g, marks)} />
+        </svg>
+      )}
+      {cut && !own && <Face author={commit.author} email={commit.email} lanes={laneCount} />}
+    </>
   )
 })
 
@@ -74,27 +91,20 @@ export function CommitList({ tab, theme }: { tab: Tab; theme: Theme }) {
 
   const autoWidth = graphWidth(g, Math.min(tab.lanes, AUTO_MAX_LANES))
   const gw = graphSetting ?? autoWidth
-  // Narrow list (small window, wide detail): drop the author column first; past that the
-  // message keeps a readable width and the list scrolls sideways with its header.
-  const [compact, setCompact] = useState(false)
+  const saved = useStore((s) => s.settings.layout.cols)
+  // The list's own width decides when the author folds to the circle (colWidths).
+  const [listWidth, setListWidth] = useState(Infinity)
   const headRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const ro = new ResizeObserver(() => setCompact(el.clientWidth < COMPACT_WIDTH))
+    const ro = new ResizeObserver(() => setListWidth(el.clientWidth))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const cols = [
-    'var(--col-ref)',
-    `${gw}px`,
-    'minmax(calc(var(--col-ref) * 1.4),1fr)',
-    compact ? null : 'var(--col-author)',
-    'var(--col-date)',
-    theme.showHash ? 'var(--col-hash)' : null
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const w = colWidths({ ref: theme.m.refCol, author: theme.m.authorCol, date: theme.m.dateCol, hash: theme.m.hashCol }, saved, listWidth, gw)
+  const cols = template(w, gw, !!theme.showHash)
+  const onlyFace = faceOnly(w.author)
 
   const virt = useVirtualizer({
     count: tab.list.length,
@@ -165,32 +175,45 @@ export function CommitList({ tab, theme }: { tab: Tab; theme: Theme }) {
     }
   }
 
-  const gStart = useRef(gw)
-  const drag = useDrag((dx) => setLayout({ graph: Math.max(graphWidth(g, 1), gStart.current + dx) }))
+  const start = useRef(0)
+  const dragGraph = useDrag((dx) => setLayout({ graph: Math.max(graphWidth(g, Math.min(tab.lanes, 2)), start.current + dx) }))
+  const id = useRef<ColId>('ref')
+  const dragSide = useDrag((dx) => setLayout({ cols: { ...saved, [id.current]: dragCol(id.current, start.current, dx) } }))
+  const grip = (col: ColId | 'graph', name: string) => (
+    <span
+      className="colgrip"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t('list.colWidth', { col: name })}
+      title={t('list.colWidthTip')}
+      onPointerDown={(e) => {
+        start.current = col === 'graph' ? gw : w[col]
+        if (col === 'graph') return dragGraph(e)
+        id.current = col
+        dragSide(e)
+      }}
+      onDoubleClick={() => setLayout(col === 'graph' ? { graph: null } : { cols: { ...saved, [col]: undefined } })}
+    />
+  )
+  const head = (col: ColId | 'graph', name: string) => (
+    <span className={col === 'ref' || col === 'graph' ? 'hc' : 'hc after'}>
+      <span className="hn">{name}</span>
+      {grip(col, name)}
+    </span>
+  )
 
   return (
     <div className="center">
       <Band tab={tab} />
       <div className="lhead" ref={headRef} style={{ gridTemplateColumns: cols }}>
-        <span>{t('list.col.refs')}</span>
-        <span className="ghead">
-          <span className="gname">{t('list.col.graph')}</span>
-          <span
-            className="colgrip"
-            role="separator"
-            aria-label={t('list.graphWidth')}
-            title={t('list.graphWidthTip')}
-            onPointerDown={(e) => {
-              gStart.current = gw
-              drag(e)
-            }}
-            onDoubleClick={() => setLayout({ graph: null })}
-          />
+        {head('ref', t('list.col.refs'))}
+        {head('graph', t('list.col.graph'))}
+        <span className="hc">
+          <span className="hn">{t('common.message')}</span>
         </span>
-        <span>{t('common.message')}</span>
-        {!compact && <span>{t('list.col.author')}</span>}
-        <span className="right">{t('list.col.date')}</span>
-        {theme.showHash && <span>{t('list.col.hash')}</span>}
+        {head('author', t('list.col.author'))}
+        {head('date', t('list.col.date'))}
+        {theme.showHash && head('hash', t('list.col.hash'))}
       </div>
       <div
         className={mask ? 'lscroll focusing' : 'lscroll'}
@@ -218,7 +241,8 @@ export function CommitList({ tab, theme }: { tab: Tab; theme: Theme }) {
                 isHead={!isWip && c.hash === headHash}
                 selected={c.hash === tab.selected}
                 cols={cols}
-                compact={compact}
+                onlyFace={onlyFace}
+                fade={gw < graphWidth(g, tab.lanes)}
                 top={it.start}
                 g={g}
                 marks={marks}
@@ -256,7 +280,8 @@ const Row = memo(function Row(p: {
   isHead: boolean
   selected: boolean
   cols: string
-  compact: boolean
+  onlyFace: boolean
+  fade: boolean
   top: number
   g: GraphTokens
   laneCount: number
@@ -294,18 +319,17 @@ const Row = memo(function Row(p: {
       <div className="refs">
         <Chips chips={chips} color={laneColor} on={on} />
       </div>
-      <div className="gwrap">
+      <div className={p.fade ? 'gwrap fade' : 'gwrap'}>
         <GraphCell row={p.row} commit={c} isWip={p.isWip} isHead={p.isHead} g={p.g} laneCount={p.laneCount} width={p.gw} marks={p.marks} />
       </div>
       <div className="msg">
         {c.stash && <span className="sth">{t('stash.title')}</span>}
         <span className="mt">{c.subject}</span>
       </div>
-      {!p.compact && (
-        <div className="au" title={c.email}>
-          {c.author}
-        </div>
-      )}
+      <div className="au" title={c.author && `${c.author} · ${c.email}`}>
+        {c.author && <Face author={c.author} email={c.email} lanes={p.laneCount} />}
+        {!p.onlyFace && <span className="an">{c.author}</span>}
+      </div>
       <div className="when">{p.isWip ? '' : shortDate(c.time)}</div>
       {p.showHash && <div className="hs">{c.hash === WIP ? '' : c.stash ? c.stash.replace('stash@', '') : shortHash(c.hash)}</div>}
     </div>

@@ -49,7 +49,7 @@ describe.skipIf(!run)('Electron flow (Playwright)', () => {
   it('stages one hunk from the diff, commits, resets, and undoes the reset', async () => {
     // Two separate edits → two hunks.
     writeFileSync(join(repo, 'cart.ts'), lines(30, { 2: 'export const line2 = 200', 25: 'export const line25 = 2500' }))
-    await page.getByRole('button', { name: '다시 읽기' }).click()
+    await page.getByRole('button', { name: '새로고침', exact: true }).click()
     await page.getByText('작업 중').first().click()
     await page.getByRole('complementary', { name: '커밋 패널' }).getByText('cart.ts').first().click()
 
@@ -108,7 +108,7 @@ describe.skipIf(!run)('Electron flow (Playwright)', () => {
     git(repo, 'switch', '-q', 'main')
     writeFileSync(join(repo, 'refund.ts'), lines(12, { 6: 'export const line6 = "main"' }))
     git(repo, 'commit', '-q', '-m', 'fix: 환불 문구', '--', 'refund.ts')
-    await page.getByRole('button', { name: '다시 읽기' }).click()
+    await page.getByRole('button', { name: '새로고침', exact: true }).click()
     await page.getByText('fix: 환불 문구').first().waitFor({ timeout: 10000 })
 
     // Branch label menu → 「… 를 main 에 merge…」 → confirm band → git merge stops.

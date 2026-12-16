@@ -26,7 +26,7 @@ export const baseMetrics: ThemeMetrics = {
   hItem: 26,
   hFile: 28,
   refCol: 168,
-  authorCol: 70,
+  authorCol: 92,
   dateCol: 78,
   hashCol: 64,
   chipMax: 150,

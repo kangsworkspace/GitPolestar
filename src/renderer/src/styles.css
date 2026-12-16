@@ -85,10 +85,11 @@ kbd { font-size: var(--fs-xs); color: var(--mute); border: var(--bw) solid var(-
 .center { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--bg); }
 .center.fail { padding: var(--sp-8); }
 .lhead { display: grid; overflow: hidden; align-items: center; height: var(--h-head); border-bottom: var(--bw) solid var(--line); color: var(--mute); font-size: var(--fs-xs); flex: none; }
-.lhead > span { padding-left: var(--sp-5); white-space: nowrap; overflow: hidden; }
-.lhead > span.right { padding-right: var(--sp-5); }
-.lhead .ghead { position: relative; height: 100%; padding: 0; overflow: visible; }
-.colgrip { position: absolute; right: calc(var(--sp-2) * -1); top: 0; bottom: 0; width: var(--sp-4); cursor: col-resize; }
+.hc { position: relative; height: 100%; min-width: 0; display: flex; align-items: center; padding: 0 var(--sp-3) 0 var(--sp-5); white-space: nowrap; }
+.hn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hc.after { padding: 0 var(--sp-5) 0 var(--sp-4); }
+.hc.after .colgrip { right: auto; left: calc(var(--sp-2) * -1); }
+.colgrip { position: absolute; z-index: 1; right: calc(var(--sp-2) * -1); top: 0; bottom: 0; width: var(--sp-4); cursor: col-resize; }
 .colgrip::after { content: ''; position: absolute; left: 50%; top: var(--sp-3); bottom: var(--sp-3); width: var(--bw); background: var(--line); }
 .colgrip:hover::after { background: var(--acc); }
 .lscroll { flex: 1; overflow: auto; min-height: 0; outline: none; position: relative; }
@@ -97,17 +98,26 @@ kbd { font-size: var(--fs-xs); color: var(--mute); border: var(--bw) solid var(-
 .row:hover { background: var(--p2); }
 .row.sel { background: var(--p3); }
 .lscroll:focus-visible .row.sel { outline: var(--bw) solid var(--acc); outline-offset: calc(var(--bw) * -1); }
-.gwrap { height: 100%; overflow: hidden; }
+.gwrap { position: relative; height: 100%; overflow: hidden; }
+.gwrap.fade .gcell { -webkit-mask-image: linear-gradient(90deg, black calc(100% - var(--sp-10)), transparent); mask-image: linear-gradient(90deg, black calc(100% - var(--sp-10)), transparent); }
+.gwrap > .face, .gpin { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+/* who made it (12-16): translucent, so the graph and the row stay the first thing seen */
+.face { --c: var(--mute); flex: none; display: grid; place-items: center; width: calc(var(--icon) + var(--sp-1)); height: calc(var(--icon) + var(--sp-1)); border-radius: 50%; background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--ink2); font: 650 calc(var(--fs-xs) - var(--sp-1) / 2) / 1 var(--sans); font-style: normal; }
+.gwrap > .face { background: color-mix(in srgb, var(--c) 26%, var(--dot-bg)); }
 .gcell { display: block; overflow: hidden; }
 .gcell .edge { fill: none; stroke-width: var(--lw); stroke-linecap: round; }
 .gcell .edge.dashed { stroke-dasharray: calc(var(--lw) * 1.25) calc(var(--lw) * 1.5); }
-.refs { display: flex; gap: var(--sp-2); padding-left: var(--sp-5); overflow: hidden; }
+.refs { display: flex; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-5); overflow: hidden; }
+.refs .chip { flex: 0 1 auto; min-width: calc(var(--icon) + var(--sp-3)); }
+.refs .chip > :not(.nm) { flex: none; }
 .msg { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-5); white-space: nowrap; overflow: hidden; }
 .msg .mt { overflow: hidden; text-overflow: ellipsis; }
 .row.wip .mt { color: var(--mute); font-style: italic; }
 .hs { font: var(--fs-xs) var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; }
 .au, .when { color: var(--mute); font-size: 0.92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: var(--sp-5); }
-.when { text-align: right; }
+.au { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-3) 0 var(--sp-4); }
+.an { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.when { text-align: left; padding-left: var(--sp-4); }
 .more { position: sticky; bottom: 0; padding: var(--sp-2) var(--sp-5); font-size: var(--fs-xs); color: var(--mute); background: var(--p1); border-top: var(--bw) solid var(--line); }
 
 /* ---------- detail ---------- */
@@ -234,6 +244,7 @@ html[data-motion='on'] .track.loop .done { animation: slide 1.4s ease-in-out inf
 .si .lc.st { background: var(--mute); border-radius: var(--r-sm); }
 .lscroll.focusing .gcell .edge { opacity: 0.35; }
 .row.dim .msg, .row.dim .refs, .row.dim .au, .row.dim .when, .row.dim .hs { opacity: 0.3; }
+.row.dim .face, .row.dim .gpin { opacity: 0.3; }
 .row.dim .gcell circle, .row.dim .gcell rect { opacity: 0.22; }
 .chip[title*='두 번'] { cursor: pointer; }
 
@@ -296,8 +307,6 @@ html[data-tool='segment'] .crumb { margin-right: var(--sp-4); }
 /* ---------- list ---------- */
 .center { position: relative; }
 .lhead { font-weight: 600; }
-.lhead .ghead { display: flex; align-items: center; padding-left: var(--sp-3); }
-.lhead .gname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg { font-family: var(--display); }
 .row.sel .msg .mt { font-weight: 600; }
 .row { color: var(--ink); }

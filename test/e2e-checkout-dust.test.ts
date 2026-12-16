@@ -73,7 +73,7 @@ describe.skipIf(!run)('Electron flow — 줄 두 번 누르기 · Discard 별가
   it('Discard: hover fades the row with a little dust; leaving puts it back', async () => {
     writeFileSync(join(repo, 'cart.ts'), 'export const a = 2\n')
     writeFileSync(join(repo, 'pay.ts'), 'export const p = 2\n')
-    await page.getByRole('button', { name: '다시 읽기' }).click()
+    await page.getByRole('button', { name: '새로고침', exact: true }).click()
     await page.getByText('작업 중').first().click()
     const li = file('cart.ts')
     await li.hover()
@@ -130,7 +130,7 @@ describe.skipIf(!run)('Electron flow — 줄 두 번 누르기 · Discard 별가
 
   it('「줄이기」: no dust', async () => {
     writeFileSync(join(repo, 'cart.ts'), 'export const a = 3\n')
-    await page.getByRole('button', { name: '다시 읽기' }).click()
+    await page.getByRole('button', { name: '새로고침', exact: true }).click()
     await page.getByRole('button', { name: /바뀐 파일 1개/ }).click()
     await page.evaluate(() => (document.documentElement.dataset.motion = 'reduce'))
     await discard('cart.ts')
