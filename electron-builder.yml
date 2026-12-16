@@ -14,8 +14,11 @@ asar: true
 mac:
   target: dir
   category: public.app-category.developer-tools
-  # No signing (M5): an Apple Developer account is needed (not yet). `npm run dist` makes an unsigned .dmg.
-  identity: null
+  # Ad-hoc signature: no Apple Developer account yet, so no Developer ID and no notarization.
+  # `identity: null` left the bundle seal broken, and a downloaded copy was refused as "damaged".
+  identity: "-"
+  # An ad-hoc app has no Team ID: with the hardened runtime on, it could not load Electron Framework.
+  hardenedRuntime: false
   darkModeSupport: true
   icon: build/icon.icns
 dmg:

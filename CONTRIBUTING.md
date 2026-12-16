@@ -8,7 +8,7 @@ git config core.hooksPath scripts/hooks   # 커밋 전 공개 검사 (이 저장
 npm run dev          # 개발 창
 npm test             # Vitest — out/ 이 있으면 Playwright 로 앱도 돌린다 (TAIL_E2E=0 이면 건너뜀)
 npm run typecheck
-npm run build        # release/mac-arm64/GitPolestar.app (서명 없음)
+npm run build        # release/mac-arm64/GitPolestar.app (임시 서명)
 npm run dist         # .dmg
 npm run check:public # 공개하면 안 되는 것이 들어갔는지
 ```
