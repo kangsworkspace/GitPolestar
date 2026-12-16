@@ -3,6 +3,7 @@ import { groupRefs, hide, isHidden, showGroup } from '@shared/graphView'
 import { t } from '@shared/i18n'
 import { runTool, tools } from './components/Toolbar'
 import { popup, SEP, type Entry } from './menuKit'
+import { stashGroupItems, stashWorkItems } from './stash'
 import { useStore, type Tab } from './store'
 
 const st = () => useStore.getState()
@@ -14,20 +15,22 @@ export function hideGroupItems(tab: Tab, kind: string): Entry[] {
   return [
     { label: t('view.hideGroup'), enabled: off < refs.length && !view?.only, run: () => void st().setGraphView(tab.root, hide(view, refs)) },
     // While only some are shown, 「모두 보기」 ends that.
-    { label: t('view.all'), enabled: off > 0, run: () => void st().setGraphView(tab.root, view?.only ? undefined : showGroup(view, kind)) }
+    { label: t('view.all'), enabled: off > 0 || !!view?.only, run: () => void st().setGraphView(tab.root, view?.only ? undefined : showGroup(view, kind)) }
   ]
 }
 
 /** 로컬 · 원격 · 태그 · 임시 보관. */
 export function groupMenu(tab: Tab, kind: string): void {
-  const tool = (op: 'fetch' | 'branch' | 'stash'): Entry => toolItem(tab, op)
+  const tool = (op: 'fetch' | 'branch'): Entry => toolItem(tab, op)
   const first: Record<string, Entry[]> = {
     local: [tool('branch')],
     remote: [tool('fetch')],
     tag: [{ label: `${t('band.input.tagGo')}…`, enabled: !!tab.refs?.head.hash, run: () => st().setBand(tab.root, { k: 'input', what: 'tag', value: '', start: tab.refs?.head.hash }) }],
-    stash: [tool('stash')]
+    stash: stashWorkItems(tab)
   }
-  void popup([...(first[kind] ?? []), SEP, ...hideGroupItems(tab, kind)])
+  // Stashes are hidden one by one (stash.ts); while only some branches are shown, none are drawn anyway.
+  const only = !!st().settings.graphView?.[tab.root]?.only
+  void popup([...(first[kind] ?? []), SEP, ...(kind === 'stash' && !only ? stashGroupItems(tab) : hideGroupItems(tab, kind))])
 }
 
 function toolItem(tab: Tab, op: 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'pop'): Entry {

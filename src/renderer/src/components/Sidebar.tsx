@@ -1,11 +1,12 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { isHidden, show, STASHES, withTwin } from '@shared/graphView'
+import { isHidden, show, withTwin } from '@shared/graphView'
 import { t } from '@shared/i18n'
 import type { BranchRef } from '@shared/types'
 import { colorVar } from '../graph/render'
 import { parseTrack } from '../format'
 import { groupMenu } from '../menuPlaces'
 import { branchMenu, stashMenu, switchToRef } from '../menus'
+import { stashTitle } from '@shared/stash'
 import { useStore, type Tab } from '../store'
 import { Icon, type IconName } from './Icon'
 import { ghNotice, type PullRequest } from '@shared/pr'
@@ -67,6 +68,8 @@ function Rail({ tab }: { tab: Tab }) {
 
 function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const reveal = useStore((s) => s.reveal)
+  const select = useStore((s) => s.select)
+  const hidden = useStore((s) => s.settings.hiddenStashes?.[tab.root]) ?? []
   const setFocus = useStore((s) => s.setFocus)
   const collapsed = useStore((s) => s.settings.collapsed) ?? []
   const toggleGroup = useStore((s) => s.toggleGroup)
@@ -188,16 +191,16 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
         {open('stash') && stashes.map((x) => (
           <button
             key={x.hash}
-            className={isHidden(view, STASHES) ? 'si off' : 'si'}
-            onClick={() => void reveal(tab.root, x.hash)}
+            className={['si', tab.selected === x.hash && 'on', view?.only ? 'off' : hidden.includes(x.hash) && 'hid'].filter(Boolean).join(' ')}
+            onClick={() => void (hidden.includes(x.hash) ? select : reveal)(tab.root, x.hash)}
             onContextMenu={(e) => {
               e.preventDefault()
               stashMenu(tab, x.ref)
             }}
-            title={`${x.ref}${x.branch ? ` · ${x.branch}` : ''}`}
+            title={[stashTitle(x), x.ref, x.branch].filter(Boolean).join(' · ')}
           >
             <Icon name="stash" small />
-            <span className="nm">{x.message || x.ref}</span>
+            <span className="nm">{stashTitle(x)}</span>
             <span className="mt">{x.ref.replace('stash@', '')}</span>
           </button>
         ))}

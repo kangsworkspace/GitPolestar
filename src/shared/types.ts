@@ -40,6 +40,8 @@ export interface StashEntry {
   message: string
   /** Branch it was made on, if git recorded one */
   branch?: string
+  /** The whole line of the list: 「On main: msg」, or git's own 「WIP on main: abc1234 subject」 */
+  raw: string
 }
 
 export interface ChangedFile {
@@ -54,12 +56,14 @@ export interface ChangedFile {
   adds?: number
   dels?: number
   binary?: boolean
+  /** A stash keeps new (untracked) files in a commit of their own: read this file's diff there */
+  at?: string
 }
 
 /** Which diff to read (M3). Paths are repository-relative. */
 export type DiffReq =
   /** One file of a commit, against its first parent (root commit: against nothing). */
-  | { kind: 'commit'; hash: string; path: string; from?: string }
+  | { kind: 'commit'; hash: string; path: string; from?: string; /** read here instead (ChangedFile.at) */ at?: string }
   /** Uncommitted: staged = HEAD → index, else index → worktree. untracked = a new file not in the index. */
   | { kind: 'work'; path: string; staged: boolean; untracked?: boolean; from?: string }
   /** What `tip` changed in one file since it split from `base` (`git diff base...tip`) — 충돌 미리 알림 「파일 보기」 (M5). */
@@ -227,6 +231,8 @@ export interface Settings {
   diff?: { split: boolean; wide: boolean }
   /** Sidebar groups that are folded: local · remote · tag · stash · pr */
   collapsed?: string[]
+  /** Stashes left out of the graph (their hashes), keyed by repository root */
+  hiddenStashes?: Record<string, string[]>
   /** 별자리 움직임 (M4c): 'on' · 'reduce'. Unset = the Mac's 「동작 줄이기」 decides. */
   motion?: 'on' | 'reduce'
   /** Last bg colour of each theme id shown (M5): the window's first paint before the page loads */
@@ -282,6 +288,8 @@ export interface RepoState {
   autoFetchError?: string
   /** What Undo would do now (toolbar button · ⌘Z) */
   undo?: UndoView
+  /** Said once: a pop stopped on conflicts, they are resolved now, and git kept the stash */
+  stashLeft?: { ref: string; hash: string }
 }
 
 /** The Undo button as the window sees it (M3). */
@@ -457,7 +465,7 @@ export type MenuAction =
   | { type: 'reload' }
   | { type: 'theme'; id: string }
   | { type: 'tab'; index: number }
-  | { type: 'git'; op: 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'pop' }
+  | { type: 'git'; op: 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'stash-message' | 'pop' }
   | { type: 'focus' }
   | { type: 'undo' }
   | { type: 'history' }

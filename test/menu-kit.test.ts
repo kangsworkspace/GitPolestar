@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { menuTemplate } from '../src/main/popup'
 import { build, SEP, tidy, type Entry } from '../src/renderer/src/menuKit'
-import { groupRefs, hide, isHidden, prune, show, showGroup, STASHES, withTwin } from '../src/shared/graphView'
+import { groupRefs, hide, isHidden, prune, show, showGroup, withTwin } from '../src/shared/graphView'
 import { ignoreChoices, withIgnore } from '../src/shared/ignore'
 import type { RefList } from '../src/shared/types'
 
@@ -80,11 +80,10 @@ describe('숨기기 · 이것만 보기', () => {
 
   it('「모두 숨기기」 keeps the branch you are on', () => {
     expect(groupRefs(list, 'local')).toEqual(['refs/heads/a', 'refs/heads/b'])
-    expect(groupRefs(list, 'stash')).toEqual([STASHES])
   })
 
   it('what was deleted is forgotten; the same object back when nothing changed', () => {
-    const v = { hide: ['refs/heads/a', STASHES] }
+    const v = { hide: ['refs/heads/a', 'refs/tags/v1'] }
     expect(prune(v, list)).toBe(v)
     expect(prune({ hide: ['refs/heads/gone', 'refs/heads/a'] }, list)).toEqual({ hide: ['refs/heads/a'] })
     expect(prune({ only: ['refs/heads/gone'] }, list)).toBeUndefined()

@@ -4,6 +4,7 @@ import { ignoreChoices } from '@shared/ignore'
 import { t } from '@shared/i18n'
 import type { ChangedFile, StatusFile } from '@shared/types'
 import { isUnborn } from './actions'
+import { stashedFileItems, stashFileItems, stashWorkItems } from './stash'
 import { copy, popup, SEP, type Entry } from './menuKit'
 import { useStore, type Tab } from './store'
 
@@ -54,7 +55,7 @@ export function workFileMenu(tab: Tab, f: StatusFile, kind: 'u' | 's'): void {
       ? { label: t('commit.stage'), run: run(tab, { kind: 'stage', paths: bothPaths(f) }) }
       : { label: t('commit.unstage'), run: run(tab, { kind: 'unstage', paths: bothPaths(f), unborn: isUnborn(tab) }) },
     ...(kind === 'u' ? [{ label: t('common.discardAsk'), enabled: !!discard, run: () => discard && run(tab, discard)() }] : []),
-    { label: t('file.menu.stash'), enabled: f.kind !== 'unmerged' && !isUnborn(tab), run: run(tab, { kind: 'stash-files', paths: bothPaths(f), message: f.path }) },
+    ...stashFileItems(tab, [f]),
     SEP,
     ignoreItem(tab, f),
     SEP,
@@ -64,12 +65,14 @@ export function workFileMenu(tab: Tab, f: StatusFile, kind: 'u' | 's'): void {
   ])
 }
 
-/** A file of a commit (or of a stash: what is in it is taken out through the stash, so no 「바꾸기」 here). */
+/** A file of a commit, or of a stash: that one is put back through the stash, not 「바꾸기」. */
 export function commitFileMenu(tab: Tab, hash: string, f: ChangedFile, stash = false): void {
   const gone = f.status === 'D'
   const dirty = !!tab.status?.files.some((x) => x.path === f.path && x.kind !== 'ignored')
   void popup([
-    ...pastItems(tab, f.path, { rev: stash ? undefined : hash, gone }),
+    ...(stash ? [...stashedFileItems(tab, hash, f), SEP] : []),
+    // `at`: new in the stash, so no commit has it.
+    ...pastItems(tab, f.path, { rev: stash ? undefined : hash, gone, fresh: !!f.at }),
     SEP,
     ...(stash ? [] : [{ label: t('file.menu.restore'), enabled: !gone, run: run(tab, { kind: 'restore-file', hash, path: f.path, dirty }) }]),
     SEP,
@@ -80,16 +83,11 @@ export function commitFileMenu(tab: Tab, hash: string, f: ChangedFile, stash = f
 /** 작업 중 (the row on top). */
 export function wipMenu(tab: Tab): void {
   const files = (tab.status?.files ?? []).filter((f) => f.kind !== 'ignored')
-  const branch = tab.refs?.head.branch ?? 'HEAD'
   void popup([
     { label: t('commit.stageAll'), enabled: files.some((f) => f.y !== '.'), run: run(tab, { kind: 'stage-all' }) },
     { label: t('commit.unstageAll'), enabled: files.some((f) => f.x !== '.' && f.x !== '?'), run: run(tab, { kind: 'unstage-all', unborn: isUnborn(tab) }) },
     SEP,
-    {
-      label: t('stash.do'),
-      enabled: files.length > 0 && !isUnborn(tab),
-      run: () => useStore.getState().setBand(tab.root, { k: 'input', what: 'stash', value: t('commit.stashMessage', { branch }) })
-    },
+    ...stashWorkItems(tab),
     SEP,
     { label: t('common.finder'), run: () => window.tail.reveal(tab.root) },
     { label: t('common.openTerminal'), run: () => void window.tail.openTerminal(tab.root) }

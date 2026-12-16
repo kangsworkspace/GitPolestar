@@ -3,7 +3,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
-import { commandFor, verbOf, type WriteAction } from '../../shared/commands'
+import { commandFor, verbOf, type CommandSpec, type WriteAction } from '../../shared/commands'
 import { fetchDue, fetchMinutes, ruleBlock } from '../../shared/rules'
 import { classifyFailure, keyLine, parseProgress, type Progress } from '../../shared/gitErrors'
 import type { RepoRules, RepoState, WriteResult } from '../../shared/types'
@@ -12,6 +12,7 @@ import { Queues } from './queue'
 import { newCommandId, report, runGit } from './runGit'
 import { RepoWatcher, type WatchOptions } from './watch'
 import { isNeutral, readAfter, readBefore, readHead, stillValid, undoFor, undoView, type HeadState, type UndoSlot } from './undo'
+import { isStashSteps, locate, readStashes, runStashSteps } from './stash'
 import { messageFile, readConflictState, readMergeDoc, writeWorkFile } from './conflict'
 import { addIgnore } from './ignore'
 import { buildTodo, rewords, shQuote } from '../../shared/rebase'
@@ -56,6 +57,9 @@ interface Session {
   undoFrom?: { slot: UndoSlot; again: () => UndoSlot | 'neutral' }
   /** The app's stash pop / apply that stopped on conflicts (git leaves no file for it) */
   stashHint?: string
+  /** That pop's stash: git keeps it on a conflict, so it is offered for dropping once they are resolved */
+  popped?: string
+  stashLeft?: RepoState['stashLeft']
   /** An app operation stopped on conflicts: HEAD before it, to undo it once it is finished */
   pending?: { before: HeadState; label: string }
   /** Last fetch (app or automatic) or when the tab opened — auto-fetch counts from here */
@@ -97,8 +101,10 @@ export class Hub {
       slow: s.slow,
       progress: s.progress,
       autoFetchError: s.autoFetchError,
-      undo: undoView(s.undo)
+      undo: undoView(s.undo),
+      stashLeft: s.stashLeft
     })
+    s.stashLeft = undefined
   }
 
   /** Start watching .git for a repository shown in a tab. */
@@ -198,12 +204,18 @@ export class Hub {
     const c = await readConflictState(root, { stash: s.stashHint })
     if (!c) {
       const had = !!s.pending || isConflictUndo(s.undo)
+      const popped = s.popped
+      const stash = !!s.stashHint
       s.stashHint = undefined
+      s.popped = undefined
       s.pending = undefined
-      if (had && isConflictUndo(s.undo)) {
-        s.undo = { off: t('undo.off.outside') }
-        this.emitState(root)
+      // Resolved, not given up in a terminal: then nothing of the stash would be in the folder.
+      if (popped && (await runGit(root, ['diff', '--quiet', 'HEAD'], { quiet: true })).code === 1) {
+        const left = (await readStashes(root)).find((x) => x.hash === popped)
+        if (left) s.stashLeft = { ref: left.ref, hash: left.hash }
       }
+      if (had && isConflictUndo(s.undo)) s.undo = { off: t(stash ? 'undo.off.stashPop' : 'undo.off.outside') }
+      if (had || s.stashLeft) this.emitState(root)
     } else if (!isConflictUndo(s.undo)) {
       // Stopped (also when started in a terminal): Undo means 「그만두기」 until it ends.
       s.undo = conflictUndo()
@@ -266,7 +278,7 @@ export class Hub {
 
   /** Run one write through the repository queue. Never throws. */
   async write(root: string, action: WriteAction, opt: { auto?: boolean; undoing?: boolean } = {}): Promise<WriteResult> {
-    let spec
+    let spec: CommandSpec
     try {
       spec = commandFor(action)
     } catch (e) {
@@ -290,8 +302,17 @@ export class Hub {
     }
 
     const q = this.queues.get(root)
-    return q.write(spec.label, async () => {
+    return q.write(spec.label, async (): Promise<WriteResult> => {
       const s = this.session(root)
+      const there = await locate(root, action)
+      if (!there) {
+        const msg = t('err.stashGone')
+        return { ok: false, args: spec.args, code: null, ms: 0, stdout: '', stderr: '', failure: { kind: 'other', title: msg } }
+      }
+      if (there !== action) {
+        action = there
+        spec = commandFor(action)
+      }
       const abort = new AbortController()
       s.abort = abort
       s.slow = false
@@ -352,11 +373,12 @@ export class Hub {
           const f = await messageFile(root, action.op)
           if (f) await writeFile(f, action.message.endsWith('\n') ? action.message : action.message + '\n')
         }
-        const r = await runGit(root, args, {
+        const exec = (argv: string[]) => runGit(root, argv, {
           write: true,
           env: spec.editor || env ? { ...(spec.editor ? { GIT_EDITOR: 'true' } : {}), ...env } : undefined,
           timeoutMs: 0,
-          signal: abort.signal,
+          // Several commands that belong together: stopping between them would leave half of it.
+          signal: spec.more ? undefined : abort.signal,
           slowMs: this.opts.slowMs,
           onSlow: () => {
             s.slow = true
@@ -375,6 +397,8 @@ export class Hub {
               }
             : undefined
         })
+        if (action.kind === 'stash-file') dir = await mkdtemp(join(tmpdir(), 'tail-msg-'))
+        const r = isStashSteps(action) ? await runStashSteps(root, action, exec, dir ?? '') : await exec(args)
         // The file left the index; now the line that keeps it out.
         if (action.kind === 'untrack' && r.code === 0) await addIgnore(root, action.pattern).catch((e: Error) => Object.assign(r, { code: 1, stderr: t('merge.err.write', { why: e.message }) }))
         const ok = r.code === 0
@@ -433,8 +457,14 @@ export class Hub {
       // A rebase -i also stops without a conflict (an `exec` amend refused by a hook): same stop.
       const stopped = res.failure?.kind === 'conflict' || (action.kind === 'rebase-i' && !!(await readConflictState(root)))
       if (!stopped) return
-      if (action.kind === 'stash-pop') s.stashHint = action.ref ?? 'stash@{0}'
-      if (action.kind === 'stash-apply') s.stashHint = action.ref
+      if (action.kind === 'stash-pop') {
+        s.stashHint = action.ref ?? 'stash@{0}'
+        s.popped = (await readStashes(root)).find((x) => x.ref === s.stashHint)?.hash
+      }
+      if (action.kind === 'stash-apply') {
+        s.stashHint = action.ref
+        s.popped = undefined
+      }
       if (before && !s.pending && action.kind !== 'stash-pop' && action.kind !== 'stash-apply' && action.kind !== 'seq') {
         s.pending = { before, label: verbOf(commandFor(action).label) }
       }
@@ -444,6 +474,7 @@ export class Hub {
     if (action.kind === 'reset-merge' || (action.kind === 'seq' && action.step === 'abort')) {
       s.pending = undefined
       s.stashHint = undefined
+      s.popped = undefined
       s.undo = { off: t('undo.off.aborted') }
       return
     }

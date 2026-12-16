@@ -178,7 +178,7 @@ describe.skipIf(!run)('right-click menus (Playwright)', () => {
     await expect.poll(() => git(repo, 'status', '--porcelain').split('\n').map((l) => l.trim()), { timeout: 10000 }).toEqual(['M cart.ts', 'M refund.ts', '?? .gitignore'])
     expect(readFileSync(join(repo, '.gitignore'), 'utf8')).toBe('*.log\n')
 
-    await pickMenu(app, '이 파일만', right(file('refund.ts')))
+    await pickMenu(app, '임시 보관 (Stash) · refund.ts', right(file('refund.ts')))
     await expect.poll(() => git(repo, 'stash', 'show', '--name-only', 'stash@{0}'), { timeout: 10000 }).toBe('refund.ts')
     expect(readFileSync(join(repo, 'cart.ts'), 'utf8')).toContain('TWO')
 

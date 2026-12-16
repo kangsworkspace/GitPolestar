@@ -11,6 +11,7 @@ import { useStore, WIP, type Tab } from './store'
 import { useConflict } from './conflict'
 import { useRebase } from './rebase'
 import { usePredict } from './predict'
+import { stashItems } from './stash'
 
 // Groups kept in their own files (stash · PR) take the frame from here.
 export { popup, type Entry }
@@ -332,10 +333,5 @@ function rebaseItem(tab: Tab, hash: string): Entry {
 }
 
 export function stashMenu(tab: Tab, ref: string): void {
-  void popup([
-    { id: 'pop', label: t('stash.menu.pop'), run: () => void st().run(tab.root, { kind: 'stash-pop', ref }) },
-    { id: 'apply', label: t('stash.menu.apply'), run: () => void st().run(tab.root, { kind: 'stash-apply', ref }) },
-    SEP,
-    { id: 'drop', label: t('stash.menu.drop'), run: () => void st().run(tab.root, { kind: 'stash-drop', ref }) }
-  ])
+  void popup(stashItems(tab, ref))
 }

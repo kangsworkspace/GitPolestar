@@ -72,6 +72,7 @@ export function motionFor(a: WriteAction): MotionKind | null {
     case 'commit':
       return 'commit'
     case 'branch-create':
+    case 'stash-branch':
       return 'branch'
     case 'merge':
       return 'merge'
@@ -96,10 +97,10 @@ export function motionFor(a: WriteAction): MotionKind | null {
     case 'pull-into':
       return 'pull'
     case 'stash-push':
-    case 'stash-files':
       return 'stash'
     case 'stash-pop':
     case 'stash-apply':
+    case 'stash-file':
       return 'pop'
     case 'branch-delete':
     case 'push-delete':

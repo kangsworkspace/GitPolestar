@@ -1,8 +1,7 @@
 // 숨기기 · 이것만 보기 (우클릭, 12-16): which branches · tags the graph draws. The repository is not
 // touched — this only changes what `git log` is asked for. Kept per repository in the app's settings.
+// Stashes are hidden one by one (Settings.hiddenStashes, stash.ts); 「이것만 보기」 leaves them all out.
 import type { BranchRef, Commit, GraphView, RefList } from './types'
-
-export const STASHES = 'refs/stash'
 
 const NS: Record<string, string> = { local: 'refs/heads/', remote: 'refs/remotes/', tag: 'refs/tags/' }
 
@@ -21,7 +20,7 @@ export function isHidden(v: GraphView | undefined, full: string): boolean {
  */
 export function logRefs(v: GraphView | undefined): string[] {
   if (v?.only?.length) return ['--ignore-missing', ...v.only]
-  return [...(v?.hide ?? []).filter((r) => r !== STASHES).map((r) => `--exclude=${r}`), '--exclude=refs/stash', '--all']
+  return [...(v?.hide ?? []).map((r) => `--exclude=${r}`), '--exclude=refs/stash', '--all']
 }
 
 /** Labels of hidden refs go too; HEAD's own label always stays (you are there). */
@@ -40,7 +39,6 @@ export function withTwin(refs: readonly BranchRef[], full: string): string[] {
 
 /** What can go from one sidebar group: everything but the current branch. */
 export function groupRefs(list: RefList | undefined, kind: string): string[] {
-  if (kind === 'stash') return [STASHES]
   return (list?.refs ?? []).filter((r) => r.kind === kind && !(kind === 'local' && r.name === list?.head.branch)).map((r) => r.full)
 }
 
@@ -54,8 +52,7 @@ export function show(v: GraphView | undefined, refs: string[]): GraphView | unde
 
 /** 「전부 보기」 of one group: also what is hidden there but no longer exists. */
 export function showGroup(v: GraphView | undefined, kind: string): GraphView | undefined {
-  const ns = kind === 'stash' ? STASHES : NS[kind]
-  return clean({ hide: (v?.hide ?? []).filter((r) => !r.startsWith(ns)) })
+  return clean({ hide: (v?.hide ?? []).filter((r) => !r.startsWith(NS[kind])) })
 }
 
 const clean = (v: GraphView): GraphView | undefined => (isPlain(v) ? undefined : v)
@@ -67,7 +64,7 @@ const clean = (v: GraphView): GraphView | undefined => (isPlain(v) ? undefined :
 export function prune(v: GraphView | undefined, list: RefList): GraphView | undefined {
   if (isPlain(v)) return undefined
   const there = new Set(list.refs.map((r) => r.full))
-  const keep = (arr?: string[]) => arr?.filter((r) => r === STASHES || there.has(r))
+  const keep = (arr?: string[]) => arr?.filter((r) => there.has(r))
   const next: GraphView = v!.only?.length ? { only: keep(v!.only) } : { hide: keep(v!.hide) }
   if ((next.only?.length ?? 0) === (v!.only?.length ?? 0) && (v!.only?.length || (next.hide?.length ?? 0) === (v!.hide?.length ?? 0))) return v
   return clean(next)

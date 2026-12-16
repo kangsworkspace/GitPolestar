@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { WriteAction } from '@shared/commands'
 import { blockedBy, preview, pushAction } from '../actions'
 import { suggestName } from '@shared/publish'
-import { hasWip } from '../rows'
+import { askStashMessage, defaultName, stashAction, stashItems, stashNow, stashOff, stashWorkItems } from '../stash'
+import { stashParts, stashTitle } from '@shared/stash'
 import { useStore, WIP, type Tab } from '../store'
 import { Icon, type IconName } from './Icon'
 import { abortAction, askAbort, useConflict } from '../conflict'
@@ -12,11 +13,11 @@ import { t } from '@shared/i18n'
 import { usePr } from '../pr'
 import { useAccount } from '../account'
 import { canPublish, publishLabel, startPublish } from '../publish'
-import { switchToRef } from '../menus'
+import { popup, switchToRef } from '../menus'
 import { hiddenSlots, moreItems, nextHidden, type MoreEntry, type ToolSlot } from '../toolbarFit'
 import { term } from './Term'
 
-export type ToolOp = 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'pop'
+export type ToolOp = 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'stash-message' | 'pop'
 
 interface Tool {
   op: ToolOp
@@ -33,6 +34,8 @@ interface Tool {
   line?: string
   /** Why it is off */
   off?: string
+  /** What it is about, for the tooltip (Pop: the stash it takes out) */
+  about?: string
 }
 
 
@@ -45,6 +48,7 @@ export function tools(tab: Tab): Tool[] {
   const stashes = tab.refs?.stashes ?? []
   const start = branchStart(tab)
   const branch = head?.branch ?? 'HEAD'
+  const noStash = stashOff(tab)
   return [
     {
       op: 'fetch',
@@ -103,9 +107,10 @@ export function tools(tab: Tab): Tool[] {
       icon: 'stash',
       key: '⌥⌘S',
       accel: 'Alt+CmdOrCtrl+S',
-      action: null,
-      fallback: ['stash', 'push', '-u', '-m', t('commit.stashMessage', { branch })],
-      off: hasWip(st) ? undefined : t('common.noChanges')
+      action: noStash ? null : stashAction(tab),
+      fallback: ['stash', 'push', '-u'],
+      about: noStash ? undefined : tab.draft.amend ? defaultName(tab) : tab.draft.summary.trim() || defaultName(tab),
+      off: noStash
     },
     {
       op: 'pop',
@@ -115,7 +120,8 @@ export function tools(tab: Tab): Tool[] {
       accel: 'Alt+CmdOrCtrl+P',
       action: stashes.length ? { kind: 'stash-pop' } : null,
       fallback: ['stash', 'pop'],
-      off: stashes.length ? undefined : t('toolbar.noStash')
+      about: stashes[0] && stashTitle(stashes[0]),
+      off: !stashes.length ? t('toolbar.noStash') : stashParts(st).unmerged ? t('undo.off.conflict') : undefined
     }
   ]
 }
@@ -149,18 +155,25 @@ function branchStart(tab: Tab): string | undefined {
 /** Toolbar button / menu shortcut → run, or open the band that asks for input. */
 export function runTool(tab: Tab, op: ToolOp): void {
   const s = useStore.getState()
-  const tool = tools(tab).find((x) => x.op === op)!
+  const tool = tools(tab).find((x) => x.op === (op === 'stash-message' ? 'stash' : op))!
   if (tool.off || tab.repo?.running) return
   if (op === 'push' && canPublish(tab)) return startPublish(tab.root)
   if (op === 'branch') {
     s.setBand(tab.root, { k: 'input', what: 'branch', value: '', start: branchStart(tab) })
     return
   }
-  if (op === 'stash') {
-    s.setBand(tab.root, { k: 'input', what: 'stash', value: t('commit.stashMessage', { branch: tab.refs?.head.branch ?? 'HEAD' }) })
-    return
-  }
+  if (op === 'stash') return stashNow(tab)
+  if (op === 'stash-message') return askStashMessage(tab)
   if (tool.action) void s.run(tab.root, tool.action)
+}
+
+/** Right click: Stash — with a message, staged only · Pop — every stash, each with what can be done to it. */
+async function toolMenu(tab: Tab, op: ToolOp): Promise<void> {
+  if (op === 'stash') return popup(stashWorkItems(tab))
+  const list = tab.refs?.stashes ?? []
+  if (op !== 'pop' || !list.length) return
+  if (list.length === 1) return popup(stashItems(tab, list[0].ref))
+  return popup(list.slice(0, 30).map((s) => ({ id: s.ref, label: `${s.ref} · ${stashTitle(s)}`, run: () => void popup(stashItems(tab, s.ref)) })))
 }
 
 export function Toolbar({ tab }: { tab: Tab }) {
@@ -236,7 +249,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     const act = x.action ?? (x.line ? ({ kind: 'push', remote: 'origin', branch: head?.branch ?? 'HEAD', setUpstream: true } as const) : null)
     const lock = blockedBy(act, rules)
     const cmd = x.line ?? preview(x.action, x.fallback)
-    const tip = x.off ? `${x.label} — ${x.off}` : lock ? `${x.label} — ${lock}` : x.label.endsWith(')') ? `${x.label} · ${x.key}` : `${x.label} (${x.key})`
+    const tip = x.off ? `${x.label} — ${x.off}` : lock ? `${x.label} — ${lock}` : `${x.label.endsWith(')') ? `${x.label} · ${x.key}` : `${x.label} (${x.key})`}${x.about ? `\n${x.about}` : ''}`
     const line = x.off ? `${cmd}  · ${x.off}` : lock ? t('toolbar.notRun', { cmd, why: lock }) : cmd
     // Pull · Push: the graph shows faintly where the labels would go.
     const hint = (x.op === 'pull' || x.op === 'push') && x.action && !x.off && !lock && !busy ? x.op : null
@@ -265,6 +278,10 @@ export function Toolbar({ tab }: { tab: Tab }) {
           setHint(null)
         }}
         onClick={() => runTool(tab, x.op)}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          void toolMenu(tab, x.op)
+        }}
       >
         <Icon name={x.icon} />
         <span className="tl">{term(x.label, true)}</span>

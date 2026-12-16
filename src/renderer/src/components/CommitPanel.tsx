@@ -10,7 +10,9 @@ import { IdentityFields } from './Account'
 import { useAccount } from '../account'
 import { identityMissing } from '@shared/account'
 import { t } from '@shared/i18n'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { popup } from '../menus'
+import { stashAction, stashFileItems, stashNow, stashOff, stashWorkItems } from '../stash'
 import { Icon } from './Icon'
 import { tx } from './Term'
 
@@ -23,7 +25,6 @@ const letter = (c: string) => (c === '?' ? 'N' : c)
 export function CommitPanel({ tab }: { tab: Tab }) {
   const run = useStore((s) => s.run)
   const setDraft = useStore((s) => s.setDraft)
-  const setBand = useStore((s) => s.setBand)
   const setPreview = useStore((s) => s.setPreview)
   const setHint = useStore((s) => s.setHint)
   const toggleDiff = useStore((s) => s.toggleDiff)
@@ -49,7 +50,6 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   const st = tab.status
   const ask = tab.band?.k === 'confirm' ? tab.band.action : undefined
   const asked = ask?.kind === 'discard' || ask?.kind === 'clean' ? ask : undefined
-  const branch = tab.refs?.head.branch ?? 'HEAD'
   // 계정 (12-14): no git name · email → ask here before the commit (git on a Mac would make one up).
   const loadIdentity = useAccount((s) => s.loadIdentity)
   const noIdentity = useAccount((s) => identityMissing(s.identities[tab.root]))
@@ -76,6 +76,28 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   // amend of a commit already on the remote: the next push has to be forced.
   const pushedNote = d.amend && !unborn && st?.upstream && !(st.ahead ?? 0) ? t('commit.amendPushed', { upstream: st.upstream }) : null
 
+  // ⌘ click picks files one by one, ⇧ click up to here; right click is about all of them.
+  const order = [...unstaged.map((f) => ({ key: `u:${f.path}`, f })), ...staged.map((f) => ({ key: `s:${f.path}`, f }))]
+  const [picks, setPicks] = useState<string[]>([])
+  const anchor = useRef<string | undefined>(undefined)
+  const picked = order.filter((x) => picks.includes(x.key))
+  const click = (e: MouseEvent, key: string, open: () => void) => {
+    const at = order.findIndex((x) => x.key === key)
+    const from = order.findIndex((x) => x.key === anchor.current)
+    if (e.shiftKey && from >= 0) return setPicks(order.slice(Math.min(at, from), Math.max(at, from) + 1).map((x) => x.key))
+    anchor.current = key
+    if (e.metaKey) return setPicks(picks.includes(key) ? picks.filter((k) => k !== key) : [...picked.map((x) => x.key), key])
+    setPicks([])
+    open()
+  }
+  const fileMenu = (e: MouseEvent, key: string, f: StatusFile, kind: 'u' | 's') => {
+    e.preventDefault()
+    const many = picked.some((x) => x.key === key)
+    if (!many) setPicks([])
+    if (many && picked.length > 1) void popup(stashFileItems(tab, picked.map((x) => x.f)))
+    else workFileMenu(tab, f, kind)
+  }
+
   const list = (arr: StatusFile[], kind: 'u' | 's') =>
     arr.length ? (
       <ul className="fl">
@@ -93,12 +115,9 @@ export function CommitPanel({ tab }: { tab: Tab }) {
               title={f.from ? `${f.from} → ${f.path}` : f.path}
               data-file={`${kind}:${f.path}`}
               data-dust={discard ? f.path : undefined}
-              className={['op', on && 'on', going && 'going'].filter(Boolean).join(' ')}
-              onClick={() => show(f, kind)}
-              onContextMenu={(e) => {
-                e.preventDefault()
-                workFileMenu(tab, f, kind)
-              }}
+              className={['op', on && 'on', picks.includes(`${kind}:${f.path}`) && 'pick', going && 'going'].filter(Boolean).join(' ')}
+              onClick={(e) => click(e, `${kind}:${f.path}`, () => show(f, kind))}
+              onContextMenu={(e) => fileMenu(e, `${kind}:${f.path}`, f, kind)}
               {...fileKeys(() => show(f, kind))}
             >
               <b className={`stl ${l === 'N' ? 'A' : l}`}>{l}</b>
@@ -221,15 +240,15 @@ export function CommitPanel({ tab }: { tab: Tab }) {
           {d.amend ? tx('commit.amend') : t('commit.go', { n: staged.length })}
         </button>
       )}
-      <button
-        className="btn wide"
-        disabled={busy || !files.length}
-        onClick={() => setBand(tab.root, { k: 'input', what: 'stash', value: t('commit.stashMessage', { branch }) })}
-        {...hover({ kind: 'stash-push', message: t('commit.stashMessage', { branch }) })}
-      >
-        <Icon name="stash" small />
-        {tx('stash.do')}
-      </button>
+      <div className="split2">
+        <button className="btn wide" disabled={busy || !!stashOff(tab)} onClick={() => stashNow(tab)} {...hover(stashAction(tab))}>
+          <Icon name="stash" small />
+          {tx('stash.do')}
+        </button>
+        <button className="btn" aria-label={`${t('stash.title')} · ${t('common.more')}`} aria-haspopup="menu" title={t('stash.menu.message')} disabled={busy || !!stashOff(tab)} onClick={() => void popup(stashWorkItems(tab))}>
+          <Icon name="more" small />
+        </button>
+      </div>
     </aside>
   )
 }
