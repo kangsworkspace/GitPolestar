@@ -500,7 +500,7 @@ function FailBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'fail' }>
               {band.open ? t('common.collapse') : t('band.fail.output')}
             </button>
           )}
-          <button className="btn sm ghost" onClick={close} aria-label={t('common.close')}>
+          <button className="ib" onClick={close} aria-label={t('common.close')} title={t('common.closeEsc')}>
             <Icon name="x" small />
           </button>
         </span>

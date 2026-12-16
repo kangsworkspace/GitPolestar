@@ -168,10 +168,11 @@
   "commit.stashMessage": "WIP · {branch}",
   "commit.summary": "Summary",
   "commit.summary.aria": "Commit summary",
+  "commit.title": "Commit",
   "commit.unstage": "Unstage",
   "commit.unstageAll": "Unstage all",
   "commit.unstageFile": "Unstage {path}",
-  "commit.wip": "Uncommitted",
+  "commit.unstaged": "Not staged",
   "common.apply": "Apply",
   "common.cancel": "Cancel",
   "common.changedFiles": "Changed files",
@@ -847,5 +848,6 @@
   "welcome.done": "Done",
   "welcome.github": "Get started with GitHub",
   "welcome.skip": "Skip",
-  "welcome.title": "Welcome"
+  "welcome.title": "Welcome",
+  "work.changed": "{n} changed {n|file|files}"
 }

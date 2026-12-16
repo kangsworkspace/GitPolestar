@@ -17,7 +17,7 @@ const EXTRA = {
   alert: '<circle cx="12" cy="12" r="8.5"/><path d="M9.25 9.25l5.5 5.5M14.75 9.25l-5.5 5.5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.75h.01"/>',
   key: '<circle cx="8" cy="12" r="3.75"/><path d="M11.75 12H21M17.5 12v3M20.5 12v2"/>',
-  minus: '<path d="M5.5 12h13"/>',
+  minus: '<path d="M2.25 12L12 10.3L21.75 12L12 13.7Z" fill="currentColor"/>',
   sparkle: '<path d="M12 3.5Q13.2 10.8 20.5 12Q13.2 13.2 12 20.5Q10.8 13.2 3.5 12Q10.8 10.8 12 3.5Z"/>',
   grip: '<path d="M9 6.5h.01M15 6.5h.01M9 12h.01M15 12h.01M9 17.5h.01M15 17.5h.01" stroke-width="2.6"/>',
   more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.6"/>',
@@ -32,13 +32,19 @@ const EXTRA = {
   zoom: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>'
 } as const
 
-const ICONS = { ...DESIGN_ICONS, ...EXTRA }
+export const ICONS = { ...DESIGN_ICONS, ...EXTRA }
 export type IconName = keyof typeof ICONS
+
+/**
+ * One four-pointed star (별자리): + upright, x turned 45°, − its two side points. Filled, so the line
+ * only rounds the points (.ic.star). Long and thin on purpose — see test/icons.test.ts.
+ */
+const STARS: ReadonlySet<IconName> = new Set<IconName>(['x', 'plus', 'minus'])
 
 export function Icon({ name, small, className }: { name: IconName; small?: boolean; className?: string }) {
   return (
     <svg
-      className={['ic', small && 'sm', className].filter(Boolean).join(' ')}
+      className={['ic', small && 'sm', STARS.has(name) && 'star', className].filter(Boolean).join(' ')}
       viewBox="0 0 24 24"
       aria-hidden="true"
       dangerouslySetInnerHTML={{ __html: ICONS[name] }}

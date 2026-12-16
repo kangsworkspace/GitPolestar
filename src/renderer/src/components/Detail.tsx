@@ -11,8 +11,19 @@ import { ConflictPanel } from './ConflictPanel'
 import { useConflict } from '../conflict'
 import { DiffView } from './DiffView'
 import { Icon } from './Icon'
+import { WorkStrip } from './WorkStrip'
 
-export function Detail({ tab, laneCount }: { tab: Tab; laneCount: number }) {
+/** The right pane: the 「바뀐 파일」 strip, then what is selected. */
+export function Detail(p: { tab: Tab; laneCount: number }) {
+  return (
+    <div className="rpane">
+      <WorkStrip tab={p.tab} />
+      <Selected {...p} />
+    </div>
+  )
+}
+
+function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const select = useStore((s) => s.select)
   const reveal = useStore((s) => s.reveal)
   const openDiff = useStore((s) => s.openDiff)

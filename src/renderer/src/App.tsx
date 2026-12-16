@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '@shared/i18n'
 import { motionMode } from '@shared/motion'
 import { rememberBg } from '@shared/windowBg'
 import { CommandLine, StatusBar } from './components/CommandLine'
 import { CommitList } from './components/CommitList'
 import { Band } from './components/Band'
+import { Dust } from './components/Dust'
 import { Detail } from './components/Detail'
 import { DiffView } from './components/DiffView'
 import { HistoryPanel } from './components/HistoryPanel'
@@ -24,6 +25,7 @@ import { RebaseView } from './components/RebaseView'
 import { PrSheet } from './components/PrSheet'
 import { PublishSheet } from './components/PublishSheet'
 import { usePr } from './pr'
+import { dragSidebar, RAIL, SIDEBAR } from './rail'
 import { usePublish } from './publish'
 import { FindBox, useFind } from './components/Find'
 import { DropMenu } from './components/DropMenu'
@@ -31,8 +33,7 @@ import { useAttention } from './attention'
 import { useAccount } from './account'
 import { CloneSheet, Welcome } from './components/Welcome'
 
-// Pane limits are structure, not theme.
-const SIDEBAR = { min: 160, max: 420 }
+// Pane limits are structure, not theme (the sidebar's: rail.ts).
 const DETAIL = { min: 240, max: 640 }
 
 export function App() {
@@ -43,6 +44,8 @@ export function App() {
   const follow = useStore((s) => !!s.settings.themeFollowSystem)
   const layout = useStore((s) => s.settings.layout)
   const setLayout = useStore((s) => s.setLayout)
+  const left = layout.rail ? RAIL : layout.sidebar
+  const leftWas = useRef(layout.sidebar)
   const tabs = useStore((s) => s.tabs)
   const active = useStore((s) => s.active)
   const [dragging, setDragging] = useState(false)
@@ -220,10 +223,19 @@ export function App() {
           <OpenBand />
           <div
             className={dragging ? 'body dropping' : 'body'}
-            style={{ gridTemplateColumns: `${layout.sidebar}px auto minmax(0,1fr) auto ${layout.detail}px` }}
+            style={{ gridTemplateColumns: `${left}px auto minmax(0,1fr) auto ${layout.detail}px` }}
           >
             <Sidebar tab={tab} laneCount={theme.L.length} />
-            <Splitter label={t('pane.sidebar')} value={layout.sidebar} {...SIDEBAR} sign={1} onChange={(v) => setLayout({ sidebar: v })} />
+            <Splitter
+              label={t('pane.sidebar')}
+              value={left}
+              min={0}
+              max={SIDEBAR.max}
+              sign={1}
+              onStart={() => (leftWas.current = layout.sidebar)}
+              onChange={(v) => setLayout(dragSidebar(v, leftWas.current))}
+              onFold={() => setLayout({ rail: !layout.rail })}
+            />
             {merging ? (
               <div className="center mergewrap">
                 <MergeView tab={tab} />
@@ -254,6 +266,7 @@ export function App() {
         </div>
       )}
       {tab && historyOpen && <HistoryPanel tab={tab} />}
+      {tab && <Dust tab={tab} />}
       <CommandLine tab={tab} />
       <StatusBar tab={tab} />
       {settingsOpen && <SettingsSheet />}

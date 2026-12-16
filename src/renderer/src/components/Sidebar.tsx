@@ -20,7 +20,49 @@ const GROUPS: { kind: 'local' | 'remote' | 'tag'; icon: IconName | null }[] = [
   { kind: 'tag', icon: 'tag' }
 ]
 
-export function Sidebar({ tab, laneCount }: { tab: Tab; laneCount: number }) {
+/** Open the folded sidebar with this group unfolded and in view. */
+export function openSidebar(group: string): void {
+  const s = useStore.getState()
+  if (s.settings.layout.rail) s.setLayout({ rail: false })
+  if ((s.settings.collapsed ?? []).includes(group)) s.toggleGroup(group)
+  requestAnimationFrame(() => document.querySelector(`section.sg[data-group="${group}"]`)?.scrollIntoView({ block: 'nearest' }))
+}
+
+export function Sidebar(p: { tab: Tab; laneCount: number }) {
+  const rail = useStore((s) => !!s.settings.layout.rail)
+  return rail ? <Rail tab={p.tab} /> : <Groups {...p} />
+}
+
+/** Folded (결정 2026-12-16): each group's icon and its number. Pressing one opens the pane there. */
+function Rail({ tab }: { tab: Tab }) {
+  const refs = tab.refs?.refs ?? []
+  const pr = usePr((s) => s.repos[tab.root])
+  const count = (kind: string) => refs.filter((r) => r.kind === kind).length
+  const items: { key: string; icon: IconName; label: string; n?: number }[] = [
+    { key: 'local', icon: 'branch', label: t('sidebar.local'), n: count('local') },
+    { key: 'remote', icon: 'cloud', label: t('sidebar.remote'), n: count('remote') },
+    { key: 'tag', icon: 'tag', label: t('sidebar.tag'), n: count('tag') },
+    { key: 'stash', icon: 'stash', label: t('sidebar.stash'), n: (tab.refs?.stashes ?? []).length },
+    { key: 'pr', icon: 'pr', label: t('toolbar.pr'), n: pr?.state?.kind === 'ok' ? pr.prs.length : undefined }
+  ]
+  return (
+    <nav className="sb rail" aria-label={t('sidebar.title')}>
+      {items
+        .filter((x) => x.n || (x.key !== 'remote' && x.key !== 'tag'))
+        .map((x) => {
+          const name = x.n === undefined ? x.label : `${x.label} ${x.n}`
+          return (
+            <button key={x.key} className="rli" title={name} aria-label={name} onClick={() => openSidebar(x.key)}>
+              <Icon name={x.icon} />
+              {x.n !== undefined && <span className="n">{x.n}</span>}
+            </button>
+          )
+        })}
+    </nav>
+  )
+}
+
+function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const reveal = useStore((s) => s.reveal)
   const setFocus = useStore((s) => s.setFocus)
   const collapsed = useStore((s) => s.settings.collapsed) ?? []
@@ -65,7 +107,7 @@ export function Sidebar({ tab, laneCount }: { tab: Tab; laneCount: number }) {
         const items = filtered.filter((r) => r.kind === g.kind)
         if (!items.length && g.kind !== 'local') return null
         return (
-          <section className="sg" key={g.kind}>
+          <section className="sg" key={g.kind} data-group={g.kind}>
             {fold(g.kind, g.kind === 'remote' && remotes.length === 1 ? `${t('sidebar.remote')} · ${remotes[0]}` : t(`sidebar.${g.kind}`), items.length)}
             {open(g.kind) && items.map((r) => {
               const idx = tab.index.get(r.target)
@@ -107,7 +149,7 @@ export function Sidebar({ tab, laneCount }: { tab: Tab; laneCount: number }) {
           </section>
         )
       })}
-      <section className="sg">
+      <section className="sg" data-group="stash">
         {fold('stash', t('sidebar.stash'), stashes.length)}
         {open('stash') && stashes.map((x) => (
           <button

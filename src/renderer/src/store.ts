@@ -17,6 +17,7 @@ import { DEFAULT_SETTINGS } from '@shared/types'
 import { protectNote } from '@shared/rules'
 import { redact } from '@shared/redact'
 import { motionFor, type MotionKind } from '@shared/motion'
+import { dustRows, type DustRow } from './dust'
 import { layoutAsync } from './graph/client'
 import { initialState, maxWidth, type LayoutRow, type LayoutState } from './graph/layout'
 import { compose, hasWip, insertStashes, toInput, WIP, wipCommit } from './rows'
@@ -111,6 +112,8 @@ export interface Tab {
   toast?: { title: string; sub: string; at: number; fx?: MotionKind }
   /** 별자리 움직임 of the last local write (M4c) — the cue in the toast corner plays it once */
   fx?: { kind: MotionKind; at: number }
+  /** Files just thrown away (12-16): their rows turn to star dust where they were — components/Dust.tsx */
+  dust?: { rows: DustRow[]; at: number }
   diff?: DiffState
 }
 
@@ -183,6 +186,7 @@ interface State {
   setToast(root: string, toast: NonNullable<Tab['toast']>): void
   dismissToast(root: string): void
   clearFx(root: string): void
+  clearDust(root: string): void
   /** 설정 › 움직임 (M4c): 'on' · 'reduce', undefined = follow the Mac */
   setMotion(v: 'on' | 'reduce' | undefined): void
 
@@ -633,6 +637,8 @@ export const useStore = create<State>((set, get) => {
         return false
       }
       patchTab(root, null, { band: undefined })
+      // Where the rows are now: by the time git is done the list may already be drawn without them.
+      const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : []
       const r = await api().write(root, action)
       if (!r.ok) {
         const band: Band =
@@ -646,6 +652,7 @@ export const useStore = create<State>((set, get) => {
         const [verb, where] = spec.label.split(' · ')
         patchTab(root, null, { toast: { title: t('toast.done', { what: `${verb[0].toUpperCase()}${verb.slice(1)}` }), sub: where ?? spec.label, at: Date.now(), fx: fx ?? undefined } })
       } else if (fx) patchTab(root, null, { fx: { kind: fx, at: Date.now() } })
+      if (rows.length) patchTab(root, null, { dust: { rows, at: Date.now() } })
       if (action.kind === 'commit') patchTab(root, null, { draft: { summary: '', body: '', amend: false } })
       for (const next of opt.then ?? []) {
         if (!(await get().run(root, next, { confirmed: true }))) return false
@@ -671,6 +678,10 @@ export const useStore = create<State>((set, get) => {
 
     clearFx(root) {
       patchTab(root, null, { fx: undefined })
+    },
+
+    clearDust(root) {
+      patchTab(root, null, { dust: undefined })
     },
 
     setMotion(motion) {

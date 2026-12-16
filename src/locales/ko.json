@@ -168,10 +168,11 @@
   "commit.stashMessage": "작업 중 · {branch}",
   "commit.summary": "요약",
   "commit.summary.aria": "커밋 요약",
+  "commit.title": "커밋",
   "commit.unstage": "unstage",
   "commit.unstageAll": "모두 빼기",
   "commit.unstageFile": "{path} unstage",
-  "commit.wip": "작업 중",
+  "commit.unstaged": "stage 전",
   "common.apply": "적용",
   "common.cancel": "취소",
   "common.changedFiles": "바뀐 파일",
@@ -847,5 +848,6 @@
   "welcome.done": "완료",
   "welcome.github": "GitHub로 시작하기",
   "welcome.skip": "건너뛰기",
-  "welcome.title": "시작"
+  "welcome.title": "시작",
+  "work.changed": "바뀐 파일 {n}개"
 }

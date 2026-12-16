@@ -26,12 +26,16 @@ export function useDrag(onMove: (dx: number) => void) {
 }
 
 /** Vertical splitter between panes. `sign` = +1 if dragging right grows the pane. */
-export function Splitter({ value, min, max, sign, onChange, label }: {
+export function Splitter({ value, min, max, sign, onChange, onStart, onFold, label }: {
   value: number
   min: number
   max: number
   sign: 1 | -1
   onChange: (v: number) => void
+  /** The drag begins */
+  onStart?: () => void
+  /** Double click on the edge */
+  onFold?: () => void
   label: string
 }) {
   const start = useRef(value)
@@ -44,8 +48,10 @@ export function Splitter({ value, min, max, sign, onChange, label }: {
       aria-label={label}
       onPointerDown={(e) => {
         start.current = value
+        onStart?.()
         drag(e)
       }}
+      onDoubleClick={onFold}
     />
   )
 }
