@@ -1,5 +1,5 @@
 import { getLang, t } from '@shared/i18n'
-import type { BranchRef, Ref, RefList } from '@shared/types'
+import type { BranchRef, Ref, RefList, StatusFile } from '@shared/types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -93,4 +93,17 @@ export function shortHash(h: string): string {
 export function firstLine(s: string): string {
   const i = s.indexOf('\n')
   return i < 0 ? s : s.slice(0, i)
+}
+
+const LETTERS = ['M', 'N', 'A', 'D', 'R', 'U']
+
+/** 「바뀐 파일」 strip: how many files of each kind — every file once, N = not tracked yet. */
+export function workLetters(files: StatusFile[]): [string, number][] {
+  const n = new Map<string, number>()
+  for (const f of files) {
+    const l = f.kind === 'untracked' ? 'N' : f.kind === 'unmerged' ? 'U' : f.y !== '.' ? f.y : f.x
+    n.set(l, (n.get(l) ?? 0) + 1)
+  }
+  const at = (l: string) => (LETTERS.indexOf(l) + LETTERS.length + 1) % (LETTERS.length + 1)
+  return [...n].sort((a, b) => at(a[0]) - at(b[0]))
 }

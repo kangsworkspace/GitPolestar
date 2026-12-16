@@ -12,6 +12,7 @@ import { loginInSettings, useAccount } from '../account'
 import { useShortcuts } from './Shortcuts'
 import { selectThemeId, useStore, type Tab } from '../store'
 import { Icon } from './Icon'
+import { openSidebar } from './Sidebar'
 
 /** A write stays on the command line this long even if reads (the reload) come after it. */
 const WRITE_STICKY_MS = 15_000
@@ -133,9 +134,7 @@ export function StatusBar({ tab }: { tab: Tab | null }) {
   const openPr = () => {
     if (!tab || !prs) return
     if (prs.act === 'login') return loginInSettings()
-    // 사이드바 PR 칸: unfold it and bring it into view.
-    if ((s().settings.collapsed ?? []).includes('pr')) s().toggleGroup('pr')
-    requestAnimationFrame(() => document.querySelector('section.sg[data-group="pr"]')?.scrollIntoView({ block: 'nearest' }))
+    openSidebar('pr')
   }
   return (
     <footer className="stbar" aria-label={t('status.title')}>

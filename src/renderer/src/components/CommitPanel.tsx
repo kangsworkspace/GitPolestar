@@ -42,6 +42,8 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   const commit: WriteAction = { kind: 'commit', message, amend: d.amend }
   const can = !busy && (d.amend || (staged.length > 0 && !!d.summary.trim()))
   const st = tab.status
+  const ask = tab.band?.k === 'confirm' ? tab.band.action : undefined
+  const asked = ask?.kind === 'discard' || ask?.kind === 'clean' ? ask : undefined
   const branch = tab.refs?.head.branch ?? 'HEAD'
   // 계정 (12-14): no git name · email → ask here before the commit (git on a Mac would make one up).
   const loadIdentity = useAccount((s) => s.loadIdentity)
@@ -79,18 +81,22 @@ export function CommitPanel({ tab }: { tab: Tab }) {
           const on = !!dreq && dreq.path === f.path && dreq.staged === (kind === 's')
           const discard: WriteAction | null =
             kind === 'u' ? (f.kind === 'untracked' ? { kind: 'clean', paths: [f.path] } : f.kind === 'unmerged' ? null : { kind: 'discard', paths: [f.path] }) : null
+          // Stays as hovered while it asks, so it is clear which file the question is about.
+          const going = !!discard && asked?.kind === discard.kind && asked.paths.includes(f.path)
           return (
             <li
               key={`${kind}:${f.path}`}
               title={f.from ? `${f.from} → ${f.path}` : f.path}
-              className={on ? 'op on' : 'op'}
+              data-dust={discard ? f.path : undefined}
+              className={['op', on && 'on', going && 'going'].filter(Boolean).join(' ')}
               onClick={() => show(f, kind)}
             >
               <b className={`stl ${l === 'N' ? 'A' : l}`}>{l}</b>
               <span className="pth">{f.from ? `${f.from} → ${f.path}` : f.path}</span>
+              {discard && <span className="specks" aria-hidden="true" />}
               {discard && (
                 <button
-                  className="sbtn"
+                  className="sbtn del"
                   aria-label={t('commit.discardFile', { path: f.path })}
                   title={t('common.discardAsk')}
                   disabled={busy}
@@ -129,15 +135,9 @@ export function CommitPanel({ tab }: { tab: Tab }) {
 
   return (
     <aside className="detail cpanel" aria-label={t('commit.panel')}>
-      <div className="cph">
-        <b>{t('commit.wip')}</b>
-        <span>
-          {branch} · {t('common.files', { n: files.length })}
-        </span>
-      </div>
       {unstaged.length > 0 && (
         <div className="dsec">
-          {t('common.changedFiles')} <span className="n">{unstaged.length}</span>
+          {t('commit.unstaged')} <span className="n">{unstaged.length}</span>
           <button className="lnk" disabled={busy} onClick={act(stageAll)} {...hover(stageAll)}>
             {t('commit.stageAll')}
           </button>
@@ -154,22 +154,28 @@ export function CommitPanel({ tab }: { tab: Tab }) {
       )}
       {list(staged, 's')}
       {tab.diff && dreq && !wide && <DiffView tab={tab} diff={tab.diff} />}
+      <div className="dsec">{t('commit.title')}</div>
       <div className="msgbox">
+        <div className="mlh">
+          <label htmlFor="commit-summary">{t('commit.summary')}</label>
+          <span className={d.summary.length > SUMMARY_SOFT_MAX ? 'cnt over' : 'cnt'}>
+            {d.summary.length}/{SUMMARY_SOFT_MAX}
+          </span>
+        </div>
         <input
           id="commit-summary"
-          className="in sum"
-          placeholder={t('commit.summary')}
+          className="in"
           aria-label={t('commit.summary.aria')}
           value={d.summary}
           onChange={(e) => setDraft(tab.root, { summary: e.target.value })}
           onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
         />
-        <span className={d.summary.length > SUMMARY_SOFT_MAX ? 'cnt over' : 'cnt'}>
-          {d.summary.length}/{SUMMARY_SOFT_MAX}
-        </span>
+        <div className="mlh">
+          <label htmlFor="commit-body">{t('commit.body')}</label>
+        </div>
         <textarea
+          id="commit-body"
           className="in"
-          placeholder={t('commit.body')}
           aria-label={t('commit.body.aria')}
           value={d.body}
           onChange={(e) => setDraft(tab.root, { body: e.target.value })}

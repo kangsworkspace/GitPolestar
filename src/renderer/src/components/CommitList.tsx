@@ -7,7 +7,7 @@ import { colorVar, graphWidth, rowPrims } from '../graph/render'
 import type { GraphMarks, GraphTokens, Theme } from '../theme/types'
 import { resolveLook } from '../theme'
 import { chipsFor, shortDate, shortHash, type Chip } from '../format'
-import { branchMenu, commitMenu, switchToRef } from '../menus'
+import { branchMenu, checkoutRow, commitMenu, switchToRef } from '../menus'
 import { ancestorMask } from '../rows'
 import { useStore, WIP, type Tab } from '../store'
 import { Band } from './Band'
@@ -230,6 +230,10 @@ export function CommitList({ tab, theme }: { tab: Tab; theme: Theme }) {
                 on={handlers}
                 onFocusRef={(on: boolean) => setFocus(tab.root, on ? c.hash : null)}
                 onSelect={() => void select(tab.root, c.hash)}
+                onOpen={() => {
+                  const cur = useStore.getState().tabs.find((x) => x.root === tab.root)
+                  if (cur) checkoutRow(cur, c.hash)
+                }}
                 onMenu={() => {
                   const cur = useStore.getState().tabs.find((x) => x.root === tab.root)
                   if (cur) commitMenu(cur, c.hash)
@@ -264,6 +268,7 @@ const Row = memo(function Row(p: {
   on: ChipHandlers
   onFocusRef: (on: boolean) => void
   onSelect: () => void
+  onOpen: () => void
   onMenu: () => void
 }) {
   const { commit: c } = p
@@ -279,6 +284,7 @@ const Row = memo(function Row(p: {
       data-hash={c.hash}
       style={{ gridTemplateColumns: p.cols, transform: `translateY(${p.top}px)` }}
       onMouseDown={(e) => e.button === 0 && p.onSelect()}
+      onDoubleClick={p.onOpen}
       onContextMenu={(e) => {
         e.preventDefault()
         p.onSelect()

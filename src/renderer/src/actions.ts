@@ -2,7 +2,7 @@
 import { commandFor, type WriteAction } from '@shared/commands'
 import { formatCommand } from '@shared/gitParse'
 import { ruleBlock } from '@shared/rules'
-import type { RefList, RepoRules, WorkStatus } from '@shared/types'
+import type { Ref, RefList, RepoRules, WorkStatus } from '@shared/types'
 
 export interface RepoView {
   refs?: RefList
@@ -44,6 +44,24 @@ export function switchAction(v: RepoView, ref: { kind: string; name: string }): 
     return { kind: 'switch-track', name: local, remoteRef: ref.name }
   }
   return null
+}
+
+type Named = { kind: string; name: string }
+/** What a double click on a commit row does: go to its branch · choose one · ask about the commit · nothing. */
+export type RowCheckout = { do: 'switch'; ref: Named } | { do: 'pick'; refs: Named[] } | { do: 'ask' } | { do: 'none' }
+
+/**
+ * Double-clicking a commit row. Branches of the row: its local ones, and remote ones that have no
+ * local branch yet (switching makes it). No such branch → ask; HEAD is never detached silently.
+ */
+export function rowCheckout(v: RepoView, hash: string, row: Ref[]): RowCheckout {
+  const refs = v.refs
+  if (!refs) return { do: 'none' }
+  const fresh = (r: Ref) => r.kind === 'remote' && !r.name.endsWith('/HEAD') && switchAction(v, r)?.kind === 'switch-track'
+  const here = row.filter((r) => r.kind === 'local' || fresh(r)).map(({ kind, name }): Named => ({ kind, name }))
+  if (here.length > 1) return { do: 'pick', refs: here }
+  if (here.length === 1) return switchAction(v, here[0]) ? { do: 'switch', ref: here[0] } : { do: 'none' }
+  return refs.head.detached && refs.head.hash === hash ? { do: 'none' } : { do: 'ask' }
 }
 
 export function isUnborn(v: RepoView): boolean {

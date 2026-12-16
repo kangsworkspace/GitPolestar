@@ -60,7 +60,7 @@ describe.skipIf(!run)('Electron flow (Playwright)', () => {
     // The other hunk is still only in the working folder.
     expect(git(repo, 'diff', '--numstat')).toBe('1\t1\tcart.ts')
 
-    await page.getByPlaceholder('요약', { exact: true }).fill('fix: 첫 줄만')
+    await page.getByLabel('커밋 요약', { exact: true }).fill('fix: 첫 줄만')
     await page.getByRole('button', { name: /^커밋 · 파일 1개/ }).click()
     await expect.poll(() => git(repo, 'log', '-1', '--format=%s'), { timeout: 10000 }).toBe('fix: 첫 줄만')
     const committed = git(repo, 'rev-parse', 'HEAD')

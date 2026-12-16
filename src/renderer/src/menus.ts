@@ -2,7 +2,7 @@
 import type { WriteAction } from '@shared/commands'
 import { t } from '@shared/i18n'
 import type { MenuItem } from '@shared/types'
-import { switchAction } from './actions'
+import { rowCheckout, switchAction } from './actions'
 import { useStore, WIP, type Tab } from './store'
 import { useConflict } from './conflict'
 import { useRebase } from './rebase'
@@ -33,6 +33,38 @@ export function switchTo(tab: Tab, action: WriteAction | null, target: string): 
 export function switchToRef(tab: Tab, ref: { kind: string; name: string }): void {
   const a = switchAction(tab, ref)
   if (a) switchTo(tab, a, ref.name)
+}
+
+/** 「여기서 브랜치 만들기…」 · 「이 커밋 체크아웃」 — the two ways to stand on a commit without a branch. */
+function standItems(tab: Tab, hash: string): Entry[] {
+  return [
+    { id: 'branch', label: t('commit.menu.branch'), run: () => st().setBand(tab.root, { k: 'input', what: 'branch', value: '', start: hash }) },
+    {
+      id: 'detach',
+      label: t('commit.menu.detach'),
+      enabled: tab.refs?.head.hash !== hash || !tab.refs?.head.detached,
+      run: () => switchTo(tab, { kind: 'switch-detach', hash }, hash.slice(0, 7))
+    }
+  ]
+}
+
+/** Double click anywhere on a commit row (12-16): check it out — see rowCheckout for which one. */
+export function checkoutRow(tab: Tab, hash: string): void {
+  const idx = tab.index.get(hash)
+  const c = idx === undefined ? undefined : tab.list[idx]
+  if (hash === WIP || !c || c.stash) return
+  const x = rowCheckout(tab, hash, c.refs)
+  if (x.do === 'switch') switchToRef(tab, x.ref)
+  else if (x.do === 'ask') void popup(standItems(tab, hash))
+  else if (x.do === 'pick') {
+    void popup(
+      x.refs.map((r, i) => {
+        const a = switchAction(tab, r)
+        const label = a?.kind === 'switch-track' ? t('branch.menu.track', { name: a.name }) : t('branch.menu.switch', { name: r.name })
+        return { id: `ref${i}`, label, enabled: !!a, run: () => switchToRef(tab, r) }
+      })
+    )
+  }
 }
 
 /**
@@ -126,13 +158,7 @@ export function commitMenu(tab: Tab, hash: string): void {
     return
   }
   void popup([
-    { id: 'branch', label: t('commit.menu.branch'), run: () => st().setBand(tab.root, { k: 'input', what: 'branch', value: '', start: hash }) },
-    {
-      id: 'detach',
-      label: t('commit.menu.detach'),
-      enabled: tab.refs?.head.hash !== hash || !tab.refs?.head.detached,
-      run: () => switchTo(tab, { kind: 'switch-detach', hash }, hash.slice(0, 7))
-    },
+    ...standItems(tab, hash),
     sep(1),
     ...historyItems(tab, hash, c?.parents.length ?? 1),
     sep(4),

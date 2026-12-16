@@ -190,3 +190,16 @@ html[data-motion='on'] .chip[data-drop='clash'] .clashmark { animation: drop-sha
 html[data-motion='on'] .chip[data-joined] { animation: drop-join 1.2s ease-out 1; }
 @keyframes drop-shake { 0%, 100% { transform: none; } 25% { transform: translateX(calc(var(--bw) * -1.5)) rotate(-8deg); } 75% { transform: translateX(calc(var(--bw) * 1.5)) rotate(8deg); } }
 @keyframes drop-join { 0% { box-shadow: 0 0 0 0 var(--acc); } 35% { box-shadow: 0 0 0 calc(var(--bw) * 3) var(--acc), 0 0 calc(var(--sp-5) * 2) var(--acc); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* 바뀐 파일 띠 (12-16): a star crosses the strip, then the sky is quiet for a while. 줄이기 = no flight. */
+html[data-motion='on'] .wstrip .comet { animation: strip-fly 9s linear infinite; }
+@keyframes strip-fly { 0% { transform: translate(-100%, 18%); opacity: 0; } 2% { opacity: 0.6; } 10% { opacity: 0.6; } 14% { opacity: 0; } 18% { transform: translate(20%, -18%); opacity: 0; } 100% { transform: translate(20%, -18%); opacity: 0; } }
+
+/* 별가루 (12-16): Discard — hovering trembles, done scatters. 줄이기 = only the faded row. */
+html[data-motion='on'] .fl .specks::before { animation: dust-tremble 0.5s ease-in-out infinite alternate; }
+html[data-motion='on'] .fl .specks::after { animation: dust-tremble 0.7s ease-in-out infinite alternate-reverse; }
+html[data-motion='on'] .dust .was { animation: dust-was 0.45s ease-in both; }
+html[data-motion='on'] .dust svg { animation: dust-fly 0.7s cubic-bezier(0.2, 0.7, 0.4, 1) both; }
+@keyframes dust-tremble { from { transform: translate(calc(var(--bw) * -1), var(--bw)); } to { transform: translate(var(--bw), calc(var(--bw) * -1.5)); } }
+@keyframes dust-was { from { opacity: 1; clip-path: inset(0 0 0 0); } to { opacity: 0; clip-path: inset(0 0 0 100%); } }
+@keyframes dust-fly { 0% { opacity: 0; transform: scale(0.4); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translate(calc(var(--h-file) * var(--dx)), calc(var(--h-file) * var(--dy))) rotate(90deg) scale(0.3); } }

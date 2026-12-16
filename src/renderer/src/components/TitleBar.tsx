@@ -155,7 +155,7 @@ export function TitleBar() {
           </div>
         )}
       </div>
-      <button className="tbi" aria-label={t('tabs.new')} title={t('tabs.new.tip')} onClick={() => s().newTab()}>
+      <button className="tbi plus" aria-label={t('tabs.new')} title={t('tabs.new.tip')} onClick={() => s().newTab()}>
         <Icon name="plus" small />
       </button>
       <span className="tbfill" />

@@ -63,8 +63,8 @@ describe('no hard-coded colours or sizes outside src/renderer/src/theme', () => 
     })
   }
 
-  it('every var(--x) used is defined by the skins (or locally: --c)', () => {
-    const defined = new Set([...Object.keys(toCssVars(THEMES[0])), '--c'])
+  it('every var(--x) used is defined by the skins (or locally: --c · a star speck of Dust.tsx)', () => {
+    const defined = new Set([...Object.keys(toCssVars(THEMES[0])), '--c', '--dx', '--dy', '--size'])
     const missing = new Set<string>()
     for (const f of files) {
       for (const m of readFileSync(f, 'utf8').matchAll(/var\((--[\w-]+)/g)) {
