@@ -186,11 +186,10 @@ describe('look tokens (M2b)', () => {
     for (const t of ALL) expect([t.id, /rgba|hsla|transparent/.test(resolveLook(t).dotBg)]).toEqual([t.id, false])
   })
 
-  it('the eight v3 skins left carry their looks (six of them in theme/archive)', () => {
+  it('the six v3 skins in theme/archive carry their looks', () => {
     const look = (id: string) => resolveLook(byId(id))
     expect(look('v3-02-paper')).toMatchObject({ chip: 'outline', fx: ['paper'] })
     expect(look('v3-02-paper').display).toMatch(/Myungjo|serif/)
-    expect(look('v3-03-marshmallow')).toMatchObject({ tool: 'stacked', fx: ['soft'] })
     expect(look('v3-04-contrast')).toMatchObject({ chip: 'solid', fx: ['focus'] })
     expect(look('v3-05-ember')).toMatchObject({ layout: 'cards', fx: ['warm'] })
     expect(look('v3-07-moss')).toMatchObject({ tool: 'segment' })

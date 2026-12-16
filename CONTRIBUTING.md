@@ -68,9 +68,11 @@ scripts/make-fixtures.sh   시험용 git log 고정 파일을 임시 저장소�
 
 앱 테마는 밤(`v3-01-midnight`) · 낮(`v3-03-marshmallow`) 둘. `src/renderer/src/theme/themes/` 의 파일 하나가 테마 하나다. 순서는 `theme/index.ts` 의 `THEME_ORDER`. `theme/archive/` 는 앱이 읽지 않지만 타입 검사 · 토큰 시험은 받는다.
 
-새 테마: 기존 파일을 복사해 `id` · `name` 과 값을 고치고 `THEME_ORDER` 에 넣는다.
+**테마는 색만 다르다.** 모양(그래프 선 · 점 · 줄 높이 · 글꼴 · 간격 · 모서리 · 이름표 · 툴바)은 `theme/design.ts` 한 곳에 있고 모든 테마가 같이 쓴다. `test/one-design.test.ts` · `test/e2e-one-design.test.ts` 가 지킨다.
 
-- `c` 색 · `L` 레인 색 · `g` 그래프 모양 · `m` 글꼴 · 크기 · 간격(`base.ts` 를 펼쳐 바꿀 것만) · `look` 이름표 · 툴바 · 질감 · 장면 색(빠진 값은 `resolveLook` 이 계산)
+새 테마: 기존 파일을 복사해 `id` 와 색을 고치고 `THEME_ORDER` 에 넣는다(이름은 `src/locales` 의 `theme.<id>.name`).
+
+- `c` 색 · `L` 레인 색 · `scene` 별자리 장면 색(빠진 값은 `resolveLook` 이 계산)
 - 이름과 뜻은 `theme/types.ts`. 하나를 빠뜨리면 `npm run typecheck` 가 막는다.
 
 ## 에셋

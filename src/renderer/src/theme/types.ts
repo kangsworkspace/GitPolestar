@@ -1,4 +1,4 @@
-// A skin is one object of this type, in one file under ./themes.
+// The app's themes (./themes) are Paints: colours, put on the one shape of design.ts.
 // Token names: c.* colours, L lanes, g.* graph.
 // Components never hard-code colours or sizes — they read CSS variables produced by toCssVars().
 
@@ -120,9 +120,9 @@ export type PanelLayout = 'flat' | 'cards'
 /**
  * Texture blocks (「질감」). Each is one CSS block keyed by a class on <html>.
  * paper: grain · scan: CRT lines + glow text · glow: glowing graph · deep: water light ·
- * warm: sunset chrome · soft: soft shadows, pill chips · focus: thick accent outlines
+ * warm: sunset chrome · focus: thick accent outlines
  */
-export type Texture = 'paper' | 'scan' | 'glow' | 'deep' | 'warm' | 'soft' | 'focus'
+export type Texture = 'paper' | 'scan' | 'glow' | 'deep' | 'warm' | 'focus'
 
 /** Colours of the archived cat scenes (--cat-*). Defaults are derived from the skin's colours. */
 export interface CatColors {
@@ -209,6 +209,19 @@ export type LookInput = Partial<Omit<ThemeLook, 'cat' | 'scene' | 'marks'>> & {
   cat?: Partial<CatColors>
   scene?: Partial<SceneColors>
   marks?: Partial<GraphMarks>
+}
+
+/**
+ * What a theme of the app (themes/) is: colours and nothing else — design.ts holds the shape for all of them.
+ * (theme/archive keeps whole `Theme`s from when every skin had its own shape.)
+ */
+export interface Paint {
+  id: string
+  mode: 'dark' | 'light'
+  c: ThemeColors
+  L: string[]
+  cat?: Partial<CatColors>
+  scene?: Partial<SceneColors>
 }
 
 export interface Theme {
