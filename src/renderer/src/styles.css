@@ -241,6 +241,8 @@ html[data-motion='on'] .track.loop .done { animation: slide 1.4s ease-in-out inf
 /* stash rows · hover ancestors (2판) */
 .sth { font: var(--fs-xs) var(--mono); color: var(--mute); border: var(--bw) solid var(--line); border-radius: var(--r-sm); padding: 0 var(--sp-2); flex: none; }
 .row.st .mt { color: var(--mute); }
+.si.on { background: var(--p3); color: var(--ink); }
+.si.hid { opacity: var(--off); }
 .si .lc.st { background: var(--mute); border-radius: var(--r-sm); }
 .lscroll.focusing .gcell .edge { opacity: 0.35; }
 .row.dim .msg, .row.dim .refs, .row.dim .hs { opacity: 0.3; }
@@ -509,6 +511,9 @@ html[data-fx~='scan'] .app::after { content: ''; position: absolute; inset: 0; p
 /* ---------- M3: file lists open diffs ---------- */
 .fl li.op { cursor: pointer; }
 .fl li.on { background: var(--p3); color: var(--ink); }
+.fl li.pick { background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--ink); user-select: none; }
+.split2 { display: flex; gap: var(--sp-2); }
+.split2 .btn:not(.wide) { flex: none; }
 .fl .fn { flex: none; font: var(--fs-xs) var(--mono); display: flex; gap: var(--sp-2); }
 .ad { color: var(--ok); }
 .de { color: var(--err); }

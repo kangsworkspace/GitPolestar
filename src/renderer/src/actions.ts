@@ -1,5 +1,5 @@
 // Which write a button means in the current repository state. Pure (tested in test/actions.test.ts).
-import { commandFor, type WriteAction } from '@shared/commands'
+import { commandLines, type WriteAction } from '@shared/commands'
 import { formatCommand } from '@shared/gitParse'
 import { ruleBlock } from '@shared/rules'
 import type { Ref, RefList, RepoRules, WorkStatus } from '@shared/types'
@@ -72,7 +72,7 @@ export function isUnborn(v: RepoView): boolean {
 export function preview(a: WriteAction | null, fallback?: string[]): string {
   if (a) {
     try {
-      return formatCommand(commandFor(a).args)
+      return commandLines(a).map((x) => formatCommand(x)).join('  →  ')
     } catch {
       /* fall through */
     }

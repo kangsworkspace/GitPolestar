@@ -270,6 +270,7 @@ async function buildMenu(): Promise<void> {
         { type: 'separator' },
         { label: t('menu.newBranch'), accelerator: 'CmdOrCtrl+B', click: () => send({ type: 'git', op: 'branch' }) },
         { label: t('menu.stash'), accelerator: 'Alt+CmdOrCtrl+S', click: () => send({ type: 'git', op: 'stash' }) },
+        { label: t('stash.menu.message'), accelerator: 'Shift+Alt+CmdOrCtrl+S', click: () => send({ type: 'git', op: 'stash-message' }) },
         { label: t('menu.pop'), accelerator: 'Alt+CmdOrCtrl+P', click: () => send({ type: 'git', op: 'pop' }) },
         { type: 'separator' },
         { label: t('menu.newPr'), accelerator: 'Shift+CmdOrCtrl+P', click: () => send({ type: 'pr' }) },

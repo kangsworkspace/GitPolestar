@@ -10,6 +10,7 @@ import type {
   RepoRules,
   RepoState,
   Settings,
+  StashEntry,
   WorkStatus,
   WriteResult
 } from '@shared/types'
@@ -21,7 +22,7 @@ import { dustRows, type DustRow } from './dust'
 import { layoutAsync } from './graph/client'
 import { arrivals, type Hint } from './sky'
 import { initialState, maxWidth, type LayoutRow, type LayoutState } from './graph/layout'
-import { compose, hasWip, insertStashes, toInput, WIP, wipCommit } from './rows'
+import { compose, hasWip, insertStashes, shownStashes, toInput, WIP, wipCommit } from './rows'
 import { effectiveThemeId, FOLLOW_SYSTEM, resolveThemeId } from './theme'
 import { afterClose, cycleTab, moveTab, nextZoom, pushClosed } from '@shared/frame'
 import { getLang, setLang, t, type Lang } from '@shared/i18n'
@@ -38,7 +39,11 @@ export { WIP }
 export type Band =
   | { k: 'confirm'; text: string; action: WriteAction; ok: string; then?: WriteAction[]; severe?: boolean }
   | { k: 'undo' }
-  | { k: 'input'; what: 'branch' | 'rename' | 'stash'; value: string; start?: string; from?: string }
+  | { k: 'input'; what: 'branch' | 'rename'; value: string; start?: string; from?: string }
+  /** Stash (components/StashBand.tsx): a message · a new message · a branch from it · kept after a conflict */
+  | { k: 'stash'; value: string }
+  | { k: 'stash-rename' | 'stash-branch'; stash: StashEntry }
+  | { k: 'stash-left'; ref: string; hash: string }
   | { k: 'switch-dirty'; action: WriteAction; target: string; files: number }
   | { k: 'diverged'; result: WriteResult }
   | { k: 'fail'; action?: WriteAction; result: WriteResult; open?: boolean; fetched?: boolean }
@@ -211,6 +216,8 @@ interface State {
   pickLines(root: string, how: { toggle?: string; range?: string; set?: string[] }): void
   setDiffView(patch: Partial<NonNullable<Settings['diff']>>): void
   toggleGroup(key: string): void
+  /** Leave stashes out of the graph, or show them again (they stay in the sidebar) */
+  hideStashes(root: string, hashes: string[], hide: boolean): void
   /** 설정 › 저장소 (M4b): rules of one repository, saved in the app's settings file */
   setRepoRules(root: string, patch: Partial<RepoRules>): void
   /** Toolbar Undo · ⌘Z: ask first (band) */
@@ -287,6 +294,7 @@ export const useStore = create<State>((set, get) => {
     if (want === t.wip) {
       patchTab(root, gen, (t2) => ({
         status,
+        ...(t2.selected === WIP && !want ? { selected: t2.list[0]?.hash ?? null } : {}),
         list: t2.wip && status ? [wipCommit(t2.refs?.head.hash, status), ...t2.list.slice(1)] : t2.list
       }))
       return
@@ -454,7 +462,6 @@ export const useStore = create<State>((set, get) => {
       if (!root || !tab(root)) return
       const cur = tab(root)!
       const gen = cur.gen + 1
-      const keepSel = cur.selected
       // Keep what was loaded, so a reload from the watcher doesn't throw away your scroll.
       const want = Math.min(RELOAD_CAP, Math.max(PAGE, Math.ceil(cur.commits.length / PAGE) * PAGE))
       patchTab(root, null, { gen, loading: true, error: undefined })
@@ -477,9 +484,12 @@ export const useStore = create<State>((set, get) => {
       const refList = refs.ok ? refs.value : undefined
       const head = refList?.head.hash
       const commits = page.value.commits
-      const c = compose(commits, refList?.stashes ?? [], statusDone ? status : undefined, head)
+      const c = compose(commits, shownStashes(refList?.stashes, get().settings.hiddenStashes?.[root]), statusDone ? status : undefined, head, page.value.end)
       const lay = await layoutAll(c.list, c.wip)
-      const selected = keepSel && lay.index.has(keepSel) ? keepSel : null
+      const keepSel = tab(root)?.selected
+      // Also kept: the uncommitted row while `git status` is still on its way, a stash the graph doesn't show.
+      const stays = !!keepSel && (lay.index.has(keepSel) || (keepSel === WIP && !statusDone) || !!refList?.stashes?.some((s) => s.hash === keepSel))
+      const selected = stays ? keepSel! : null
       const arrived = arrivals(commits, tab(root)?.index ?? new Map(), refList)
       patchTab(root, gen, (t) => ({
         commits,
@@ -537,7 +547,7 @@ export const useStore = create<State>((set, get) => {
       const cur = tab(root)
       if (!cur || cur.gen !== gen) return
       const placed = new Set(cur.placed)
-      const chunk = insertStashes(page.value.commits, cur.refs?.stashes ?? [], placed)
+      const chunk = insertStashes(page.value.commits, shownStashes(cur.refs?.stashes, get().settings.hiddenStashes?.[root]), placed, page.value.end)
       const out = await layoutAsync(chunk.map((c) => toInput(c, false)), cur.layout)
       patchTab(root, gen, (t2) => {
         const base = t2.list.length
@@ -645,7 +655,8 @@ export const useStore = create<State>((set, get) => {
     },
 
     setRepoState(root, st) {
-      patchTab(root, null, { repo: st })
+      const left = st.stashLeft
+      patchTab(root, null, { repo: st, ...(left ? { band: { k: 'stash-left', ...left } } : {}) })
     },
 
     async run(root, action, opt = {}) {
@@ -682,6 +693,8 @@ export const useStore = create<State>((set, get) => {
         patchTab(root, null, { toast: { title: t('toast.done', { what: `${verb[0].toUpperCase()}${verb.slice(1)}` }), sub: where ?? spec.label, at: Date.now(), fx: fx ?? undefined } })
       } else if (fx) patchTab(root, null, { fx: { kind: fx, at: Date.now() } })
       if (rows.length) patchTab(root, null, { dust: { rows, at: Date.now() } })
+      // What came out of a stash is uncommitted work: show it.
+      if (/^stash-(pop|apply|branch|file)$/.test(action.kind)) void get().select(root, WIP)
       if (action.kind === 'commit') patchTab(root, null, { draft: { summary: '', body: '', amend: false } })
       for (const next of opt.then ?? []) {
         if (!(await get().run(root, next, { confirmed: true }))) return false
@@ -828,6 +841,19 @@ export const useStore = create<State>((set, get) => {
       const collapsed = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]
       set((s) => ({ settings: { ...s.settings, collapsed } }))
       void api().setSettings({ collapsed })
+    },
+
+    hideStashes(root, hashes, hide) {
+      const all = get().settings.hiddenStashes ?? {}
+      const there = new Set((tab(root)?.refs?.stashes ?? []).map((s) => s.hash))
+      // Stashes that are gone leave the list too.
+      const rest = (all[root] ?? []).filter((h) => there.has(h) && !hashes.includes(h))
+      const { [root]: _, ...others } = all
+      const next = hide ? [...rest, ...hashes] : rest
+      const hiddenStashes = next.length ? { ...others, [root]: next } : others
+      set((s) => ({ settings: { ...s.settings, hiddenStashes } }))
+      void api().setSettings({ hiddenStashes })
+      void get().reload(root)
     },
 
     askUndo(root) {

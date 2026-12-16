@@ -5,6 +5,7 @@ import { t } from '@shared/i18n'
 import type { FoundCommit } from '@shared/types'
 import { useStore, WIP, type Tab } from '../store'
 import { runTool, tools } from './Toolbar'
+import { stashOff } from '../stash'
 import { usePr } from '../pr'
 import { askAbort } from '../conflict'
 import { themeName, THEMES } from '../theme'
@@ -34,6 +35,7 @@ function commands(tab: Tab | null): Command[] {
   const out: Command[] = []
   if (tab) {
     for (const t of tools(tab)) out.push({ id: t.op, label: t.label, icon: t.icon, key: t.key, enabled: !t.off && !tab.repo?.running, run: () => runTool(tab, t.op) })
+    out.push({ id: 'stash-message', label: t('stash.menu.message'), icon: 'stash', key: '⇧⌥⌘S', enabled: !stashOff(tab) && !tab.repo?.running, run: () => runTool(tab, 'stash-message') })
     // Works without a GitHub login (any address git can push to).
     if (canPublish(tab)) out.push({ id: 'connect', label: t('find.cmd.connect'), icon: 'external', enabled: !!tab.refs?.head.hash && !tab.refs.head.detached && !tab.repo?.running, run: () => usePublish.getState().open(tab.root, 'url') })
     out.push(

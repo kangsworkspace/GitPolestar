@@ -7,10 +7,11 @@ import { useStore, WIP, type Tab } from './store'
 import { useConflict } from './conflict'
 import { useRebase } from './rebase'
 import { usePredict } from './predict'
+import { stashItems, stashWorkItems } from './stash'
 
-type Entry = MenuItem & { run?: () => void }
+export type Entry = MenuItem & { run?: () => void }
 
-async function popup(entries: Entry[]): Promise<void> {
+export async function popup(entries: Entry[]): Promise<void> {
   const items: MenuItem[] = entries.map(({ id, label, enabled, separator }) => ({ id, label, enabled, separator }))
   const id = await window.tail.popupMenu(items)
   entries.find((e) => e.id === id)?.run?.()
@@ -150,7 +151,7 @@ export function branchMenu(tab: Tab, ref: { kind: string; name: string; target?:
 }
 
 export function commitMenu(tab: Tab, hash: string): void {
-  if (hash === WIP) return
+  if (hash === WIP) return void popup(stashWorkItems(tab))
   const idx = tab.index.get(hash)
   const c = idx === undefined ? undefined : tab.list[idx]
   if (c?.stash) {
@@ -215,10 +216,5 @@ function rebaseItem(tab: Tab, hash: string): Entry {
 }
 
 export function stashMenu(tab: Tab, ref: string): void {
-  void popup([
-    { id: 'pop', label: t('stash.menu.pop'), run: () => void st().run(tab.root, { kind: 'stash-pop', ref }) },
-    { id: 'apply', label: t('stash.menu.apply'), run: () => void st().run(tab.root, { kind: 'stash-apply', ref }) },
-    sep(1),
-    { id: 'drop', label: t('stash.menu.drop'), run: () => void st().run(tab.root, { kind: 'stash-drop', ref }) }
-  ])
+  void popup(stashItems(tab, ref))
 }

@@ -100,12 +100,22 @@ export async function readCommit(repo: string, hash: string): Promise<Result<Com
   if (r.code !== 0) return fail(r.stderr)
   const d = parseShow(r.stdout)
   if (n.code === 0) d.files = mergeNumstat(d.files, parseNumstatZ(n.stdout))
+  if (d.parents.length === 3) d.files.push(...(await newFilesOfStash(repo, d.parents[2])))
   return ok(d)
+}
+
+/** `git stash -u` keeps new files in a third parent of their own, which `git show <stash>` never mentions. */
+async function newFilesOfStash(repo: string, hash: string): Promise<CommitDetail['files']> {
+  const [r, n] = await Promise.all([runGit(repo, showArgs(hash), { quiet: true }), runGit(repo, numstatArgs(hash), { quiet: true })])
+  if (r.code !== 0) return []
+  const d = parseShow(r.stdout)
+  if (d.parents.length || !/^untracked files on /.test(d.message)) return []
+  return (n.code === 0 ? mergeNumstat(d.files, parseNumstatZ(n.stdout)) : d.files).map((f) => ({ ...f, at: hash }))
 }
 
 /** One file's diff (M3). `git diff --no-index` exits 1 when files differ — that is success. */
 export async function readDiff(repo: string, req: DiffReq): Promise<Result<DiffResult>> {
-  if (req.kind === 'commit' && !/^[0-9a-f]{4,64}$/i.test(req.hash)) return fail(t('err.badHash'))
+  if (req.kind === 'commit' && ![req.hash, req.at ?? req.hash].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
   if (req.kind === 'range' && ![req.base, req.tip].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
   if (!req.path) return fail(t('err.noFile'))
   const r = await runGit(repo, diffArgs(req), { maxBytes: DIFF_MAX_BYTES })

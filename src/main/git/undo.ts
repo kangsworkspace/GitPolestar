@@ -7,12 +7,15 @@
 // files change (it refuses to overwrite work in progress instead of throwing it away).
 // Pushes and discards can't be undone: the slot then holds the reason and the button is off.
 // Before undoing, the repository must still be as the action left it (nothing else moved HEAD).
-import { commandFor, type WriteAction } from '../../shared/commands'
+import { commandLines, type WriteAction } from '../../shared/commands'
 import { formatCommand } from '../../shared/gitParse'
 import type { UndoView } from '../../shared/types'
 import { runGit } from './runGit'
 import { APP_NAME } from '../../shared/brand'
 import { plain, t } from '../../shared/i18n'
+import { isUnnamed } from '../../shared/stash'
+import type { StashEntry } from '../../shared/types'
+import { readStashes } from './stash'
 
 export interface HeadState {
   head: string | null
@@ -21,10 +24,12 @@ export interface HeadState {
 
 /** What the write needs read beforehand, beyond HEAD. */
 export interface Before extends HeadState {
-  /** branch-delete: the branch's commit · stash-drop: the stash commit */
+  /** branch-delete: the branch's commit */
   hash?: string
-  /** stash-drop: the stash's reflog message (「On main: …」) */
-  message?: string
+  /** stash pop · drop · rename · branch: the stash it is about */
+  stash?: StashEntry
+  /** stash pop · branch: nothing was uncommitted, so what is there afterwards is the stash */
+  clean?: boolean
 }
 
 export interface After extends HeadState {
@@ -176,17 +181,40 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
         }
       }
     case 'stash-drop':
-      if (!b.hash) return { off: t('undo.off.noStash') }
+      if (!b.stash) return { off: t('undo.off.noStash') }
       return {
         entry: {
           label: t('undo.label.stashDrop'),
-          text: t('undo.text.stashDrop', { hash: short(b.hash) }),
-          steps: [{ kind: 'stash-store', hash: b.hash, message: b.message ?? t('undo.stashMessage', { app: APP_NAME }) }],
+          text: t('undo.text.stashDrop', { hash: short(b.stash.hash) }),
+          steps: [{ kind: 'stash-store', hash: b.stash.hash, message: b.stash.raw || t('undo.stashMessage', { app: APP_NAME }) }],
+          checks: []
+        }
+      }
+    case 'stash-rename':
+      if (!b.stash) return 'neutral'
+      return {
+        entry: {
+          label: t('cmd.stashRename.label'),
+          text: b.stash.raw,
+          steps: [{ ...a, message: b.stash.raw }],
           checks: []
         }
       }
     case 'stash-pop':
+    case 'stash-branch': {
+      // Back into a stash, edits made since included — nothing is thrown away. With other work in the
+      // folder beforehand there is no telling them apart.
+      if (!b.clean || !b.stash) return { off: t('undo.off.stashPop') }
+      const again: WriteAction = { kind: 'stash-push', message: isUnnamed(b.stash) ? '' : b.stash.message }
+      const back = a.kind === 'stash-branch' ? backTo(b) : null
+      return headEntry(
+        a.kind === 'stash-branch' ? t('undo.label.branchCreate') : t('cmd.op.pop'),
+        t('cmd.op.stash'),
+        [again, ...(back ? [back] : []), ...(a.kind === 'stash-branch' ? [{ kind: 'branch-delete' as const, name: a.name, force: true }] : [])]
+      )
+    }
     case 'stash-apply':
+    case 'stash-file':
       return { off: t('undo.off.stashPop') }
     case 'push':
     case 'push-force':
@@ -209,7 +237,7 @@ export function undoView(slot: UndoSlot | null): UndoView {
   return {
     label: e.label,
     text: e.text,
-    steps: e.steps.map((s) => formatCommand(commandFor(s).args)),
+    steps: e.steps.flatMap((s) => commandLines(s).map((x) => formatCommand(x))),
     reflog: e.reflog
   }
 }
@@ -232,12 +260,13 @@ async function revParse(root: string, ref: string): Promise<string | null> {
 export async function readBefore(root: string, a: WriteAction): Promise<Before> {
   const b: Before = await readHead(root)
   if (a.kind === 'branch-delete') b.hash = (await revParse(root, `refs/heads/${a.name}`)) ?? undefined
-  if (a.kind === 'stash-drop') {
-    b.hash = (await revParse(root, a.ref)) ?? undefined
-    if (b.hash) {
-      const m = await runGit(root, ['log', '-1', '--format=%s', b.hash], { quiet: true })
-      if (m.code === 0) b.message = m.stdout.trim()
-    }
+  if (a.kind === 'stash-drop' || a.kind === 'stash-pop' || a.kind === 'stash-branch' || a.kind === 'stash-rename') {
+    const list = await readStashes(root)
+    b.stash = a.kind === 'stash-rename' ? list.find((s) => s.hash === a.hash) : list.find((s) => s.ref === (a.ref ?? 'stash@{0}'))
+  }
+  if (a.kind === 'stash-pop' || a.kind === 'stash-branch') {
+    const s = await runGit(root, ['status', '--porcelain'], { quiet: true })
+    b.clean = s.code === 0 && !s.stdout.trim()
   }
   return b
 }

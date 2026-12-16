@@ -72,7 +72,8 @@ export function parseStashList(stdout: string): StashEntry[] {
       ref,
       time: Number(at) || 0,
       message: m ? m[2] : gs,
-      branch: m && m[1] !== '(no branch)' ? m[1] : undefined
+      branch: m && m[1] !== '(no branch)' ? m[1] : undefined,
+      raw: gs
     })
   }
   return out
@@ -331,7 +332,7 @@ export function diffArgs(req: DiffReq): string[] {
   const c = ['-c', 'core.quotePath=false', '-c', 'diff.noprefix=false']
   if (req.kind === 'commit') {
     // `show` handles the root commit and merges (first parent) with one form.
-    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...DIFF_FLAGS, req.hash, '--', ...(req.from ? [req.from] : []), req.path]
+    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...DIFF_FLAGS, req.at ?? req.hash, '--', ...(req.from ? [req.from] : []), req.path]
   }
   if (req.kind === 'range') return [...c, 'diff', '-M', ...DIFF_FLAGS, `${req.base}...${req.tip}`, '--', req.path]
   if (req.untracked) return [...c, 'diff', '--no-index', ...DIFF_FLAGS, '--', '/dev/null', req.path]

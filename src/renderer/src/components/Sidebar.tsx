@@ -3,7 +3,9 @@ import { t } from '@shared/i18n'
 import type { BranchRef } from '@shared/types'
 import { colorVar } from '../graph/render'
 import { parseTrack } from '../format'
-import { branchMenu, stashMenu, switchToRef } from '../menus'
+import { branchMenu, popup, stashMenu, switchToRef } from '../menus'
+import { stashGroupItems } from '../stash'
+import { stashTitle } from '@shared/stash'
 import { useStore, type Tab } from '../store'
 import { Icon, type IconName } from './Icon'
 import { ghNotice, type PullRequest } from '@shared/pr'
@@ -65,14 +67,16 @@ function Rail({ tab }: { tab: Tab }) {
 
 function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const reveal = useStore((s) => s.reveal)
+  const select = useStore((s) => s.select)
+  const hidden = useStore((s) => s.settings.hiddenStashes?.[tab.root]) ?? []
   const setFocus = useStore((s) => s.setFocus)
   const collapsed = useStore((s) => s.settings.collapsed) ?? []
   const toggleGroup = useStore((s) => s.toggleGroup)
-  const fold = (key: string, label: ReactNode, n?: number) => {
+  const fold = (key: string, label: ReactNode, n?: number, onMenu?: () => void) => {
     const shut = collapsed.includes(key)
     return (
       <h3 className="sgh">
-        <button className="sgb" aria-expanded={!shut} onClick={() => toggleGroup(key)} title={shut ? t('sidebar.expand') : t('sidebar.collapse')}>
+        <button className="sgb" aria-expanded={!shut} onClick={() => toggleGroup(key)} onContextMenu={onMenu} title={shut ? t('sidebar.expand') : t('sidebar.collapse')}>
           <Icon name={shut ? 'chevron-right' : 'chevron-down'} small />
           {label}
           {n !== undefined && <span className="n">{n}</span>}
@@ -151,20 +155,20 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
         )
       })}
       <section className="sg" data-group="stash">
-        {fold('stash', tx('sidebar.stash'), stashes.length)}
+        {fold('stash', tx('sidebar.stash'), stashes.length, () => stashes.length > 0 && void popup(stashGroupItems(tab)))}
         {open('stash') && stashes.map((x) => (
           <button
             key={x.hash}
-            className="si"
-            onClick={() => void reveal(tab.root, x.hash)}
+            className={['si', tab.selected === x.hash && 'on', hidden.includes(x.hash) && 'hid'].filter(Boolean).join(' ')}
+            onClick={() => void (hidden.includes(x.hash) ? select : reveal)(tab.root, x.hash)}
             onContextMenu={(e) => {
               e.preventDefault()
               stashMenu(tab, x.ref)
             }}
-            title={`${x.ref}${x.branch ? ` · ${x.branch}` : ''}`}
+            title={[stashTitle(x), x.ref, x.branch].filter(Boolean).join(' · ')}
           >
             <Icon name="stash" small />
-            <span className="nm">{x.message || x.ref}</span>
+            <span className="nm">{stashTitle(x)}</span>
             <span className="mt">{x.ref.replace('stash@', '')}</span>
           </button>
         ))}
