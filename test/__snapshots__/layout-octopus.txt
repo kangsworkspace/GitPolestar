@@ -1,0 +1,6 @@
+○         c3f8b5d c0 ←[] →[0:c0,1:c1,2:c2,3:c3]  Merge topics a, b, c
+│ │ │ ●   14895ba c3 ←[3] →[3:c3]  topic c
+│ │ ● │   ae07145 c2 ←[2] →[2:c2]  topic b
+│ ● │ │   b0f9fd0 c1 ←[1] →[1:c1]  topic a
+● │ │ │   e0b93c9 c0 ←[0] →[0:c0]  main moves
+● ┘ ┘ ┘   1049d34 c0 ←[0,1,2,3] →[]  base

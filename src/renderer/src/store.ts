@@ -1,0 +1,833 @@
+import { create } from 'zustand'
+import { commandFor, type WriteAction } from '@shared/commands'
+import { changeKeys, lineKey, type FileDiff } from '@shared/diff'
+import type {
+  CommandRecord,
+  Commit,
+  CommitDetail,
+  DiffReq,
+  RefList,
+  RepoRules,
+  RepoState,
+  Settings,
+  WorkStatus,
+  WriteResult
+} from '@shared/types'
+import { DEFAULT_SETTINGS } from '@shared/types'
+import { protectNote } from '@shared/rules'
+import { redact } from '@shared/redact'
+import { motionFor, type MotionKind } from '@shared/motion'
+import { layoutAsync } from './graph/client'
+import { initialState, maxWidth, type LayoutRow, type LayoutState } from './graph/layout'
+import { compose, hasWip, insertStashes, toInput, WIP, wipCommit } from './rows'
+import { effectiveThemeId, FOLLOW_SYSTEM, resolveThemeId } from './theme'
+import { afterClose, cycleTab, moveTab, nextZoom, pushClosed } from '@shared/frame'
+import { getLang, setLang, t, type Lang } from '@shared/i18n'
+import type { OpenFailCode } from '@shared/types'
+
+export const PAGE = 500
+/** A reload re-reads as many commits as were loaded (so a watcher reload keeps your scroll), up to this. */
+export const RELOAD_CAP = 20_000
+export { WIP }
+
+/** The band under the toolbar: confirm · input · choices · failure · notice. */
+export type Band =
+  | { k: 'confirm'; text: string; action: WriteAction; ok: string; then?: WriteAction[]; severe?: boolean }
+  | { k: 'undo' }
+  | { k: 'input'; what: 'branch' | 'rename' | 'stash'; value: string; start?: string; from?: string }
+  | { k: 'switch-dirty'; action: WriteAction; target: string; files: number }
+  | { k: 'diverged'; result: WriteResult }
+  | { k: 'fail'; action?: WriteAction; result: WriteResult; open?: boolean; fetched?: boolean }
+  | { k: 'notice'; text: string }
+  /** 「GitHub에 올리기」 in a repository without a commit */
+  | { k: 'first-commit' }
+
+/** The open file diff of a tab (M3). */
+export interface DiffState {
+  req: DiffReq
+  /** undefined while reading; null = no difference */
+  value?: FileDiff | null
+  truncated?: boolean
+  error?: string
+  /** Picked lines (lineKey) for line stage / unstage / discard */
+  sel: string[]
+  /** Last clicked line, for shift-click ranges */
+  anchor?: string
+}
+
+export const diffKey = (r: DiffReq) =>
+  r.kind === 'commit'
+    ? `c:${r.hash}:${r.path}`
+    : r.kind === 'range'
+      ? `r:${r.base}:${r.tip}:${r.path}`
+      : `w:${r.staged ? 's' : r.untracked ? 'n' : 'u'}:${r.path}`
+
+export interface Draft {
+  summary: string
+  body: string
+  amend: boolean
+}
+
+export interface OpenError {
+  text: string
+  /** The folder that was tried (「git init」 runs there) */
+  path?: string
+  code?: OpenFailCode
+  /** code 'inside': the repository above that folder */
+  parent?: string
+}
+
+export interface Tab {
+  root: string
+  name: string
+  /** Commits as git returned them (no WIP / stash rows) */
+  commits: Commit[]
+  /** Display list. If `wip` is true, list[0] is the uncommitted-changes row. Stash rows are mixed in. */
+  list: Commit[]
+  wip: boolean
+  /** Stash hashes already placed in `list` */
+  placed: Set<string>
+  rows: LayoutRow[]
+  layout: LayoutState
+  lanes: number
+  index: Map<string, number>
+  loading: boolean
+  end: boolean
+  error?: string
+  refs?: RefList
+  status?: WorkStatus
+  selected: string | null
+  detail?: { hash: string; value?: CommitDetail; error?: string }
+  layoutMs?: number
+  /** Bumped on reload; stale responses with an older gen are dropped. */
+  gen: number
+  /** Write queue of this repository (from the main process) */
+  repo?: RepoState
+  band?: Band
+  draft: Draft
+  /** Hovered label's commit: rows that aren't its ancestors are dimmed (2판) */
+  focus: string | null
+  /** Success toast after a remote write (성공 장면 · M4c: its constellation motion) */
+  toast?: { title: string; sub: string; at: number; fx?: MotionKind }
+  /** 별자리 움직임 of the last local write (M4c) — the cue in the toast corner plays it once */
+  fx?: { kind: MotionKind; at: number }
+  diff?: DiffState
+}
+
+interface State {
+  ready: boolean
+  /** The language on screen (the saved one, or the Mac's). The main process decides it. */
+  lang: Lang
+  settings: Settings
+  tabs: Tab[]
+  active: string | null
+  commands: CommandRecord[]
+  preview: string | null
+  /** Name of the hovered button, for 「Fetch 에 마우스를 올림」 */
+  previewLabel: string | null
+  /** A folder that did not open (창 틀 12-15): a band where it was tried, never silence */
+  openError: OpenError | null
+  /** ⌘⇧T: closed tabs, newest first */
+  closedTabs: string[]
+  /** 「기록」 panel */
+  historyOpen: boolean
+  /** 「설정」 sheet (⌘,) */
+  settingsOpen: boolean
+  /** Section the sheet opens on (the lock on a toolbar button opens 저장소) */
+  settingsSection?: string
+  /** macOS is in dark mode (for 「맥 설정 따라」) */
+  systemDark: boolean
+
+  init(): Promise<void>
+  open(path: string): Promise<void>
+  pickAndOpen(): Promise<void>
+  close(root?: string): void
+  /** Close every tab but this one (tab menu) */
+  closeOthers(root: string): void
+  activate(root: string | null): void
+  activateIndex(i: number): void
+  /** ⌘T · 「+」 · the folder icon: the 새 탭 screen (저장소 관리) */
+  newTab(): void
+  /** ⌘⇧T */
+  reopenTab(): Promise<void>
+  /** ⌘⇧[ ⌘⇧] */
+  stepTab(dir: 1 | -1): void
+  /** Drag a tab onto another */
+  moveTab(from: string, to: string): void
+  /** ⌘+ ⌘- ⌘0 (0 = 100%) */
+  zoom(dir: 1 | -1 | 0): void
+  /** 최근 › 목록에서 빼기 */
+  forgetRecent(path: string): void
+  setOpenError(e: OpenError | null): void
+  /** 「git init」 on the band: git init → open */
+  initAndOpen(path: string): Promise<boolean>
+  reload(root?: string): Promise<void>
+  refreshStatus(root?: string): Promise<void>
+  loadMore(root: string): Promise<void>
+  select(root: string, hash: string | null): Promise<void>
+  reveal(root: string, hash: string): Promise<boolean>
+  /** A theme id picks that theme (and stops following the Mac); FOLLOW_SYSTEM turns 「맥 설정 따라」 on. */
+  setTheme(id: string): void
+  setFollowSystem(on: boolean): void
+  setSystemDark(dark: boolean): void
+  setLayout(patch: Partial<Settings['layout']>): void
+  setPreview(cmd: string | null, label?: string): void
+  pushCommand(rec: CommandRecord): void
+  setRepoState(root: string, st: RepoState): void
+
+  /** Run a write. Dangerous ones ask first (band) unless `confirmed`. Then run `then` in order. */
+  run(root: string, action: WriteAction, opt?: { confirmed?: boolean; then?: WriteAction[] }): Promise<boolean>
+  setBand(root: string, band: Band | undefined): void
+  setDraft(root: string, patch: Partial<Draft>): void
+  setFocus(root: string, hash: string | null): void
+  setToast(root: string, toast: NonNullable<Tab['toast']>): void
+  dismissToast(root: string): void
+  clearFx(root: string): void
+  /** 설정 › 움직임 (M4c): 'on' · 'reduce', undefined = follow the Mac */
+  setMotion(v: 'on' | 'reduce' | undefined): void
+
+  openDiff(root: string, req: DiffReq): Promise<void>
+  closeDiff(root: string): void
+  refreshDiff(root: string): Promise<void>
+  /** Pick lines: one (toggle), a range from the last click (shift), or a whole hunk / nothing */
+  pickLines(root: string, how: { toggle?: string; range?: string; set?: string[] }): void
+  setDiffView(patch: Partial<NonNullable<Settings['diff']>>): void
+  toggleGroup(key: string): void
+  /** 설정 › 저장소 (M4b): rules of one repository, saved in the app's settings file */
+  setRepoRules(root: string, patch: Partial<RepoRules>): void
+  /** Toolbar Undo · ⌘Z: ask first (band) */
+  askUndo(root: string): void
+  undo(root: string): Promise<boolean>
+  toggleHistory(open?: boolean): void
+  toggleSettings(open?: boolean, section?: string): void
+  setLang(l: Lang): void
+}
+
+const api = () => window.tail
+
+function emptyTab(root: string, name: string): Tab {
+  return {
+    root,
+    name,
+    commits: [],
+    list: [],
+    wip: false,
+    placed: new Set(),
+    rows: [],
+    layout: initialState(),
+    lanes: 1,
+    index: new Map(),
+    loading: true,
+    end: false,
+    selected: null,
+    gen: 0,
+    draft: { summary: '', body: '', amend: false },
+    focus: null
+  }
+}
+
+async function layoutAll(list: Commit[], wip: boolean) {
+  const out = await layoutAsync(list.map((c, i) => toInput(c, wip && i === 0)))
+  return {
+    rows: out.rows,
+    layout: out.state,
+    lanes: maxWidth(out.rows),
+    index: new Map(list.map((c, i) => [c.hash, i])),
+    layoutMs: out.ms
+  }
+}
+
+export const useStore = create<State>((set, get) => {
+  const patchTab = (root: string, gen: number | null, patch: Partial<Tab> | ((t: Tab) => Partial<Tab>)) =>
+    set((s) => ({
+      tabs: s.tabs.map((t) => {
+        if (t.root !== root) return t
+        if (gen !== null && t.gen !== gen) return t
+        return { ...t, ...(typeof patch === 'function' ? patch(t) : patch) }
+      })
+    }))
+
+  const tab = (root: string) => get().tabs.find((t) => t.root === root)
+
+  // Open tabs and their order survive a restart (settings file). activeTab '' = the 새 탭 screen.
+  const persistTabs = () => {
+    const { tabs, active } = get()
+    void api().setSettings({ openTabs: tabs.map((t) => t.root), activeTab: active ?? '' })
+  }
+
+  const addTab = (root: string, name: string) => {
+    set((s) => ({ tabs: [...s.tabs, emptyTab(root, name)] }))
+    void api().watch(root)
+    void get().reload(root)
+  }
+
+  /** Put a fresh status into the tab; the WIP row appears / disappears with a relayout. */
+  const applyStatus = async (root: string, gen: number, status: WorkStatus | undefined) => {
+    const t = tab(root)
+    if (!t || t.gen !== gen) return
+    const want = hasWip(status)
+    if (want === t.wip) {
+      patchTab(root, gen, (t2) => ({
+        status,
+        list: t2.wip && status ? [wipCommit(t2.refs?.head.hash, status), ...t2.list.slice(1)] : t2.list
+      }))
+      return
+    }
+    const body = t.wip ? t.list.slice(1) : t.list
+    const list = want ? [wipCommit(t.refs?.head.hash, status!), ...body] : body
+    const lay = await layoutAll(list, want)
+    patchTab(root, gen, (t2) => ({
+      status,
+      list,
+      wip: want,
+      ...lay,
+      selected: t2.selected === WIP && !want ? (list[0]?.hash ?? null) : t2.selected
+    }))
+  }
+
+  return {
+    ready: false,
+    lang: getLang(),
+    settings: DEFAULT_SETTINGS,
+    tabs: [],
+    active: null,
+    commands: [],
+    preview: null,
+    previewLabel: null,
+    openError: null,
+    closedTabs: [],
+    historyOpen: false,
+    settingsOpen: false,
+    // Chromium's prefers-color-scheme follows Electron's nativeTheme (the Mac's appearance).
+    systemDark: typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)').matches : true,
+
+    async init() {
+      const saved = await api().getSettings()
+      // A theme moved to theme/archive is no longer offered: fall back to 밤 and save that.
+      const theme = resolveThemeId(saved.theme)
+      const settings = theme === saved.theme ? saved : { ...saved, theme }
+      if (theme !== saved.theme) void api().setSettings({ theme })
+      set({ settings, ready: true })
+      // Saved paths may differ from git's top level (a symlink like /var → /private/var): map them.
+      const asSaved = new Map<string, string>()
+      for (const root of settings.openTabs) {
+        const r = await api().resolveRepo(root)
+        if (!r.ok || tab(r.value.root)) continue
+        addTab(r.value.root, r.value.name)
+        asSaved.set(root, r.value.root)
+      }
+      const want = settings.activeTab ? (asSaved.get(settings.activeTab) ?? settings.activeTab) : settings.activeTab
+      const act = want === '' ? null : want && tab(want) ? want : (get().tabs[0]?.root ?? null)
+      set({ active: act })
+      // 확대 is applied by the main process before the first paint; nothing to do here.
+    },
+
+    async open(path) {
+      set({ openError: null })
+      const r = await api().resolveRepo(path)
+      if (!r.ok) {
+        set({ openError: { text: r.error, path, code: r.code } })
+        return
+      }
+      const { root, name, inside } = r.value
+      if (inside) {
+        set({ openError: { text: `${name}/${inside}`, path, code: 'inside', parent: root } })
+        return
+      }
+      if (!tab(root)) addTab(root, name)
+      set((s) => ({ active: root, closedTabs: s.closedTabs.filter((x) => x !== root) }))
+      const settings = await api().getSettings()
+      set({ settings })
+      persistTabs()
+    },
+
+    async pickAndOpen() {
+      const p = await api().pickRepo()
+      if (p) await get().open(p)
+    },
+
+    close(root) {
+      const target = root ?? get().active
+      // ⌘W on the 새 탭 screen: back to the last repository tab (nothing to close when there is none).
+      if (!target) {
+        const last = get().tabs[get().tabs.length - 1]
+        if (last && root === undefined) get().activate(last.root)
+        return
+      }
+      const tabs = get().tabs
+      const order = tabs.map((t) => t.root)
+      if (!order.includes(target)) return
+      const active = afterClose(order, target, get().active)
+      set((s) => ({ tabs: tabs.filter((t) => t.root !== target), active, closedTabs: pushClosed(s.closedTabs, target) }))
+      void api().unwatch(target)
+      persistTabs()
+    },
+
+    closeOthers(root) {
+      for (const t of get().tabs) if (t.root !== root) get().close(t.root)
+      get().activate(root)
+    },
+
+    activate(root) {
+      set({ active: root, openError: null })
+      persistTabs()
+    },
+
+    newTab() {
+      get().activate(null)
+    },
+
+    async reopenTab() {
+      const [first, ...rest] = get().closedTabs
+      if (!first) return
+      set({ closedTabs: rest })
+      await get().open(first)
+    },
+
+    stepTab(dir) {
+      const next = cycleTab(get().tabs.map((t) => t.root), get().active, dir)
+      if (next !== get().active) get().activate(next)
+    },
+
+    moveTab(from, to) {
+      const order = moveTab(get().tabs.map((t) => t.root), from, to)
+      const by = new Map(get().tabs.map((t) => [t.root, t]))
+      set({ tabs: order.map((r) => by.get(r)!) })
+      persistTabs()
+    },
+
+    zoom(dir) {
+      const z = nextZoom(get().settings.zoom, dir)
+      set((s) => ({ settings: { ...s.settings, zoom: z } }))
+      api().setZoom(z)
+      void api().setSettings({ zoom: z })
+    },
+
+    forgetRecent(path) {
+      const recent = get().settings.recent.filter((p) => p !== path)
+      set((s) => ({ settings: { ...s.settings, recent } }))
+      void api().setSettings({ recent })
+    },
+
+    setOpenError(e) {
+      set({ openError: e })
+    },
+
+    async initAndOpen(path) {
+      const r = await api().initHere(path)
+      if (!r.ok) {
+        set({ openError: { text: r.error, path, code: 'git' } })
+        return false
+      }
+      set({ openError: null })
+      await get().open(r.value)
+      return true
+    },
+
+    activateIndex(i) {
+      const t = get().tabs[i]
+      if (t) get().activate(t.root)
+    },
+
+    async reload(rootArg) {
+      const root = rootArg ?? get().active
+      if (!root || !tab(root)) return
+      const cur = tab(root)!
+      const gen = cur.gen + 1
+      const keepSel = cur.selected
+      // Keep what was loaded, so a reload from the watcher doesn't throw away your scroll.
+      const want = Math.min(RELOAD_CAP, Math.max(PAGE, Math.ceil(cur.commits.length / PAGE) * PAGE))
+      patchTab(root, null, { gen, loading: true, error: undefined })
+
+      // The graph doesn't wait for `git status` (0.7 s on a big repository): if status is late,
+      // the WIP row is added when it arrives.
+      let status: WorkStatus | undefined
+      let statusDone = false
+      const stP = api()
+        .status(root)
+        .then((r) => {
+          status = r.ok ? r.value : undefined
+          statusDone = true
+        })
+      const [refs, page] = await Promise.all([api().refs(root), api().log(root, 0, want)])
+      if (!page.ok) {
+        patchTab(root, gen, { loading: false, error: page.error })
+        return
+      }
+      const refList = refs.ok ? refs.value : undefined
+      const head = refList?.head.hash
+      const commits = page.value.commits
+      const c = compose(commits, refList?.stashes ?? [], statusDone ? status : undefined, head)
+      const lay = await layoutAll(c.list, c.wip)
+      const selected = keepSel && lay.index.has(keepSel) ? keepSel : null
+      patchTab(root, gen, (t) => ({
+        commits,
+        list: c.list,
+        wip: c.wip,
+        placed: c.placed,
+        ...lay,
+        loading: false,
+        end: page.value.end,
+        refs: refList,
+        status: statusDone ? status : t.status,
+        selected,
+        detail: selected ? t.detail : undefined,
+        focus: null
+      }))
+      if (!statusDone) void stP.then(() => applyStatus(root, gen, status)).then(() => get().refreshDiff(root))
+      else void get().refreshDiff(root)
+      const t = tab(root)
+      if (t && t.gen === gen) {
+        if (!selected && t.list.length) void get().select(root, t.list[0].hash)
+        // The detail of the selected commit may be stale (amend, new refs): read it again.
+        else if (selected && selected !== WIP) {
+          patchTab(root, gen, { detail: undefined })
+          void get().select(root, selected)
+        }
+      }
+    },
+
+    async refreshStatus(rootArg) {
+      const root = rootArg ?? get().active
+      const t = root ? tab(root) : undefined
+      if (!root || !t || t.loading) return
+      const r = await api().status(root)
+      await applyStatus(root, t.gen, r.ok ? r.value : undefined)
+      await get().refreshDiff(root)
+    },
+
+    async loadMore(root) {
+      const t = tab(root)
+      if (!t || t.loading || t.end) return
+      const gen = t.gen
+      patchTab(root, gen, { loading: true })
+      const page = await api().log(root, t.commits.length, PAGE)
+      if (!page.ok) {
+        patchTab(root, gen, { loading: false, error: page.error })
+        return
+      }
+      const cur = tab(root)
+      if (!cur || cur.gen !== gen) return
+      const placed = new Set(cur.placed)
+      const chunk = insertStashes(page.value.commits, cur.refs?.stashes ?? [], placed)
+      const out = await layoutAsync(chunk.map((c) => toInput(c, false)), cur.layout)
+      patchTab(root, gen, (t2) => {
+        const base = t2.list.length
+        const index = new Map(t2.index)
+        chunk.forEach((c, i) => index.set(c.hash, base + i))
+        return {
+          commits: [...t2.commits, ...page.value.commits],
+          list: [...t2.list, ...chunk],
+          placed,
+          rows: [...t2.rows, ...out.rows],
+          layout: out.state,
+          lanes: Math.max(t2.lanes, maxWidth(out.rows)),
+          index,
+          loading: false,
+          end: page.value.end,
+          layoutMs: out.ms
+        }
+      })
+    },
+
+    async select(root, hash) {
+      const t = tab(root)
+      if (!t) return
+      // A diff belongs to what was selected: the commit's file, or (WIP) an uncommitted file.
+      const d = t.diff
+      const keep = d && (d.req.kind === 'commit' ? d.req.hash === hash : hash === WIP)
+      patchTab(root, null, { selected: hash, ...(keep ? {} : { diff: undefined }) })
+      if (!hash || hash === WIP) {
+        patchTab(root, null, { detail: undefined })
+        return
+      }
+      const cur = tab(root)
+      if (cur?.detail?.hash === hash && cur.detail.value) return
+      patchTab(root, null, { detail: { hash } })
+      const r = await api().show(root, hash)
+      patchTab(root, null, (t2) =>
+        t2.selected === hash ? { detail: r.ok ? { hash, value: r.value } : { hash, error: r.error } } : {}
+      )
+    },
+
+    async reveal(root, hash) {
+      // Load pages until the commit appears (capped), then select it.
+      let loads = 0
+      for (let spins = 0; spins < 400 && loads < 40; spins++) {
+        const t = tab(root)
+        if (!t) return false
+        if (t.index.has(hash)) {
+          await get().select(root, hash)
+          return true
+        }
+        if (t.end && !t.loading) return false
+        if (t.loading) {
+          await new Promise((r) => setTimeout(r, 50))
+          continue
+        }
+        loads++
+        await get().loadMore(root)
+      }
+      return false
+    },
+
+    setTheme(raw) {
+      if (raw === FOLLOW_SYSTEM) return get().setFollowSystem(true)
+      const id = resolveThemeId(raw)
+      set((s) => ({ settings: { ...s.settings, theme: id, themeFollowSystem: false } }))
+      void api().setSettings({ theme: id, themeFollowSystem: false })
+    },
+
+    setFollowSystem(on) {
+      // Turning it off keeps what is on screen now (낮 in light mode), not the theme saved before.
+      const theme = on ? get().settings.theme : selectThemeId(get())
+      set((s) => ({ settings: { ...s.settings, theme, themeFollowSystem: on } }))
+      void api().setSettings({ theme, themeFollowSystem: on })
+    },
+
+    setSystemDark(dark) {
+      if (get().systemDark !== dark) set({ systemDark: dark })
+    },
+
+    setLayout(patch) {
+      set((s) => ({ settings: { ...s.settings, layout: { ...s.settings.layout, ...patch } } }))
+      void api().setSettings({ layout: { ...get().settings.layout } })
+    },
+
+    setPreview(cmd, label) {
+      // A typed address can hold a token (복제 by URL): masked here like in the records.
+      set({ preview: cmd && redact(cmd), previewLabel: cmd ? (label ?? null) : null })
+    },
+
+    pushCommand(rec) {
+      set((s) => {
+        // A running write is reported again when it ends: replace it in place.
+        const i = s.commands.findIndex((c) => c.id === rec.id)
+        if (i >= 0) {
+          const next = s.commands.slice()
+          next[i] = rec
+          return { commands: next }
+        }
+        return { commands: [rec, ...s.commands].slice(0, 200) }
+      })
+    },
+
+    setRepoState(root, st) {
+      patchTab(root, null, { repo: st })
+    },
+
+    async run(root, action, opt = {}) {
+      let spec
+      try {
+        spec = commandFor(action)
+      } catch (e) {
+        patchTab(root, null, { band: { k: 'notice', text: (e as Error).message } })
+        return false
+      }
+      // 설정 › 저장소 › 보호 브랜치 (M4b): writes to its history ask first, with a line that says why.
+      const t0 = tab(root)
+      const guard = protectNote(action, t0?.refs?.head.branch, get().settings.repos?.[root])
+      const danger = guard ? (spec.danger ? `${spec.danger} · ${guard}` : guard) : spec.danger
+      if (danger && !opt.confirmed) {
+        patchTab(root, null, { band: { k: 'confirm', text: danger, action, ok: spec.label, then: opt.then, severe: spec.severe } })
+        return false
+      }
+      patchTab(root, null, { band: undefined })
+      const r = await api().write(root, action)
+      if (!r.ok) {
+        const band: Band =
+          action.kind === 'pull' && r.failure?.kind === 'diverged' ? { k: 'diverged', result: r } : { k: 'fail', action, result: r }
+        patchTab(root, null, { band })
+        return false
+      }
+      const fx = r.notice ? null : motionFor(action)
+      if (r.notice) patchTab(root, null, { band: { k: 'notice', text: noticeText(r.notice) } })
+      else if (spec.remote) {
+        const [verb, where] = spec.label.split(' · ')
+        patchTab(root, null, { toast: { title: t('toast.done', { what: `${verb[0].toUpperCase()}${verb.slice(1)}` }), sub: where ?? spec.label, at: Date.now(), fx: fx ?? undefined } })
+      } else if (fx) patchTab(root, null, { fx: { kind: fx, at: Date.now() } })
+      if (action.kind === 'commit') patchTab(root, null, { draft: { summary: '', body: '', amend: false } })
+      for (const next of opt.then ?? []) {
+        if (!(await get().run(root, next, { confirmed: true }))) return false
+      }
+      return true
+    },
+
+    setBand(root, band) {
+      patchTab(root, null, { band })
+    },
+
+    setDraft(root, patch) {
+      patchTab(root, null, (t) => ({ draft: { ...t.draft, ...patch } }))
+    },
+
+    setToast(root, toast) {
+      patchTab(root, null, { toast })
+    },
+
+    dismissToast(root) {
+      patchTab(root, null, { toast: undefined })
+    },
+
+    clearFx(root) {
+      patchTab(root, null, { fx: undefined })
+    },
+
+    setMotion(motion) {
+      set((s) => ({ settings: { ...s.settings, motion } }))
+      void api().setSettings({ motion })
+    },
+
+    setFocus(root, hash) {
+      if (tab(root)?.focus === hash) return
+      patchTab(root, null, { focus: hash })
+    },
+
+    async openDiff(root, req) {
+      const key = diffKey(req)
+      const cur = tab(root)?.diff
+      if (cur && diffKey(cur.req) === key && cur.value !== undefined && !cur.error) return
+      patchTab(root, null, { diff: { req, sel: [] } })
+      const r = await api().diff(root, req)
+      patchTab(root, null, (t) =>
+        t.diff && diffKey(t.diff.req) === key
+          ? { diff: r.ok ? { ...t.diff, value: r.value.file, truncated: r.value.truncated } : { ...t.diff, error: r.error } }
+          : {}
+      )
+    },
+
+    closeDiff(root) {
+      patchTab(root, null, { diff: undefined })
+    },
+
+    async refreshDiff(root) {
+      const d = tab(root)?.diff
+      if (!d || d.req.kind !== 'work') return
+      const req = d.req
+      const key = diffKey(req)
+      // The file may have moved between the lists (all staged now): follow it.
+      const st = tab(root)?.status
+      const f = st?.files.find((x) => x.path === req.path)
+      let next: DiffReq = req
+      if (f && req.kind === 'work') {
+        const hasUnstaged = f.y !== '.' && f.kind !== 'untracked'
+        const hasStaged = f.x !== '.' && f.x !== '?' && f.kind !== 'untracked'
+        if (f.kind === 'untracked') next = { kind: 'work', path: f.path, staged: false, untracked: true }
+        else if (req.staged && !hasStaged && hasUnstaged) next = { kind: 'work', path: f.path, staged: false }
+        else if (!req.staged && !hasUnstaged && hasStaged) next = { kind: 'work', path: f.path, staged: true, from: f.from }
+        else if (req.untracked) next = { kind: 'work', path: f.path, staged: hasStaged, from: f.from }
+      }
+      const r = await api().diff(root, next)
+      patchTab(root, null, (t) => {
+        if (!t.diff || diffKey(t.diff.req) !== key) return {}
+        if (!r.ok) return { diff: { ...t.diff, error: r.error } }
+        const same = diffKey(next) === key
+        // Keep picks only if the lines are still there.
+        const valid = new Set(r.value.file ? changeKeys(r.value.file) : [])
+        return {
+          diff: {
+            req: next,
+            value: r.value.file,
+            truncated: r.value.truncated,
+            sel: same ? t.diff.sel.filter((k) => valid.has(k)) : [],
+            anchor: undefined
+          }
+        }
+      })
+    },
+
+    pickLines(root, how) {
+      patchTab(root, null, (t) => {
+        const d = t.diff
+        if (!d?.value) return {}
+        if (how.set) return { diff: { ...d, sel: how.set, anchor: undefined } }
+        const key = how.toggle ?? how.range!
+        if (how.range && d.anchor) {
+          const [h1, i1] = d.anchor.split(':').map(Number)
+          const [h2, i2] = key.split(':').map(Number)
+          if (h1 === h2) {
+            const lo = Math.min(i1, i2)
+            const hi = Math.max(i1, i2)
+            const keys = changeKeys(d.value, h1).filter((k) => {
+              const i = Number(k.split(':')[1])
+              return i >= lo && i <= hi
+            })
+            return { diff: { ...d, sel: [...new Set([...d.sel, ...keys])], anchor: key } }
+          }
+        }
+        const has = d.sel.includes(key)
+        return { diff: { ...d, sel: has ? d.sel.filter((k) => k !== key) : [...d.sel, key], anchor: key } }
+      })
+    },
+
+    setDiffView(patch) {
+      const cur = get().settings.diff ?? { split: false, wide: false }
+      const diff = { ...cur, ...patch }
+      set((s) => ({ settings: { ...s.settings, diff } }))
+      void api().setSettings({ diff })
+    },
+
+    setRepoRules(root, patch) {
+      const repos = { ...(get().settings.repos ?? {}) }
+      const next: RepoRules = { ...(repos[root] ?? {}), ...patch }
+      for (const k of Object.keys(next) as (keyof RepoRules)[]) if (next[k] === undefined) delete next[k]
+      if (Object.keys(next).length) repos[root] = next
+      else delete repos[root]
+      set((s) => ({ settings: { ...s.settings, repos } }))
+      void api().setSettings({ repos })
+    },
+
+    toggleGroup(key) {
+      const cur = get().settings.collapsed ?? []
+      const collapsed = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]
+      set((s) => ({ settings: { ...s.settings, collapsed } }))
+      void api().setSettings({ collapsed })
+    },
+
+    askUndo(root) {
+      const t = tab(root)
+      if (!t || t.repo?.running || !t.repo?.undo || t.repo.undo.off) return
+      patchTab(root, null, { band: { k: 'undo' } })
+    },
+
+    async undo(root) {
+      patchTab(root, null, { band: undefined })
+      const r = await api().undo(root)
+      if (!r.ok) {
+        patchTab(root, null, { band: { k: 'fail', result: r } })
+        return false
+      }
+      patchTab(root, null, { band: { k: 'notice', text: t('toast.undone') }, fx: { kind: 'undo', at: Date.now() } })
+      return true
+    },
+
+    setLang(l) {
+      if (l === get().lang) return
+      setLang(l)
+      document.documentElement.lang = l
+      // The settings sheet is drawn again too: it stays on the section the choice is in.
+      set({ lang: l, settingsSection: 'general' })
+      // Rows made with words in them (the uncommitted row …) are read again.
+      for (const x of get().tabs) void get().reload(x.root)
+    },
+
+    toggleHistory(open) {
+      set((s) => ({ historyOpen: open ?? !s.historyOpen }))
+    },
+
+    toggleSettings(open, section) {
+      set((s) => ({ settingsOpen: open ?? !s.settingsOpen, settingsSection: section }))
+    }
+  }
+})
+
+export { lineKey }
+
+function noticeText(n: string): string {
+  if (/No local changes to save/i.test(n)) return t('toast.nothingToStash')
+  if (/nothing to commit/i.test(n)) return t('toast.nothingToCommit')
+  return n
+}
+
+/** The theme on screen (the saved one, or 밤 · 낮 by the Mac's appearance when following it). */
+export const selectThemeId = (s: State): string => effectiveThemeId(s.settings.theme, s.settings.themeFollowSystem, s.systemDark)

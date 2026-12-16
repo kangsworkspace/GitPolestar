@@ -1,0 +1,377 @@
+// Pure parsers for git's machine-readable output. No Node imports — tested directly.
+import type {
+  BranchRef,
+  ChangedFile,
+  Commit,
+  CommitDetail,
+  DiffReq,
+  Ref,
+  RefKind,
+  RefList,
+  StashEntry,
+  StatusFile,
+  WorkStatus
+} from './types'
+
+export const FS = '\x1f' // field separator
+export const RS = '\x1e' // record separator
+
+/** Graph log: hash, parents, author, email, author time, decorations (full), subject. */
+export const LOG_FORMAT = ['%H', '%P', '%an', '%ae', '%at', '%D', '%s'].join('%x1f') + '%x1e'
+
+/** Arguments for one page of the graph. `--exclude` must come before `--all`. */
+export function logArgs(skip: number, limit: number): string[] {
+  return [...logBaseArgs(), '-n', String(limit), '--skip', String(skip)]
+}
+
+/**
+ * The whole graph as one stream (M2): no `-n`, read and paused page by page. git sorts the
+ * topology once instead of once per page. Stashes are left out and added as their own rows.
+ */
+export function logStreamArgs(skip: number): string[] {
+  return [...logBaseArgs(), ...(skip > 0 ? ['--skip', String(skip)] : [])]
+}
+
+function logBaseArgs(): string[] {
+  return [
+    '-c',
+    'log.showSignature=false',
+    'log',
+    '--exclude=refs/stash',
+    '--all',
+    '--topo-order',
+    '--decorate=full',
+    '--no-color',
+    `--format=${LOG_FORMAT}`
+  ]
+}
+
+/** Records complete so far in a growing stdout buffer: [records, rest]. */
+export function splitRecords(buf: string): [string[], string] {
+  const cut = buf.lastIndexOf(RS)
+  if (cut < 0) return [[], buf]
+  return [buf.slice(0, cut).split(RS), buf.slice(cut + 1)]
+}
+
+export const STASH_FORMAT = ['%H', '%P', '%gd', '%at', '%gs'].join('%x1f') + '%x1e'
+export const STASH_ARGS = ['-c', 'log.showSignature=false', 'stash', 'list', '--no-color', `--format=${STASH_FORMAT}`]
+
+/** Parse `git stash list` with STASH_FORMAT. 「On main: msg」 / 「WIP on main: abc msg」 */
+export function parseStashList(stdout: string): StashEntry[] {
+  const out: StashEntry[] = []
+  for (let rec of stdout.split(RS)) {
+    rec = rec.replace(/^\n+/, '')
+    if (!rec) continue
+    const [hash, parents, ref, at, ...rest] = rec.split(FS)
+    if (!hash || !ref) continue
+    const gs = rest.join(FS)
+    const m = /^(?:WIP on|On) ([^:]+): ?(.*)$/s.exec(gs)
+    out.push({
+      hash,
+      base: (parents ?? '').split(' ')[0] ?? '',
+      ref,
+      time: Number(at) || 0,
+      message: m ? m[2] : gs,
+      branch: m && m[1] !== '(no branch)' ? m[1] : undefined
+    })
+  }
+  return out
+}
+
+export const SHOW_FORMAT =
+  ['%H', '%P', '%an', '%ae', '%at', '%cn', '%ce', '%ct', '%B'].join('%x1f') + '%x1e'
+
+export function showArgs(hash: string): string[] {
+  return [
+    '-c',
+    'log.showSignature=false',
+    'show',
+    '--no-color',
+    '-z',
+    '--name-status',
+    '--diff-merges=first-parent',
+    `--format=${SHOW_FORMAT}`,
+    hash,
+    '--'
+  ]
+}
+
+export const STATUS_ARGS = ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']
+
+export const REF_FORMAT = [
+  '%(refname)',
+  '%(objectname)',
+  '%(*objectname)',
+  '%(upstream:short)',
+  '%(upstream:track)',
+  '%(upstream:remotename)'
+].join('%1f')
+
+export const REFS_ARGS = [
+  'for-each-ref',
+  `--format=${REF_FORMAT}`,
+  'refs/heads',
+  'refs/remotes',
+  'refs/tags'
+]
+
+export function shortRefName(full: string): { name: string; kind: RefKind } {
+  if (full.startsWith('refs/heads/')) return { name: full.slice(11), kind: 'local' }
+  if (full.startsWith('refs/remotes/')) return { name: full.slice(13), kind: 'remote' }
+  if (full.startsWith('refs/tags/')) return { name: full.slice(10), kind: 'tag' }
+  if (full === 'refs/stash') return { name: 'stash', kind: 'stash' }
+  if (full === 'HEAD') return { name: 'HEAD', kind: 'head' }
+  return { name: full.replace(/^refs\//, ''), kind: 'other' }
+}
+
+/**
+ * Parse a `%D` decoration produced with `--decorate=full`, e.g.
+ * `HEAD -> refs/heads/main, tag: refs/tags/v1, refs/remotes/origin/main`.
+ */
+export function parseDecorations(d: string): Ref[] {
+  const out: Ref[] = []
+  if (!d.trim()) return out
+  for (const raw of d.split(', ')) {
+    const part = raw.trim()
+    if (!part) continue
+    if (part.startsWith('HEAD -> ')) {
+      const full = part.slice(8)
+      const { name, kind } = shortRefName(full)
+      out.push({ full, name, kind, isHead: true })
+    } else if (part === 'HEAD') {
+      out.push({ full: 'HEAD', name: 'HEAD', kind: 'head', isHead: true })
+    } else if (part.startsWith('tag: ')) {
+      const full = part.slice(5)
+      out.push({ full, name: shortRefName(full).name, kind: 'tag' })
+    } else {
+      const { name, kind } = shortRefName(part)
+      // `refs/remotes/origin/HEAD` is a symbolic pointer, not a branch — skip it.
+      if (kind === 'remote' && name.endsWith('/HEAD')) continue
+      out.push({ full: part, name, kind })
+    }
+  }
+  return out
+}
+
+export function parseLog(stdout: string): Commit[] {
+  const commits: Commit[] = []
+  for (let rec of stdout.split(RS)) {
+    rec = rec.replace(/^\n+/, '')
+    if (!rec) continue
+    const f = rec.split(FS)
+    if (f.length < 7) continue
+    const [hash, parents, author, email, time, deco] = f
+    commits.push({
+      hash,
+      parents: parents ? parents.split(' ').filter(Boolean) : [],
+      author,
+      email,
+      time: Number(time) || 0,
+      refs: parseDecorations(deco),
+      // A subject never contains FS, but be defensive and keep the rest.
+      subject: f.slice(6).join(FS)
+    })
+  }
+  return commits
+}
+
+/** Parse NUL-separated `--name-status -z` output. */
+export function parseNameStatusZ(s: string): ChangedFile[] {
+  const tok = s.split('\0')
+  const files: ChangedFile[] = []
+  let i = 0
+  while (i < tok.length) {
+    const t = tok[i].replace(/^\n+/, '')
+    i++
+    if (!t) continue
+    const status = t[0]
+    const score = t.length > 1 ? Number(t.slice(1)) : undefined
+    if (status === 'R' || status === 'C') {
+      const from = tok[i++]
+      const path = tok[i++]
+      if (path === undefined) break
+      files.push({ status, path, from, score })
+    } else {
+      const path = tok[i++]
+      if (path === undefined) break
+      files.push({ status, path })
+    }
+  }
+  return files
+}
+
+export function parseShow(stdout: string): CommitDetail {
+  const cut = stdout.indexOf(RS)
+  const head = cut >= 0 ? stdout.slice(0, cut) : stdout
+  const rest = cut >= 0 ? stdout.slice(cut + 1) : ''
+  const f = head.split(FS)
+  const [hash, parents, author, email, at, committer, cemail, ct] = f
+  return {
+    hash,
+    parents: parents ? parents.split(' ').filter(Boolean) : [],
+    author,
+    email,
+    authorTime: Number(at) || 0,
+    committer,
+    committerEmail: cemail,
+    commitTime: Number(ct) || 0,
+    message: f.slice(8).join(FS).replace(/\n+$/, ''),
+    files: parseNameStatusZ(rest.replace(/^[\0\n]+/, ''))
+  }
+}
+
+/** Parse `git status --porcelain=v2 --branch -z`. */
+export function parseStatusV2(stdout: string): WorkStatus {
+  const st: WorkStatus = { files: [] }
+  const tok = stdout.split('\0')
+  for (let i = 0; i < tok.length; i++) {
+    const line = tok[i]
+    if (!line) continue
+    if (line.startsWith('# ')) {
+      const [key, ...vals] = line.slice(2).split(' ')
+      const v = vals.join(' ')
+      if (key === 'branch.oid') st.oid = v === '(initial)' ? undefined : v
+      else if (key === 'branch.head') st.head = v
+      else if (key === 'branch.upstream') st.upstream = v
+      else if (key === 'branch.ab') {
+        const m = /^\+(\d+) -(\d+)$/.exec(v)
+        if (m) {
+          st.ahead = Number(m[1])
+          st.behind = Number(m[2])
+        }
+      }
+      continue
+    }
+    const type = line[0]
+    if (type === '1') {
+      // 1 XY sub mH mI mW hH hI path
+      const p = splitN(line, ' ', 9)
+      st.files.push({ x: p[1][0], y: p[1][1], path: p[8], kind: 'changed' })
+    } else if (type === '2') {
+      // 2 XY sub mH mI mW hH hI Xscore path \0 origPath
+      const p = splitN(line, ' ', 10)
+      const from = tok[++i]
+      st.files.push({ x: p[1][0], y: p[1][1], path: p[9], from, kind: 'renamed' })
+    } else if (type === 'u') {
+      // u XY sub m1 m2 m3 mW h1 h2 h3 path
+      const p = splitN(line, ' ', 11)
+      st.files.push({ x: p[1][0], y: p[1][1], path: p[10], kind: 'unmerged' })
+    } else if (type === '?') {
+      st.files.push({ x: '?', y: '?', path: line.slice(2), kind: 'untracked' })
+    } else if (type === '!') {
+      st.files.push({ x: '!', y: '!', path: line.slice(2), kind: 'ignored' })
+    }
+  }
+  return st
+}
+
+/** Split into at most n parts; the last part keeps any remaining separators (paths with spaces). */
+function splitN(s: string, sep: string, n: number): string[] {
+  const out: string[] = []
+  let rest = s
+  for (let k = 0; k < n - 1; k++) {
+    const j = rest.indexOf(sep)
+    if (j < 0) break
+    out.push(rest.slice(0, j))
+    rest = rest.slice(j + 1)
+  }
+  out.push(rest)
+  return out
+}
+
+export function parseRefs(stdout: string, headLine: string, headHash: string): RefList {
+  const refs: BranchRef[] = []
+  for (const line of stdout.split('\n')) {
+    if (!line) continue
+    const [full, obj, peeled, upstream, track, upRemote] = line.split(FS)
+    const { name, kind } = shortRefName(full)
+    if (kind === 'remote' && name.endsWith('/HEAD')) continue
+    refs.push({
+      full,
+      name,
+      kind,
+      target: peeled || obj,
+      upstream: upstream || undefined,
+      upstreamRemote: upRemote || undefined,
+      track: track || undefined
+    })
+  }
+  const branch = headLine.trim().startsWith('refs/heads/') ? headLine.trim().slice(11) : undefined
+  return {
+    head: { detached: !branch, branch, hash: headHash.trim() || undefined },
+    refs
+  }
+}
+
+export function isUnbornError(stderr: string): boolean {
+  return /does not have any commits yet|unknown revision|bad default revision 'HEAD'/i.test(stderr)
+}
+
+/** Render a git argv for display, quoting only where a shell would need it. */
+export function formatCommand(args: string[], tool: 'git' | 'gh' | 'brew' = 'git'): string {
+  return [tool, ...args.map(quoteArg)].join(' ')
+}
+
+function quoteArg(a: string): string {
+  const shown = a.replace(/\x1f/g, '%x1f').replace(/\x1e/g, '%x1e')
+  if (/^[\w@%+=:,./{}-]+$/.test(shown)) return shown
+  // Placeholders in previews (<이름>, <메시지 파일>) are shown as they are.
+  if (/^<[^<>'\n]+>$/.test(shown)) return shown
+  return `'${shown.replace(/'/g, `'\\''`)}'`
+}
+
+/** Diff output above this many bytes is cut (the view says so). */
+export const DIFF_MAX_BYTES = 4 * 1024 * 1024
+
+/** Same flags for every diff the app reads: no colour, no external tools, fixed a/ b/ prefixes. */
+const DIFF_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '-U3']
+
+/** git argv for one file's diff (plan: `git diff <a> <b> -- <file>`). */
+export function diffArgs(req: DiffReq): string[] {
+  const c = ['-c', 'core.quotePath=false', '-c', 'diff.noprefix=false']
+  if (req.kind === 'commit') {
+    // `show` handles the root commit and merges (first parent) with one form.
+    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...DIFF_FLAGS, req.hash, '--', ...(req.from ? [req.from] : []), req.path]
+  }
+  if (req.kind === 'range') return [...c, 'diff', '-M', ...DIFF_FLAGS, `${req.base}...${req.tip}`, '--', req.path]
+  if (req.untracked) return [...c, 'diff', '--no-index', ...DIFF_FLAGS, '--', '/dev/null', req.path]
+  if (req.staged) return [...c, 'diff', '--cached', '-M', ...DIFF_FLAGS, '--', ...(req.from ? [req.from] : []), req.path]
+  return [...c, 'diff', ...DIFF_FLAGS, '--', req.path]
+}
+
+/** + / − per file of a commit (first parent), to show next to the file list. */
+export function numstatArgs(hash: string): string[] {
+  return ['-c', 'log.showSignature=false', 'show', '--format=', '--diff-merges=first-parent', '--numstat', '-z', hash, '--']
+}
+
+/** Parse `--numstat -z`: 「a\td\tpath\0」 or, for renames, 「a\td\t\0from\0to\0」. Binary: 「-\t-\t」. */
+export function parseNumstatZ(s: string): { path: string; from?: string; adds?: number; dels?: number; binary: boolean }[] {
+  const tok = s.split('\0')
+  const out: { path: string; from?: string; adds?: number; dels?: number; binary: boolean }[] = []
+  for (let i = 0; i < tok.length; i++) {
+    const t = tok[i].replace(/^\n+/, '')
+    if (!t) continue
+    const m = /^(-|\d+)\t(-|\d+)\t(.*)$/s.exec(t)
+    if (!m) continue
+    const binary = m[1] === '-'
+    const base = { adds: binary ? undefined : +m[1], dels: binary ? undefined : +m[2], binary }
+    if (m[3] === '') {
+      const from = tok[++i]
+      const path = tok[++i]
+      if (path === undefined) break
+      out.push({ path, from, ...base })
+    } else out.push({ path: m[3], ...base })
+  }
+  return out
+}
+
+/** Put numstat counts on the files of a commit detail. */
+export function mergeNumstat(files: ChangedFile[], stats: ReturnType<typeof parseNumstatZ>): ChangedFile[] {
+  const by = new Map(stats.map((x) => [x.path, x]))
+  return files.map((f) => {
+    const n = by.get(f.path)
+    return n ? { ...f, adds: n.adds, dels: n.dels, binary: n.binary } : f
+  })
+}
+
+export type { StatusFile }

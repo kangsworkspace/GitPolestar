@@ -1,0 +1,15 @@
+●     9676d41 c0 ←[] →[0:c0]  feat: 환불 요청 API 초안
+○     bf2f197 c0 ←[0] →[0:c0,1:c1]  Merge branch 'feature/coupon'
+│ ●   6dc2147 c1 ←[1] →[1:c1]  feat: 쿠폰 중복 적용 막기
+● │   1c8595c c0 ←[0] →[0:c0]  chore: 배포 설정 정리
+● ┘   e5c9d3a c0 ←[0,1] →[0:c0]  fix: 주문 금액 반올림
+●     5f0711a c0 ←[0] →[0:c0]  refactor: 결제 모듈 분리
+○     68275ca c0 ←[0] →[0:c0,1:c2]  Merge branch 'fix/cart-back'
+│ ●   ac26c95 c2 ←[1] →[1:c2]  fix: 뒤로 가기 시 장바구니 비는 문제
+● │   64c6e07 c0 ←[0] →[0:c0]  feat: 장바구니 수량 변경
+● ┘   837cffa c0 ←[0,1] →[0:c0]  feat: 상품 목록 무한 스크롤
+○     e7bec88 c0 ←[0] →[0:c0,1:c3]  Merge branch 'feature/search'
+│ ●   ba9d879 c3 ←[1] →[1:c3]  feat: 검색어 자동 완성
+● │   19ba8e1 c0 ←[0] →[0:c0]  chore: 의존성 업데이트
+● ┘   7df95c9 c0 ←[0,1] →[0:c0]  release 1.4.0
+●     776e3f1 c0 ←[0] →[]  init

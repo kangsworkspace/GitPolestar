@@ -1,0 +1,96 @@
+#!/bin/sh
+# Fake GitHub CLI for tests and the visual check (M4b). ⛔ Never talks to GitHub.
+# FAKE_GH_DIR (required) holds:
+#   auth       — exit code of `gh auth status` (missing = 0)
+#   prs.json   — what `gh pr list --json …` prints (missing = [])
+#   create-url — what `gh pr create` prints (missing = https://github.test/shop/shop-web/pull/43)
+#   create-fail — if present: `gh pr create` prints it to stderr and exits 1
+# 계정 (12-14):
+#   login-delay — seconds `gh auth login --web` waits after printing the code (missing = 2)
+#   login-code  — the one-time code it prints (missing = ABCD-1234)
+#   login-fail  — if present: after the code, printed to stderr, exit 1 (expired · denied)
+#   login-prompt — if present: no code — gh wants to ask (an old gh): prints a `? …` line, exit 1
+#   user.json   — what `gh api user` prints (missing = mina, id 1234567)
+#   repos.json  — what `gh repo list --json …` prints (missing = [])
+# GitHub에 올리기 (12-15):
+#   orgs.json   — what `gh api user/orgs` prints (missing = [])
+#   remotes/<owner>/<name>.git — `gh repo create <owner>/<name> --source . --remote R --push` makes this bare
+#                 repository, adds it as R and pushes. Already there = 「Name already exists」, exit 1.
+#   repo-fail   — if present: `gh repo create` prints it to stderr and exits 1 (nothing made)
+#   push-fail   — if present: the repository is made and the remote added, then this on stderr, exit 1
+#   create-delay — seconds before it starts (missing = 0)
+# `auth login` success writes auth=0 (logged in); `auth logout` writes auth=1.
+# Every call is appended to $FAKE_GH_DIR/calls.log (one line, args joined by \x1f);
+# a --body-file's content is copied to $FAKE_GH_DIR/body.txt.
+d="${FAKE_GH_DIR:?FAKE_GH_DIR not set}"
+sep=$(printf '\037')
+line=""
+first=1
+for a in "$@"; do
+  if [ $first = 1 ]; then line="$a"; first=0; else line="$line$sep$a"; fi
+done
+printf '%s\n' "$line" >> "$d/calls.log"
+case "$1 $2" in
+  "auth status")
+    code=0; [ -f "$d/auth" ] && code=$(cat "$d/auth")
+    [ "$code" = 0 ] && echo "github.test: Logged in to github.test account mina" >&2 || echo "You are not logged into any GitHub hosts. To log in, run: gh auth login" >&2
+    exit "$code" ;;
+  "auth login")
+    if [ -f "$d/login-prompt" ]; then echo "? Where do you use GitHub?  [Use arrows to move, type to filter]" >&2; exit 1; fi
+    code=ABCD-1234; [ -f "$d/login-code" ] && code=$(cat "$d/login-code")
+    echo "! First copy your one-time code: $code" >&2
+    echo "Open this URL to continue in your web browser: https://github.com/login/device" >&2
+    delay=2; [ -f "$d/login-delay" ] && delay=$(cat "$d/login-delay")
+    sleep "$delay"
+    if [ -f "$d/login-fail" ]; then cat "$d/login-fail" >&2; exit 1; fi
+    echo 0 > "$d/auth"
+    echo "✓ Authentication complete." >&2
+    echo "- gh config set -h github.com git_protocol https" >&2
+    echo "✓ Configured git protocol" >&2
+    echo "✓ Logged in as mina" >&2
+    exit 0 ;;
+  "auth setup-git")
+    exit 0 ;;
+  "auth logout")
+    echo 1 > "$d/auth"
+    echo "✓ Logged out of github.com account mina" >&2
+    exit 0 ;;
+  "api user")
+    if [ -f "$d/user.json" ]; then cat "$d/user.json"; else echo '{"login":"mina","id":1234567,"name":"Mina Kim","avatar_url":"https://avatars.github.test/u/1234567"}'; fi
+    exit 0 ;;
+  "api user/orgs")
+    if [ -f "$d/orgs.json" ]; then cat "$d/orgs.json"; else echo "[]"; fi
+    exit 0 ;;
+  "repo create")
+    [ -f "$d/create-delay" ] && sleep "$(cat "$d/create-delay")"
+    if [ -f "$d/repo-fail" ]; then cat "$d/repo-fail" >&2; exit 1; fi
+    name="$3"; remote=origin; prev=""
+    case "$name" in */*) ;; *) name="mina/$name" ;; esac
+    for a in "$@"; do [ "$prev" = "--remote" ] && remote="$a"; prev="$a"; done
+    bare="$d/remotes/$name.git"
+    if [ -d "$bare" ]; then echo "GraphQL: Name already exists on this account (createRepository)" >&2; exit 1; fi
+    mkdir -p "$bare"
+    git init -q --bare -b main "$bare" || exit 1
+    echo "https://github.test/$name"
+    git remote add "$remote" "$bare" || exit 1
+    if [ -f "$d/push-fail" ]; then cat "$d/push-fail" >&2; exit 1; fi
+    git push -q --set-upstream "$remote" HEAD >&2 || exit 1
+    exit 0 ;;
+  "repo list")
+    if [ -f "$d/repos.json" ]; then cat "$d/repos.json"; else echo "[]"; fi
+    exit 0 ;;
+  "pr list")
+    if [ -f "$d/prs.json" ]; then cat "$d/prs.json"; else echo "[]"; fi
+    exit 0 ;;
+  "pr create")
+    prev=""
+    for a in "$@"; do
+      [ "$prev" = "--body-file" ] && cp "$a" "$d/body.txt"
+      prev="$a"
+    done
+    if [ -f "$d/create-fail" ]; then cat "$d/create-fail" >&2; exit 1; fi
+    if [ -f "$d/create-url" ]; then cat "$d/create-url"; else echo "https://github.test/shop/shop-web/pull/43"; fi
+    exit 0 ;;
+esac
+echo "fake gh: unknown command $*" >&2
+exit 2

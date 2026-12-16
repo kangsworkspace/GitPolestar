@@ -1,0 +1,9 @@
+○           92262dc c0 ←[] →[0:c0,1:c1]  Merge f/d
+│ ●         a952bed c1 ←[1] →[1:c1]  work d
+● │         bb8cb3b c0 ←[0] →[0:c0]  main after
+○ │         6441948 c0 ←[0] →[0:c0,2:c2]  Merge f/a
+│ │ ●       ab7627d c2 ←[2] →[2:c2]  work a
+○ │ │       bb46b0b c0 ←[0] →[0:c0,3:c3]  Merge f/c
+│ │ │ ●     1166b1f c3 ←[3] →[3:c3]  work c
+│ │ │ │ ●   7e197d6 c4 ←[] →[4:c4]  work b
+● ┘ ┘ ┘ ┘   ad28f6b c0 ←[0,1,2,3,4] →[]  base

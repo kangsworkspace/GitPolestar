@@ -1,0 +1,7 @@
+●     2c51659 c0 ←[] →[0:c0]  after merge
+○     572b825 c0 ←[0] →[0:c0,1:c1]  Merge docs (unrelated)
+│ ●   220684a c1 ←[1] →[1:c1]  docs work
+│ ●   1a631fb c1 ←[1] →[]  docs root
+●     3c285e3 c0 ←[0] →[0:c0]  app work
+●     bd5d048 c0 ←[0] →[]  app root
+●     3697a09 c2 ←[] →[]  pages root

@@ -1,0 +1,39 @@
+<svg class="cat-success" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+<style>
+.cat-success .k-body{fill:var(--cat-body)}
+.cat-success .k-o{stroke:var(--cat-ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.cat-success .k-ink{fill:var(--cat-ink)}
+.cat-success .k-eye{fill:var(--cat-eye)}
+.cat-success .k-sk{fill:none;stroke:var(--cat-ink);stroke-linecap:round;stroke-linejoin:round}
+.cat-success .k-acc{fill:var(--cat-acc)}
+.cat-success .k-mark{fill:var(--cat-mark)}
+.cat-success .k-marks{fill:none;stroke:var(--cat-mark);stroke-linecap:round}
+.cat-success .k-light{fill:var(--cat-light)}
+.cat-success .k-shadow{fill:var(--cat-shadow)}
+.cat-success .k-line{fill:none;stroke:var(--cat-line);stroke-linecap:round;stroke-linejoin:round}
+.cat-success .k-ok{fill:var(--cat-ok)}
+.cat-success .k-err{fill:var(--cat-err)}
+.cat-success .k-y1{fill:none;stroke:var(--cat-y1);stroke-linecap:round}
+.cat-success .k-y2{fill:none;stroke:var(--cat-y2);stroke-linecap:round}
+.cat-success .k-y1f{fill:var(--cat-y1)}
+.cat-success .k-y2f{fill:var(--cat-y2)}
+</style>
+
+<ellipse class="k-shadow" cx="160" cy="206" rx="62" ry="7"/>
+<path d="M200 188C220 182 224 160 222 128C220 98 224 74 238 66C248 61 256 68 252 78" class="k-sk" stroke-width="17"/><path d="M200 188C220 182 224 160 222 128C220 98 224 74 238 66C248 61 256 68 252 78" fill="none" stroke="var(--cat-body)" stroke-width="11" stroke-linecap="round"/><path d="M238 66C248 61 256 68 252 78" fill="none" stroke="var(--cat-mark)" stroke-width="11" stroke-linecap="round"/>
+<path class="k-body k-o" d="M137 116C122 131 112 158 114 182C115 197 124 204 138 204H182C196 204 205 197 206 182C208 158 198 131 183 116Z"/>
+<path class="k-light" d="M144 122C147 146 173 146 176 122C168 126 152 126 144 122Z"/>
+<path class="k-marks" stroke-width="3" d="M118 160Q126 158 130 164M116 174Q124 172 128 178M202 160Q194 158 190 164M204 174Q196 172 192 178"/>
+<path class="k-sk" stroke-width="2.4" opacity=".55" d="M150 156V196M170 156V196"/>
+<path class="k-body k-o" d="M135 196C135 191 140 189 146 189C153 189 158 192 158 197C158 202 153 205 146 205C139 205 135 201 135 196Z"/>
+<path class="k-body k-o" d="M185 196C185 191 180 189 174 189C167 189 162 192 162 197C162 202 167 205 174 205C181 205 185 201 185 196Z"/>
+<path class="k-sk" stroke-width="1.8" opacity=".5" d="M143 199V203M149 199V203M171 199V203M177 199V203"/>
+<path class="k-body k-o" d="M124 92C121 80 122 65 125 52Q127 43 134 48L152 63Q160 60 168 63L186 48Q193 43 195 52C198 65 199 80 196 92C202 104 199 120 183 127C170 132 150 132 137 127C121 120 118 104 124 92Z"/><path class="k-acc" opacity=".55" d="M130 57Q131 54 134 56L146 66Q137 72 132 77Q129 67 130 57Z"/><path class="k-acc" opacity=".55" d="M190 57Q189 54 186 56L174 66Q183 72 188 77Q191 67 190 57Z"/>
+<path class="k-marks" stroke-width="3.2" d="M154 70L156 79M160 68V78M166 70L164 79"/>
+<path class="k-sk" stroke-width="3" d="M139 100Q146 91 153 100M167 100Q174 91 181 100"/>
+<ellipse class="k-acc" opacity="0.55" cx="137" cy="112" rx="6.5" ry="3.6"/><ellipse class="k-acc" opacity="0.55" cx="183" cy="112" rx="6.5" ry="3.6"/><path class="k-acc" d="M156 106.5H164Q164.5 109 160 112.5Q155.5 109 156 106.5Z"/><path class="k-sk" stroke-width="2" d="M160 112.5V114"/><path class="k-ink" d="M153 115Q160 124 167 115Q160 117 153 115Z"/><path class="k-acc" d="M156.5 118.5Q160 121.5 163.5 118.5Q160 117.6 156.5 118.5Z"/><path class="k-sk" stroke-width="1.5" opacity=".55" d="M134 108L112 104M134 114L114 117M186 108L208 104M186 114L206 117"/>
+<circle class="k-ok" cx="94" cy="66" r="19"/>
+<path fill="none" stroke="var(--cat-light)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M85 66.5L91.5 73L103.5 60"/>
+<path class="k-acc" d="M272 33Q273.2 38.8 279 40Q273.2 41.2 272 47Q270.8 41.2 265 40Q270.8 38.8 272 33Z"/><path class="k-mark" d="M64 107.1Q64.84 111.16 68.9 112Q64.84 112.84 64 116.9Q63.16 112.84 59.1 112Q63.16 111.16 64 107.1Z"/><path class="k-mark" d="M258 115.8Q258.72 119.28 262.2 120Q258.72 120.72 258 124.2Q257.28 120.72 253.8 120Q257.28 119.28 258 115.8Z"/><path class="k-acc" d="M116 28.15Q116.66 31.34 119.85 32Q116.66 32.66 116 35.85Q115.34 32.66 112.15 32Q115.34 31.34 116 28.15Z"/>
+
+</svg>

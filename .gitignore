@@ -1,0 +1,50 @@
+# Allow-list: a new file or folder at the top is NOT published until it is named here.
+# Internal notes, mock-ups and records do not belong in this folder at all (see CONTRIBUTING.md).
+/*
+!/.github/
+!/.gitignore
+!/assets-src/
+!/build/
+!/docs/
+!/scripts/
+!/src/
+!/test/
+!/CONTRIBUTING.md
+!/LICENSE
+!/README.md
+!/electron-builder.yml
+!/electron.vite.config.mts
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/tsconfig.node.json
+!/tsconfig.test.json
+!/tsconfig.web.json
+!/vitest.config.mts
+
+# docs: by name too
+/docs/*
+!/docs/references.md
+!/docs/images/
+/docs/images/*
+!/docs/images/ko/
+!/docs/images/en/
+/docs/images/*/*
+!/docs/images/*/graph.png
+!/docs/images/*/predict.png
+!/docs/images/*/merge.png
+!/docs/images/*/start.png
+
+# Never, anywhere
+.DS_Store
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*.dmg
+*.app/
+*.tsbuildinfo
+*.log
+!/test/fixtures/*.log
+node_modules/

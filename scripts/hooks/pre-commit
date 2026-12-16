@@ -1,0 +1,3 @@
+#!/bin/sh
+# Install: git config core.hooksPath scripts/hooks
+exec node "$(git rev-parse --show-toplevel)/scripts/check-public.mjs" --staged

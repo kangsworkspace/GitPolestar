@@ -1,0 +1,135 @@
+# GitPolestar
+
+커밋 그래프 · 커밋 · 브랜치 · pull / push · rebase · PR 만 하는 가벼운 맥용 git 앱. AI 기능은 없다.
+git 을 다시 구현하지 않고 맥에 있는 `git` 과 `gh` 를 그대로 부른다. 버튼에 마우스를 올리면 실행할 명령이 아래 명령 줄에 먼저 보인다.
+
+![커밋 그래프와 커밋 내용](docs/images/ko/graph.png)
+
+무료 · MIT. 앱 화면은 한국어 · 영어 — 맥 언어를 따르고, 설정(⌘,) › 일반 › 언어에서 고를 수 있다.
+
+## 화면
+
+| | |
+|---|---|
+| ![충돌 예상 띠와 부딪히는 파일](docs/images/ko/predict.png) | ![3분할 병합](docs/images/ko/merge.png) |
+| merge 하기 전에 충돌 미리 알림 | 3분할 병합 |
+| ![시작 화면](docs/images/ko/start.png) | |
+| 시작 화면 | |
+
+<details>
+<summary>English</summary>
+
+![Commit graph and commit details](docs/images/en/graph.png)
+
+| | |
+|---|---|
+| ![Conflict warning with the files that collide](docs/images/en/predict.png) | ![3-way merge](docs/images/en/merge.png) |
+| Conflicts shown before you merge | 3-way merge |
+| ![Start screen](docs/images/en/start.png) | |
+| Start screen | |
+
+</details>
+
+## 필요한 것
+
+- Apple Silicon 맥
+- `git` (2.38 이상이면 충돌 미리 알림이 줄 단위까지 나온다)
+- GitHub 를 쓰려면 [`gh`](https://cli.github.com). 없으면 앱 안에 「gh 설치」 버튼이 나온다
+
+## 설치
+
+아직 서명한 배포판이 없다. 저장소를 받아 직접 만든다(Node 22 이상).
+
+```sh
+npm install
+npm run dist       # release/GitPolestar-<버전>-arm64.dmg
+```
+
+`.dmg` 를 열어 응용 프로그램으로 옮긴다. 서명 · 공증이 없어 처음 한 번 맥이 막는다 — 앱을 오른쪽 클릭 → 열기, 또는 시스템 설정 › 개인정보 보호 및 보안 › 「그래도 열기」.
+
+## 쓰기
+
+| 하고 싶은 일 | 어디서 |
+|---|---|
+| 저장소 열기 · 복제 · 새로 만들기 | 새 탭 화면(⌘T). 폴더를 창에 끌어다 놓아도 된다 |
+| GitHub 로그인 | 첫 화면 「GitHub로 시작하기」, 또는 설정(⌘,) › 계정 |
+| 커밋 | 목록 맨 위 「작업 중」 줄 → 파일이나 줄을 골라 담고 ⌘↵ |
+| Fetch · Pull · Push · Branch · Stash · Pop | 툴바 |
+| GitHub 에 처음 올리기 | 원격이 없는 저장소면 Push 자리에 「GitHub에 올리기」 |
+| Merge · Rebase | 이름표를 다른 이름표 위로 끌기, 또는 이름표 오른쪽 메뉴 |
+| 커밋 순서 · 메시지 정리 | 커밋 오른쪽 메뉴 「여기서부터 다시 정리…」 |
+| 충돌 풀기 | 멈추면 화면이 바뀐다. 내 것 · 들어오는 쪽 · 둘 다를 고르거나 직접 고치기 |
+| PR 만들기 | 툴바 「PR」(⇧⌘P) |
+| 되돌리기 | ⌘Z — 무엇을 어떻게 되돌릴지 먼저 보여 준다 |
+| 아무거나 찾기 | ⌘K — 명령 · 브랜치 · 커밋 · 파일 |
+
+### GitHub 에 처음 올리기
+
+1. 툴바 「GitHub에 올리기」. 로그인 전이면 그 자리가 「GitHub 로그인」이고, 커밋이 없으면 「먼저 커밋」이 나온다.
+2. 올릴 곳(내 계정 · 조직) · 이름 · 설명 · 비공개 / 공개. **처음 값은 비공개**다.
+3. 「올리기…」 → 실행할 `gh repo create …` 를 확인 → 「올리기」. 저장소를 만들고 `origin` 을 잇고 지금 브랜치를 push 한다.
+
+공개로 올리면 커밋에 적힌 메일도 공개된다. 그래서 공개를 고르면 이미 커밋에 있는 메일을 보여 주고, 「이 저장소는 noreply 메일로 커밋」을 켜 둔다. 앞으로의 커밋에만 걸리고 이 저장소의 `--local` 설정만 바꾼다.
+
+GitHub 에 빈 저장소가 이미 있거나 다른 서비스를 쓰면 시트 아래 「주소로 잇기」, 또는 ⌘K 「주소로 잇기…」(로그인 없이 된다).
+
+### 저장소마다 규칙
+
+설정(⌘,) › 저장소: push 금지 · 강제 push 금지 · 보호 브랜치 · 자동 fetch 간격. 앱 설정에만 저장하고 저장소 안에는 아무것도 쓰지 않는다.
+
+### 충돌 미리 알림
+
+merge · rebase 를 하기 전에 지금 브랜치와 다른 브랜치가 부딪힐지 미리 본다. 시험 합치기는 임시 폴더에서만 하고 저장소는 그대로다.
+
+## 단축키
+
+| 어디 | 키 |
+|---|---|
+| 앱 · 파일 · 보기 | ⌘, 설정 · ⌘O 저장소 열기 · ⌘R 다시 읽기 · ⌘K 찾기 · ⌘⇧L 기록 패널 |
+| 탭 | ⌘T 새 탭 · ⌘W 탭 닫기(마지막 탭이면 새 탭 화면) · ⇧⌘T 닫은 탭 다시 열기 · ⇧⌘[ / ⇧⌘] 앞 / 다음 탭 · ⌘1–⌘9 탭 고르기 · 탭 가운데 클릭 = 닫기 |
+| 확대 | ⌘+ 확대 · ⌘- 축소 · ⌘0 실제 크기 (상태 막대의 % 를 눌러도 100%) |
+| 편집 | ⌘Z Undo 띠 열기 (입력칸에 초점이 있으면 글자 되돌리기 · 충돌로 멈춘 동안은 「그만두기」 띠) |
+| 충돌 3분할 | F7 / ⇧F7 다음 / 앞 충돌 · 1 내 것 · 2 들어오는 쪽 · 3 둘 다 · 0 비우기 · ⌘S 저장하고 해결됨(파일 쓰기 + `git add`) · Esc 닫기 |
+| 충돌 칸 | ⌘↵ 이어서 (merge 커밋 만들기) |
+| 저장소 | ⌥⌘F Fetch · ⌥⌘↓ Pull · ⌥⌘↑ Push · ⌘B 브랜치 만들기 · ⌥⌘S Stash · ⌥⌘P Pop · ⇧⌘P PR 만들기 · ⌥⌘T 터미널에서 열기 |
+| 다시 정리 | ↑↓ 줄 고르기 · ⌥↑↓ 옮기기 · P pick · R reword · S squash · F fixup · D drop · ↵ 메시지 고치기(⌘↵ 적용) · Esc 닫기 |
+| 커밋 목록 | ↑↓ / J K 커밋 이동 · PageUp/Down · Home/End |
+| 커밋 패널 | ⌘↵ 커밋 |
+| diff | 줄 누르기 = 고르기 · ⇧누르기 = 범위 |
+| 띠 | Esc 닫기 |
+
+앱 안에서는 상태 막대의 ⌨ 로 본다.
+
+## 개인정보
+
+- 서버가 없다. 앱이 바깥과 주고받는 건 `git` · `gh` 가 하는 일과 GitHub 프로필 그림뿐이다(「gh 설치」를 누르면 Homebrew).
+- GitHub 토큰을 보거나 저장하지 않는다. 로그인은 `gh` 가 맡아 키체인에 둔다.
+- 명령 기록은 켜 있는 동안 메모리에만 있다. 원격 주소에 토큰이 들어 있으면 명령 줄 · 기록 · 실패 띠에서 `***` 로 가린다.
+- 앱이 파일로 남기는 건 설정(`~/Library/Application Support/GitPolestar/settings.json`) — 연 저장소 경로와 고른 값.
+
+## 삭제
+
+1. 앱을 끄고 `GitPolestar.app` 을 휴지통으로.
+2. 설정까지 지우려면:
+
+```sh
+rm -rf ~/Library/Application\ Support/GitPolestar
+defaults delete app.gitpolestar
+```
+
+앱이 대신 해 준 일이지만 다른 도구도 쓰는 것이라 남는다. 필요 없을 때만 지운다.
+
+| 남는 것 | 되돌리기 |
+|---|---|
+| GitHub 로그인 | `gh auth logout` |
+| git 이 `gh` 로그인을 쓰는 설정 | `~/.gitconfig` 의 `credential` 칸 |
+| git 이름 · 이메일 | `git config --global --unset user.name` · `user.email` |
+| 복제하거나 만든 저장소 폴더 | 그대로 — 앱과 상관없는 보통 폴더 |
+
+## 함께 만들기
+
+[CONTRIBUTING.md](CONTRIBUTING.md) · 참고한 오픈소스는 [docs/references.md](docs/references.md).
+
+## 라이선스
+
+[MIT](LICENSE)

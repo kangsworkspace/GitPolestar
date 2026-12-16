@@ -1,0 +1,4 @@
+[
+  { "number": 42, "title": "Refund request API", "headRefName": "feature/refund", "baseRefName": "main", "url": "https://github.test/shop/shop-web/pull/42", "isDraft": false, "author": { "login": "mina" } },
+  { "number": 41, "title": "Block duplicate coupons", "headRefName": "feature/coupon", "baseRefName": "main", "url": "https://github.test/shop/shop-web/pull/41", "isDraft": true, "author": { "login": "alex" } }
+]

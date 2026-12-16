@@ -1,0 +1,18 @@
+#!/bin/sh
+# Fake Homebrew for tests and the visual check (계정 12-14). ⛔ Never installs anything.
+# `brew install gh` prints a few lines over ~2 s, then copies the fake gh to $FAKE_BREW_GH
+# (the path the app was told to use as gh: TAIL_GH), so gh 「appears」. FAKE_BREW_FAIL = exit 1.
+# Every call is appended to $FAKE_BREW_LOG when set.
+[ -n "$FAKE_BREW_LOG" ] && echo "$*" >> "$FAKE_BREW_LOG"
+if [ "$1 $2" = "install gh" ]; then
+  echo "==> Fetching downloads for: gh"
+  sleep 1
+  echo "==> Pouring gh--2.83.0.arm64_tahoe.bottle.tar.gz"
+  sleep 1
+  if [ -n "$FAKE_BREW_FAIL" ]; then echo "Error: $FAKE_BREW_FAIL" >&2; exit 1; fi
+  if [ -n "$FAKE_BREW_GH" ]; then cp "$(dirname "$0")/../fake-gh/gh" "$FAKE_BREW_GH"; chmod +x "$FAKE_BREW_GH"; fi
+  echo "🍺  /opt/homebrew/Cellar/gh/2.83.0: 222 files, 52MB"
+  exit 0
+fi
+echo "fake brew: unknown command $*" >&2
+exit 2

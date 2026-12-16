@@ -1,0 +1,205 @@
+import type { WriteAction } from '@shared/commands'
+import type { StatusFile } from '@shared/types'
+import { isUnborn, preview } from '../actions'
+import { useStore, type Tab } from '../store'
+import { DiffView } from './DiffView'
+import { IdentityFields } from './Account'
+import { useAccount } from '../account'
+import { identityMissing } from '@shared/account'
+import { t } from '@shared/i18n'
+import { useEffect } from 'react'
+import { Icon } from './Icon'
+
+/** Summary length after which the counter turns accent (2판). */
+const SUMMARY_SOFT_MAX = 72
+
+const paths = (f: StatusFile) => (f.from ? [f.path, f.from] : [f.path])
+const letter = (c: string) => (c === '?' ? 'N' : c)
+
+/** 「작업 중」 row selected: stage · unstage per file, commit · amend (2판 커밋 패널). */
+export function CommitPanel({ tab }: { tab: Tab }) {
+  const run = useStore((s) => s.run)
+  const setDraft = useStore((s) => s.setDraft)
+  const setBand = useStore((s) => s.setBand)
+  const setPreview = useStore((s) => s.setPreview)
+  const openDiff = useStore((s) => s.openDiff)
+  const wide = useStore((s) => !!s.settings.diff?.wide)
+  const files = (tab.status?.files ?? []).filter((f) => f.kind !== 'ignored')
+  const dreq = tab.diff?.req.kind === 'work' ? tab.diff.req : undefined
+  const show = (f: StatusFile, kind: 'u' | 's') =>
+    void openDiff(
+      tab.root,
+      kind === 's'
+        ? { kind: 'work', path: f.path, staged: true, from: f.from }
+        : { kind: 'work', path: f.path, staged: false, untracked: f.kind === 'untracked' }
+    )
+  const staged = files.filter((f) => f.x !== '.' && f.x !== '?' && f.kind !== 'unmerged')
+  const unstaged = files.filter((f) => f.y !== '.')
+  const unborn = isUnborn(tab)
+  const d = tab.draft
+  const busy = !!tab.repo?.running
+  const message = d.body.trim() ? `${d.summary.trim()}\n\n${d.body.trim()}\n` : d.summary.trim()
+  const commit: WriteAction = { kind: 'commit', message, amend: d.amend }
+  const can = !busy && (d.amend || (staged.length > 0 && !!d.summary.trim()))
+  const st = tab.status
+  const branch = tab.refs?.head.branch ?? 'HEAD'
+  // 계정 (12-14): no git name · email → ask here before the commit (git on a Mac would make one up).
+  const loadIdentity = useAccount((s) => s.loadIdentity)
+  const noIdentity = useAccount((s) => identityMissing(s.identities[tab.root]))
+  useEffect(() => void loadIdentity(tab.root), [tab.root, loadIdentity])
+
+  const hover = (a: WriteAction | null, label?: string) => ({
+    onMouseEnter: () => setPreview(a ? preview(a) : null, label),
+    onMouseLeave: () => setPreview(null)
+  })
+  const act = (a: WriteAction) => () => !busy && void run(tab.root, a)
+
+  const amend = async (on: boolean) => {
+    setDraft(tab.root, { amend: on })
+    const head = tab.refs?.head.hash
+    if (!on || !head || d.summary.trim() || d.body.trim()) return
+    // Fill in the last commit's message (2판).
+    const r = await window.tail.show(tab.root, head)
+    if (!r.ok) return
+    const msg = r.value.message
+    const i = msg.indexOf('\n')
+    setDraft(tab.root, { summary: i < 0 ? msg : msg.slice(0, i), body: i < 0 ? '' : msg.slice(i + 1).trim() })
+  }
+
+  // amend of a commit already on the remote: the next push has to be forced.
+  const pushedNote = d.amend && !unborn && st?.upstream && !(st.ahead ?? 0) ? t('commit.amendPushed', { upstream: st.upstream }) : null
+
+  const list = (arr: StatusFile[], kind: 'u' | 's') =>
+    arr.length ? (
+      <ul className="fl">
+        {arr.map((f) => {
+          const a: WriteAction =
+            kind === 'u' ? { kind: 'stage', paths: paths(f) } : { kind: 'unstage', paths: paths(f), unborn }
+          const l = kind === 'u' ? letter(f.y) : f.x
+          const on = !!dreq && dreq.path === f.path && dreq.staged === (kind === 's')
+          const discard: WriteAction | null =
+            kind === 'u' ? (f.kind === 'untracked' ? { kind: 'clean', paths: [f.path] } : f.kind === 'unmerged' ? null : { kind: 'discard', paths: [f.path] }) : null
+          return (
+            <li
+              key={`${kind}:${f.path}`}
+              title={f.from ? `${f.from} → ${f.path}` : f.path}
+              className={on ? 'op on' : 'op'}
+              onClick={() => show(f, kind)}
+            >
+              <b className={`stl ${l === 'N' ? 'A' : l}`}>{l}</b>
+              <span className="pth">{f.from ? `${f.from} → ${f.path}` : f.path}</span>
+              {discard && (
+                <button
+                  className="sbtn"
+                  aria-label={t('commit.discardFile', { path: f.path })}
+                  title={t('common.discardAsk')}
+                  disabled={busy}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    act(discard)()
+                  }}
+                  {...hover(discard, t('common.discard'))}
+                >
+                  <Icon name="x" small />
+                </button>
+              )}
+              <button
+                className="sbtn"
+                aria-label={t(kind === 'u' ? 'commit.stageFile' : 'commit.unstageFile', { path: f.path })}
+                title={t(kind === 'u' ? 'commit.stage' : 'commit.unstage')}
+                disabled={busy}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  act(a)()
+                }}
+                {...hover(a, t(kind === 'u' ? 'commit.stage' : 'commit.unstage'))}
+              >
+                <Icon name={kind === 'u' ? 'plus' : 'minus'} small />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    ) : (
+      null
+    )
+
+  const stageAll: WriteAction = { kind: 'stage-all' }
+  const unstageAll: WriteAction = { kind: 'unstage-all', unborn }
+
+  return (
+    <aside className="detail cpanel" aria-label={t('commit.panel')}>
+      <div className="cph">
+        <b>{t('commit.wip')}</b>
+        <span>
+          {branch} · {t('common.files', { n: files.length })}
+        </span>
+      </div>
+      {unstaged.length > 0 && (
+        <div className="dsec">
+          {t('common.changedFiles')} <span className="n">{unstaged.length}</span>
+          <button className="lnk" disabled={busy} onClick={act(stageAll)} {...hover(stageAll)}>
+            {t('commit.stageAll')}
+          </button>
+        </div>
+      )}
+      {list(unstaged, 'u')}
+      {staged.length > 0 && (
+        <div className="dsec">
+          {t('commit.staged')} <span className="n">{staged.length}</span>
+          <button className="lnk" disabled={busy} onClick={act(unstageAll)} {...hover(unstageAll)}>
+            {t('commit.unstageAll')}
+          </button>
+        </div>
+      )}
+      {list(staged, 's')}
+      {tab.diff && dreq && !wide && <DiffView tab={tab} diff={tab.diff} />}
+      <div className="msgbox">
+        <input
+          id="commit-summary"
+          className="in sum"
+          placeholder={t('commit.summary')}
+          aria-label={t('commit.summary.aria')}
+          value={d.summary}
+          onChange={(e) => setDraft(tab.root, { summary: e.target.value })}
+          onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
+        />
+        <span className={d.summary.length > SUMMARY_SOFT_MAX ? 'cnt over' : 'cnt'}>
+          {d.summary.length}/{SUMMARY_SOFT_MAX}
+        </span>
+        <textarea
+          className="in"
+          placeholder={t('commit.body')}
+          aria-label={t('commit.body.aria')}
+          value={d.body}
+          onChange={(e) => setDraft(tab.root, { body: e.target.value })}
+          onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
+        />
+      </div>
+      <label className="chk">
+        <input type="checkbox" checked={d.amend} disabled={unborn} onChange={(e) => void amend(e.target.checked)} />
+        {t('commit.amend')}
+      </label>
+      {pushedNote && <span className="note2 warnt">{pushedNote}</span>}
+      {(d.amend || staged.length > 0) && noIdentity && (
+        <div className="cpid" aria-label={t('account.commitIdentity')}>
+          <IdentityFields repo={tab.root} effective always submit={t('commit.saveAndCommit')} disabled={!can} onSaved={() => void run(tab.root, commit)} />
+        </div>
+      )}
+      {(d.amend || staged.length > 0) && !noIdentity && (
+        <button className="btn pri wide" disabled={!can} title="⌘↵" onClick={() => void run(tab.root, commit)} {...hover(can ? commit : null)}>
+          {d.amend ? t('commit.amend') : t('commit.go', { n: staged.length })}
+        </button>
+      )}
+      <button
+        className="btn wide"
+        disabled={busy || !files.length}
+        onClick={() => setBand(tab.root, { k: 'input', what: 'stash', value: t('commit.stashMessage', { branch }) })}
+        {...hover({ kind: 'stash-push', message: t('commit.stashMessage', { branch }) })}
+      >
+        <Icon name="stash" small />
+        {t('stash.do')}
+      </button>
+    </aside>
+  )
+}

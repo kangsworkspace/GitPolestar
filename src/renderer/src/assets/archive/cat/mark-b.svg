@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <path fill="currentColor" d="M393 306L378 198Q375 168 401 185L460 228A122 122 0 0 1 540 228L599 185Q625 168 622 198L607 306A122 122 0 0 1 586 420C660 488 702 600 698 712C695 790 648 834 578 834H422C352 834 305 790 302 712C298 600 340 488 414 420A122 122 0 0 1 393 306Z"/>
+  <path stroke="currentColor" stroke-width="64" stroke-linecap="round" d="M640 812C752 842 834 788 830 690C827 616 772 590 772 530"/>
+  <circle cx="772" cy="500" r="56" fill="var(--acc)"/>
+</svg>

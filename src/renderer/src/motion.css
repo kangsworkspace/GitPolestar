@@ -1,0 +1,192 @@
+/* 별자리 움직임 (M4c). Drawings: assets/brand/fx/<kind>.svg (scripts/brand-assets.mjs). List and words:
+   shared/motion.ts. Everything that moves is under html[data-motion='on'] — 설정 › 움직임, or the Mac's
+   「동작 줄이기」 when the setting is left alone. With 'reduce' the drawings stand still in their end pose.
+   One time, about a second. Lengths move in SVG user units: var(--bw) is the unit (1 in both themes). */
+
+.fx-slot { display: block; flex: none; width: calc(var(--icon) * 4.25); height: calc(var(--icon) * 3.1875); margin: calc(var(--sp-4) * -1) 0; }
+.fx-slot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fx-slot.xs { width: calc(var(--icon) * 2.2); height: calc(var(--icon) * 1.65); margin: calc(var(--sp-2) * -1) 0; }
+.fx g, .fx .h, .fx .c, .fx .r, .fx .tw, .fx .neb { transform-box: fill-box; transform-origin: center; }
+
+/* still pose (reduce): the end of the story, or the moment that tells it */
+.fx .o, .fx-rebase .g, .fx-revert .s, .fx-commit .c { opacity: 0; }
+.fx-revert .b { opacity: 0.3; }
+html[data-motion='on'] .fx-revert .b { opacity: 1; }
+
+html[data-motion='on'] .fx .tw { animation: sc-twinkle 3.2s ease-in-out infinite; }
+html[data-motion='on'] .fx .tw.t1 { animation-delay: -1.4s; }
+
+/* commit — 새 별이 반짝 태어나 앞 별과 이어진다 */
+html[data-motion='on'] .fx-commit .a { stroke-dasharray: 1; animation: fx-draw 0.45s ease-out both; }
+html[data-motion='on'] .fx-commit .b { animation: fx-born 0.55s cubic-bezier(0.3, 1.6, 0.6, 1) 0.35s both; }
+html[data-motion='on'] .fx-commit .h { animation: fx-flare 0.8s ease-out 0.35s both; }
+html[data-motion='on'] .fx-commit .c { animation: fx-ring 0.7s ease-out 0.4s both; }
+
+/* branch — 별에서 작은 별이 갈라져 나온다 */
+html[data-motion='on'] .fx-branch .a { stroke-dasharray: 1; animation: fx-draw 0.7s cubic-bezier(0.25, 0.8, 0.3, 1) 0.1s both; }
+html[data-motion='on'] .fx-branch .b { animation: fx-split 0.75s cubic-bezier(0.25, 0.8, 0.3, 1) 0.1s both; }
+
+/* merge — 두 별이 합쳐져 한층 밝게 빛난다 */
+html[data-motion='on'] .fx-merge .a { animation: fx-merge-a 0.6s ease-in both; }
+html[data-motion='on'] .fx-merge .b { animation: fx-merge-b 0.6s ease-in both; }
+html[data-motion='on'] .fx-merge .c { animation: fx-born 0.5s cubic-bezier(0.3, 1.6, 0.6, 1) 0.5s both; }
+html[data-motion='on'] .fx-merge .h { animation: fx-flare 0.9s ease-out 0.5s both; }
+
+/* rebase — 별이 궤도를 옮겨 새 자리에 앉는다 */
+html[data-motion='on'] .fx-rebase .o { animation: fx-orbit-line 1.1s ease-out both; }
+html[data-motion='on'] .fx-rebase .g { animation: fx-ghost 1.1s ease-out both; }
+html[data-motion='on'] .fx-rebase .b { animation: fx-orbit 0.8s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
+html[data-motion='on'] .fx-rebase .a { stroke-dasharray: 1; animation: fx-draw 0.3s ease-out 0.75s both; }
+html[data-motion='on'] .fx-rebase .h { animation: fx-flare 0.5s ease-out 0.75s both; }
+
+/* cherry-pick — 별 하나를 집어 다른 별자리로 옮긴다 */
+html[data-motion='on'] .fx-cherry .b { animation: fx-carry 0.8s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
+html[data-motion='on'] .fx-cherry .a { stroke-dasharray: 1; animation: fx-draw 0.3s ease-out 0.75s both; }
+html[data-motion='on'] .fx-cherry .h { animation: fx-flare 0.5s ease-out 0.75s both; }
+
+/* revert — 별빛이 거꾸로 흘러 옅어진다 */
+html[data-motion='on'] .fx-revert .s { animation: fx-sweep 0.6s ease-in both; }
+html[data-motion='on'] .fx-revert .b { animation: fx-fade 0.6s ease-out 0.4s both; }
+html[data-motion='on'] .fx-revert .h { animation: fx-dim 0.6s ease-out 0.4s both; }
+
+/* reset — 별들이 희미해지며 뒤로 물러난다 */
+html[data-motion='on'] .fx-reset .c { animation: fx-back-2 0.8s ease-in both; }
+html[data-motion='on'] .fx-reset .b { animation: fx-back-1 0.8s ease-in 0.15s both; }
+html[data-motion='on'] .fx-reset .a { stroke-dasharray: 1; animation: fx-undraw 0.6s ease-in both; }
+html[data-motion='on'] .fx-reset .a2 { stroke-dasharray: 1; animation: fx-undraw 0.6s ease-in 0.2s both; }
+.fx-reset .a, .fx-reset .a2 { opacity: 0.35; }
+html[data-motion='on'] .fx-reset .a, html[data-motion='on'] .fx-reset .a2 { opacity: 0.8; }
+
+/* push — 별빛이 하늘 위로 쏘아 올라간다 */
+html[data-motion='on'] .fx-push .a { animation: fx-beam 0.8s ease-in both; }
+html[data-motion='on'] .fx-push .a2 { animation: fx-beam 0.8s ease-in 0.08s both; }
+html[data-motion='on'] .fx-push .h { animation: fx-flare 0.6s ease-out both; }
+html[data-motion='on'] .fx-push .b { animation: fx-born 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) 0.7s both; }
+
+/* fetch · pull — 별똥별이 내려온다 */
+html[data-motion='on'] .fx-fetch .a, html[data-motion='on'] .fx-pull .a { animation: fx-meteor 0.7s ease-in both; }
+html[data-motion='on'] .fx-fetch .b { animation: fx-born 0.4s ease-out 0.65s both; }
+html[data-motion='on'] .fx-pull .b { animation: fx-born 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) 0.65s both; }
+html[data-motion='on'] .fx-pull .h { animation: fx-flare 0.6s ease-out 0.65s both; }
+html[data-motion='on'] .fx-pull .c { stroke-dasharray: 1; animation: fx-draw 0.3s ease-out 0.8s both; }
+/* fetch · pull still running (진행 띠): the meteor falls again and again, the rest waits */
+html[data-motion='on'] .fx-slot.loop .fx-fetch .a { animation: fx-meteor 1.4s ease-in infinite; }
+html[data-motion='on'] .fx-slot.loop .fx-fetch .b { animation: fx-wait 1.4s ease-in-out infinite; }
+
+/* stash — 별을 성운 주머니에 넣는다 · pop — 성운에서 다시 나온다 */
+html[data-motion='on'] .fx-stash .b { animation: fx-sink 0.8s ease-in both; }
+html[data-motion='on'] .fx-stash .neb, html[data-motion='on'] .fx-pop .neb { animation: fx-swell 0.6s ease-out 0.55s both; }
+html[data-motion='on'] .fx-pop .neb { animation-delay: 0s; }
+html[data-motion='on'] .fx-pop .b { animation: fx-rise 0.8s cubic-bezier(0.25, 0.8, 0.3, 1) 0.2s both; }
+html[data-motion='on'] .fx-pop .h { animation: fx-flare 0.6s ease-out 0.7s both; }
+.fx-stash .b { opacity: 0; }
+html[data-motion='on'] .fx-stash .b { opacity: 1; }
+
+/* tag — 이름 붙은 별이 한 번 크게 빛난다 */
+html[data-motion='on'] .fx-tag .b { animation: fx-bigshine 0.9s ease-out both; }
+html[data-motion='on'] .fx-tag .h { animation: fx-flare-big 1s ease-out both; }
+
+/* 지우기 — 별이 조용히 사라진다 */
+html[data-motion='on'] .fx-delete .b { animation: fx-vanish 0.8s ease-in both; }
+html[data-motion='on'] .fx-delete .a { stroke-dasharray: 1; animation: fx-undraw 0.6s ease-in 0.2s both; }
+html[data-motion='on'] .fx-delete .d1 { animation: fx-dust-1 0.9s ease-out 0.2s both; }
+html[data-motion='on'] .fx-delete .d2 { animation: fx-dust-2 0.9s ease-out 0.2s both; }
+html[data-motion='on'] .fx-delete .d3 { animation: fx-dust-3 0.9s ease-out 0.2s both; }
+.fx-delete .b, .fx-delete .a, .fx-delete .d1, .fx-delete .d2, .fx-delete .d3 { opacity: 0.25; }
+
+/* Undo — 별 궤적이 되감긴다 */
+html[data-motion='on'] .fx-undo .a { animation: fx-rewind-line 0.9s ease-in-out both; }
+html[data-motion='on'] .fx-undo .b { animation: fx-rewind 0.9s ease-in-out both; }
+html[data-motion='on'] .fx-undo .r { animation: fx-spin 0.9s ease-in-out both; }
+.fx-undo .a { stroke-dashoffset: 1; }
+.fx-undo .b { transform: translate(calc(var(--bw) * -38), calc(var(--bw) * 22)); opacity: 0; }
+html[data-motion='on'] .fx-undo .b { transform: none; opacity: 1; }
+
+/* 충돌 예상 — 두 별이 끌려 가까워진다 (그 뒤 선만 아주 은은하게 숨쉰다) */
+html[data-motion='on'] .fx-approach .a { animation: fx-pull-a 1.2s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
+html[data-motion='on'] .fx-approach .b { animation: fx-pull-b 1.2s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
+html[data-motion='on'] .fx-approach .p { animation: fx-breathe 3.6s ease-in-out 1.2s infinite; }
+
+/* 충돌 — 부딪쳐 불꽃 */
+html[data-motion='on'] .fx-clash .a { animation: fx-crash-a 0.4s ease-in both; }
+html[data-motion='on'] .fx-clash .b { animation: fx-crash-b 0.4s ease-in both; }
+html[data-motion='on'] .fx-clash .c { animation: fx-born 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) 0.35s both; }
+html[data-motion='on'] .fx-clash .h { animation: fx-flare 0.6s ease-out 0.35s both; }
+html[data-motion='on'] .fx-clash .d1 { animation: fx-spark-1 0.5s ease-out 0.4s both; }
+html[data-motion='on'] .fx-clash .d2 { animation: fx-spark-2 0.5s ease-out 0.4s both; }
+html[data-motion='on'] .fx-clash .d3 { animation: fx-spark-3 0.5s ease-out 0.4s both; }
+html[data-motion='on'] .fx-clash { animation: sc-shake 0.4s ease-in-out 0.4s 1; }
+
+/* 해결 — 별자리 선이 그어진다 */
+html[data-motion='on'] .fx-resolve .a { stroke-dasharray: 1; animation: fx-draw 0.6s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
+html[data-motion='on'] .fx-resolve .b { animation: fx-twinkle-once 0.5s ease-out 0.15s both; }
+html[data-motion='on'] .fx-resolve .c { animation: fx-twinkle-once 0.5s ease-out 0.55s both; }
+html[data-motion='on'] .fx-resolve .h { animation: fx-flare 0.6s ease-out 0.55s both; }
+
+/* the graph: HEAD = 북극성. Settles in with a small pop when HEAD moves (a new commit is a new row),
+   then glows very softly. */
+.gcell .pole, .gcell .pole-glow { transform-box: fill-box; transform-origin: center; }
+html[data-motion='on'] .gcell .pole { animation: fx-born 0.5s cubic-bezier(0.3, 1.6, 0.6, 1) both; }
+html[data-motion='on'] .gcell .pole-glow { animation: fx-pole 4.8s ease-in-out 0.5s infinite; }
+
+/* 충돌 예상 marks (labels · sidebar): two tiny stars leaning together; a slow, faint pulse */
+.clashmark { display: inline-flex; flex: none; width: calc(var(--icon-sm) * 1.9); height: calc(var(--icon-sm) * 1.25); margin-left: var(--sp-1); color: var(--err); }
+.clashmark svg { width: 100%; height: 100%; overflow: visible; }
+.clashmark .p { opacity: 0.8; }
+html[data-motion='on'] .clashmark .p { animation: fx-breathe 3.6s ease-in-out infinite; }
+
+/* the cue: a local write's motion in the toast corner, then gone */
+.fxcue { position: absolute; right: var(--sp-8); bottom: var(--sp-7); z-index: 4; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5) var(--sp-2) var(--sp-2); border-radius: var(--r-lg); background: var(--p1); box-shadow: 0 0 0 var(--bw) var(--line), 0 var(--sp-5) var(--sp-9) var(--shadow); pointer-events: none; }
+.fxcue span.t { font-size: var(--fs-sm); color: var(--ink2); white-space: nowrap; }
+html[data-motion='on'] .fxcue { animation: drop 0.16s ease-out, fx-leave 0.3s ease-in 1.5s both; }
+
+@keyframes fx-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fx-undraw { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; opacity: 0.2; } }
+@keyframes fx-born { 0% { transform: scale(0); opacity: 0; } 60% { transform: scale(1.3); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes fx-flare { 0% { transform: scale(0.3); opacity: 0; } 40% { transform: scale(1.35); opacity: 1; } 100% { transform: none; opacity: 0.85; } }
+@keyframes fx-flare-big { 0% { transform: scale(0.5); opacity: 0.4; } 35% { transform: scale(1.9); opacity: 1; } 100% { transform: none; opacity: 0.8; } }
+@keyframes fx-ring { 0% { transform: scale(0.4); opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes fx-split { from { transform: translate(calc(var(--bw) * -26), calc(var(--bw) * 15)) scale(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fx-merge-a { 0% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(calc(var(--bw) * 18)) scale(0.6); opacity: 0; } }
+@keyframes fx-merge-b { 0% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(calc(var(--bw) * -18)) scale(0.6); opacity: 0; } }
+@keyframes fx-orbit { 0% { transform: translate(calc(var(--bw) * -24), calc(var(--bw) * 24)); } 45% { transform: translate(calc(var(--bw) * -21), calc(var(--bw) * 4)); } 100% { transform: none; } }
+@keyframes fx-orbit-line { 0% { opacity: 0; } 20% { opacity: 0.9; } 70% { opacity: 0.9; } 100% { opacity: 0; } }
+@keyframes fx-ghost { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fx-carry { 0% { transform: translate(calc(var(--bw) * -28), calc(var(--bw) * 6)); } 50% { transform: translate(calc(var(--bw) * -14), calc(var(--bw) * -8)) scale(1.25); } 100% { transform: none; } }
+@keyframes fx-sweep { 0% { transform: translateX(calc(var(--bw) * 6)); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translateX(calc(var(--bw) * -30)); opacity: 0; } }
+@keyframes fx-fade { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fx-dim { from { opacity: 1; } to { opacity: 0.15; } }
+@keyframes fx-back-1 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -9), calc(var(--bw) * 4)) scale(0.7); opacity: 0.15; } }
+@keyframes fx-back-2 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -20), calc(var(--bw) * 9)) scale(0.6); opacity: 0.1; } }
+@keyframes fx-beam { 0% { stroke-dashoffset: 0.1; opacity: 1; } 85% { opacity: 1; } 100% { stroke-dashoffset: 1.1; opacity: 0; } }
+@keyframes fx-meteor { 0% { transform: translate(calc(var(--bw) * 10), calc(var(--bw) * -10)); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--bw) * -1), calc(var(--bw) * 4)); opacity: 0; } }
+@keyframes fx-wait { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
+@keyframes fx-sink { 0% { transform: none; opacity: 1; } 100% { transform: translateY(calc(var(--bw) * 24)) scale(0.3); opacity: 0; } }
+@keyframes fx-rise { 0% { transform: translateY(calc(var(--bw) * 24)) scale(0.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes fx-swell { 0% { transform: none; } 45% { transform: scale(1.14); } 100% { transform: none; } }
+@keyframes fx-bigshine { 0% { transform: none; } 30% { transform: scale(1.4) rotate(15deg); } 100% { transform: none; } }
+@keyframes fx-vanish { from { transform: none; opacity: 1; } to { transform: scale(0.4); opacity: 0.25; } }
+@keyframes fx-dust-1 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -8), calc(var(--bw) * -9)); opacity: 0.25; } }
+@keyframes fx-dust-2 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * 10), calc(var(--bw) * -5)); opacity: 0.25; } }
+@keyframes fx-dust-3 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * 3), calc(var(--bw) * 10)); opacity: 0.25; } }
+@keyframes fx-rewind-line { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; } }
+@keyframes fx-rewind { 0% { transform: none; opacity: 1; } 100% { transform: translate(calc(var(--bw) * -38), calc(var(--bw) * 22)); opacity: 0; } }
+@keyframes fx-spin { from { transform: none; } to { transform: rotate(-360deg); } }
+@keyframes fx-pull-a { from { transform: translateX(calc(var(--bw) * -8)); } to { transform: none; } }
+@keyframes fx-pull-b { from { transform: translateX(calc(var(--bw) * 8)); } to { transform: none; } }
+@keyframes fx-breathe { 0%, 100% { opacity: 0.8; } 50% { opacity: 0.35; } }
+@keyframes fx-crash-a { from { transform: translate(calc(var(--bw) * -16), calc(var(--bw) * -7)); } to { transform: none; } }
+@keyframes fx-crash-b { from { transform: translate(calc(var(--bw) * 16), calc(var(--bw) * -7)); } to { transform: none; } }
+@keyframes fx-spark-1 { from { transform: translate(calc(var(--bw) * 3), calc(var(--bw) * -5)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fx-spark-2 { from { transform: translate(calc(var(--bw) * -3), calc(var(--bw) * -5)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fx-spark-3 { from { transform: translateY(calc(var(--bw) * 5)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fx-twinkle-once { 0% { transform: none; } 40% { transform: scale(1.35); } 100% { transform: none; } }
+@keyframes fx-pole { 0%, 100% { opacity: 0.2; transform: none; } 50% { opacity: 0.32; transform: scale(1.18); } }
+@keyframes fx-leave { to { opacity: 0; transform: translateY(var(--sp-3)); } }
+
+/* 이름표 끌어 놓기 (M5): over a label that would collide, its stars shake · after Merge the label it
+   joined glows once (두 별이 합쳐지며 빛남). 줄이기 = the outline only. */
+html[data-motion='on'] .chip[data-drop='clash'] .clashmark { animation: drop-shake 0.45s ease-in-out infinite; }
+html[data-motion='on'] .chip[data-joined] { animation: drop-join 1.2s ease-out 1; }
+@keyframes drop-shake { 0%, 100% { transform: none; } 25% { transform: translateX(calc(var(--bw) * -1.5)) rotate(-8deg); } 75% { transform: translateX(calc(var(--bw) * 1.5)) rotate(8deg); } }
+@keyframes drop-join { 0% { box-shadow: 0 0 0 0 var(--acc); } 35% { box-shadow: 0 0 0 calc(var(--bw) * 3) var(--acc), 0 0 calc(var(--sp-5) * 2) var(--acc); } 100% { box-shadow: 0 0 0 0 transparent; } }

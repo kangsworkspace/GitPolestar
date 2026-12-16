@@ -1,0 +1,54 @@
+/* 「여기서부터 다시 정리」 (M4b). Tokens only (tokens.test). */
+.merge.rebase { overflow: hidden; }
+.rb-title { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs); }
+.rb-msg { padding: var(--sp-8); color: var(--mute); }
+.rb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--col-ref) * 2); }
+.rb-list { min-height: 0; overflow: auto; padding: var(--sp-5) var(--sp-6); }
+.rb-rows { display: flex; flex-direction: column; gap: var(--sp-3); }
+.rb-row { display: grid; grid-template-columns: var(--icon-sm) var(--sp-8) var(--sp-6) auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-5); min-height: calc(var(--h-control) + var(--sp-3)); padding: 0 var(--sp-5); border: var(--bw) solid var(--line); border-radius: var(--r-md); background: var(--p1); cursor: default; }
+.rb-row.sel { border-color: var(--acc); box-shadow: inset var(--bar) 0 0 var(--acc); }
+.rb-row.squash, .rb-row.fixup { margin-left: var(--sp-10); }
+.rb-row.drop { opacity: 0.6; }
+.rb-row.dragging { opacity: 0.4; }
+.rb-row.over { box-shadow: 0 calc(var(--bar) * -1) 0 var(--acc); }
+.rb-row .rb-grip { color: var(--mute); cursor: grab; display: inline-flex; }
+.rb-row .rb-num { font: var(--fs-xs) var(--mono); color: var(--mute); text-align: right; }
+.rb-dot { display: inline-block; width: var(--sp-5); height: var(--sp-5); border-radius: 50%; background: var(--l1); flex: none; }
+.rb-dot.in { background: none; border: var(--bar) solid var(--l1); }
+.rb-dot.gone { background: none; border: var(--bw) dashed var(--mute); }
+.rb-dot.b { background: var(--l0); }
+.rb-segs { display: inline-flex; border: var(--bw) solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.rb-seg { font: var(--fs-xs) var(--mono); border: 0; border-right: var(--bw) solid var(--line); background: none; color: var(--mute); padding: var(--sp-1) var(--sp-3); cursor: pointer; }
+.rb-seg:last-child { border-right: 0; }
+.rb-seg:hover { color: var(--ink); background: var(--p2); }
+.rb-seg.on { color: var(--accI); background: var(--acc); font-weight: 650; }
+.rb-seg.on.squash, .rb-seg.on.fixup { background: var(--l1); }
+.rb-seg.on.reword { background: var(--l2); }
+.rb-seg.on.drop { background: var(--err); }
+.rb-text { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; white-space: nowrap; overflow: hidden; font-size: var(--fs-sm); }
+.rb-text s, .rb-text .strike { color: var(--mute); }
+.rb-text .strike { text-decoration: line-through; }
+.rb-text b { overflow: hidden; text-overflow: ellipsis; }
+.rb-pushed { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; font-size: var(--fs-xs); color: var(--warn); border: var(--bw) solid currentColor; border-radius: var(--r-sm); padding: 0 var(--sp-2); }
+.rb-hash { font: var(--fs-xs) var(--mono); color: var(--mute); }
+.rb-edit { margin: var(--sp-2) 0 var(--sp-2) var(--sp-10); padding: var(--sp-5); border: var(--bw) solid var(--acc); border-radius: var(--r-md); background: var(--p1); display: grid; gap: var(--sp-3); }
+.rb-edit label { font-size: var(--fs-xs); color: var(--mute); }
+.rb-edit textarea { font-family: var(--mono); min-height: calc(var(--h-control) * 2.6); resize: vertical; }
+.rb-editb { display: flex; align-items: center; gap: var(--sp-3); }
+.rb-editb .sp { flex: 1; }
+.rb-side { min-height: 0; overflow: auto; border-left: var(--bw) solid var(--line); background: var(--p1); padding: var(--sp-5) var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-5); }
+.rb-sh { display: flex; font-size: var(--fs-xs); color: var(--ink2); font-weight: 650; }
+.rb-sh .sp { flex: 1; }
+.rb-sh .mute { font-weight: 400; }
+.rb-res { display: grid; gap: var(--sp-4); }
+.rb-ri { display: flex; gap: var(--sp-5); align-items: flex-start; font-size: var(--fs-sm); }
+.rb-ri .rb-dot { margin-top: var(--sp-2); }
+.rb-ri > span { display: grid; min-width: 0; }
+.rb-ri .mute { font-size: var(--fs-xs); }
+.rb-ri.base { opacity: 0.7; }
+.rb-todo { margin: 0; font: var(--fs-xs) / 1.6 var(--mono); background: var(--bg); border: var(--bw) solid var(--line); border-radius: var(--r-md); padding: var(--sp-4) var(--sp-5); white-space: pre-wrap; word-break: break-all; color: var(--ink2); user-select: text; }
+.rb-prob { margin: 0; font-size: var(--fs-xs); color: var(--err); }
+.warnt { color: var(--warn); }
+/* toolbar badge while a rebase is stopped (M4b) */
+.brn.op { background: color-mix(in srgb, var(--acc) 16%, var(--p2)); }
+.brop { padding: 0 var(--sp-2); border-radius: var(--r-sm); background: var(--acc); color: var(--accI); font-weight: 650; }

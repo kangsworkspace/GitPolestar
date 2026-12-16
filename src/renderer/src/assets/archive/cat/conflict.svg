@@ -1,0 +1,44 @@
+<svg class="cat-conflict" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+<style>
+.cat-conflict .k-body{fill:var(--cat-body)}
+.cat-conflict .k-o{stroke:var(--cat-ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.cat-conflict .k-ink{fill:var(--cat-ink)}
+.cat-conflict .k-eye{fill:var(--cat-eye)}
+.cat-conflict .k-sk{fill:none;stroke:var(--cat-ink);stroke-linecap:round;stroke-linejoin:round}
+.cat-conflict .k-acc{fill:var(--cat-acc)}
+.cat-conflict .k-mark{fill:var(--cat-mark)}
+.cat-conflict .k-marks{fill:none;stroke:var(--cat-mark);stroke-linecap:round}
+.cat-conflict .k-light{fill:var(--cat-light)}
+.cat-conflict .k-shadow{fill:var(--cat-shadow)}
+.cat-conflict .k-line{fill:none;stroke:var(--cat-line);stroke-linecap:round;stroke-linejoin:round}
+.cat-conflict .k-ok{fill:var(--cat-ok)}
+.cat-conflict .k-err{fill:var(--cat-err)}
+.cat-conflict .k-y1{fill:none;stroke:var(--cat-y1);stroke-linecap:round}
+.cat-conflict .k-y2{fill:none;stroke:var(--cat-y2);stroke-linecap:round}
+.cat-conflict .k-y1f{fill:var(--cat-y1)}
+.cat-conflict .k-y2f{fill:var(--cat-y2)}
+</style>
+
+<ellipse class="k-shadow" cx="160" cy="206" rx="70" ry="7"/>
+<path d="M202 192C222 194 236 186 240 170C244 156 252 150 262 152" class="k-sk" stroke-width="17"/><path d="M202 192C222 194 236 186 240 170C244 156 252 150 262 152" fill="none" stroke="var(--cat-body)" stroke-width="11" stroke-linecap="round"/><path d="M250 152C254 150 258 150 262 152" fill="none" stroke="var(--cat-mark)" stroke-width="11" stroke-linecap="round"/>
+<path class="k-body k-o" d="M137 116C122 131 112 158 114 182C115 197 124 204 138 204H182C196 204 205 197 206 182C208 158 198 131 183 116Z"/>
+<path class="k-light" d="M144 122C147 146 173 146 176 122C168 126 152 126 144 122Z"/>
+<path class="k-marks" stroke-width="3" d="M118 160Q126 158 130 164M116 174Q124 172 128 178M202 160Q194 158 190 164M204 174Q196 172 192 178"/>
+<path class="k-sk" stroke-width="2.4" opacity=".55" d="M150 156V196M170 156V196"/>
+<path class="k-body k-o" d="M135 196C135 191 140 189 146 189C153 189 158 192 158 197C158 202 153 205 146 205C139 205 135 201 135 196Z"/>
+<path class="k-body k-o" d="M185 196C185 191 180 189 174 189C167 189 162 192 162 197C162 202 167 205 174 205C181 205 185 201 185 196Z"/>
+<path class="k-sk" stroke-width="1.8" opacity=".5" d="M143 199V203M149 199V203M171 199V203M177 199V203"/>
+<path class="k-y1" stroke-width="3.2" d="M40 196C70 150 100 196 124 160C140 136 170 150 196 142C222 134 240 176 210 186C186 194 150 168 128 188C108 206 80 214 60 204"/>
+<path class="k-y2" stroke-width="3.2" d="M282 198C252 154 222 196 198 164C182 142 150 156 126 146C100 136 80 176 110 188C134 198 170 170 192 190C210 206 240 214 262 204"/>
+<circle class="k-y1f" cx="40" cy="196" r="5"/><circle class="k-y2f" cx="282" cy="198" r="5"/>
+<path class="k-body k-o" d="M124 92C120 84 115 74 112 64Q110 56 118 58L151 65Q160 62 169 65L202 58Q210 56 208 64C205 74 200 84 196 92C202 104 199 120 183 127C170 132 150 132 137 127C121 120 118 104 124 92Z"/><path class="k-acc" opacity=".55" d="M119 64Q118 61 121 62L142 68Q133 74 128 79Q122 72 119 64Z"/><path class="k-acc" opacity=".55" d="M201 64Q202 61 199 62L178 68Q187 74 192 79Q198 72 201 64Z"/>
+<path class="k-marks" stroke-width="3.2" d="M154 70L156 79M160 68V78M166 70L164 79"/>
+<ellipse class="k-light k-o" stroke-width="2" cx="146" cy="98" rx="7.5" ry="8.5"/><ellipse class="k-light k-o" stroke-width="2" cx="174" cy="98" rx="7.5" ry="8.5"/>
+<circle class="k-eye" cx="147" cy="99" r="3.4"/><circle class="k-eye" cx="173" cy="99" r="3.4"/>
+<path class="k-sk" stroke-width="2.2" d="M138 85L151 82M182 85L169 82"/>
+<ellipse class="k-acc" opacity="0.25" cx="137" cy="112" rx="6.5" ry="3.6"/><ellipse class="k-acc" opacity="0.25" cx="183" cy="112" rx="6.5" ry="3.6"/><path class="k-acc" d="M156 106.5H164Q164.5 109 160 112.5Q155.5 109 156 106.5Z"/><path class="k-sk" stroke-width="2" d="M152 118Q155 115 158 118Q161 121 164 118Q167 115 169 118"/><path class="k-sk" stroke-width="1.5" opacity=".55" d="M134 108L112 104M134 114L114 117M186 108L208 104M186 114L206 117"/>
+<path fill="var(--cat-sweat)" class="k-o" stroke-width="2" d="M208 74Q214 84 214 89A6 6 0 0 1 202 89Q202 84 208 74Z"/>
+<circle class="k-err" cx="246" cy="56" r="17"/>
+<path fill="none" stroke="var(--cat-light)" stroke-width="4" stroke-linecap="round" d="M246 47V58"/><circle class="k-light" cx="246" cy="65" r="2.4"/>
+
+</svg>

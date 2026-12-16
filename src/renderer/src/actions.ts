@@ -1,0 +1,68 @@
+// Which write a button means in the current repository state. Pure (tested in test/actions.test.ts).
+import { commandFor, type WriteAction } from '@shared/commands'
+import { formatCommand } from '@shared/gitParse'
+import { ruleBlock } from '@shared/rules'
+import type { RefList, RepoRules, WorkStatus } from '@shared/types'
+
+export interface RepoView {
+  refs?: RefList
+  status?: WorkStatus
+}
+
+/** Remote to push the current branch to: its upstream's remote, else origin, else the first one. */
+export function pushRemote(v: RepoView, branch: string): string | undefined {
+  const br = v.refs?.refs.find((r) => r.kind === 'local' && r.name === branch)
+  if (br?.upstreamRemote) return br.upstreamRemote
+  const rs = v.refs?.remotes ?? []
+  return rs.includes('origin') ? 'origin' : rs[0]
+}
+
+export function pushAction(v: RepoView): WriteAction | null {
+  const branch = v.refs?.head.branch
+  if (!branch || v.refs?.head.detached) return null
+  const remote = pushRemote(v, branch)
+  if (!remote) return null
+  const br = v.refs?.refs.find((r) => r.kind === 'local' && r.name === branch)
+  return { kind: 'push', remote, branch, setUpstream: !br?.upstream }
+}
+
+/**
+ * Double-clicking a label (2판): a local branch switches to it; a remote branch switches to the
+ * local branch of the same name, creating it with tracking if there is none.
+ */
+export function switchAction(v: RepoView, ref: { kind: string; name: string }): WriteAction | null {
+  const refs = v.refs
+  if (!refs) return null
+  if (ref.kind === 'local') return refs.head.branch === ref.name ? null : { kind: 'switch', name: ref.name }
+  if (ref.kind === 'remote') {
+    const remote = refs.remotes?.find((r) => ref.name.startsWith(r + '/'))
+    const local = remote ? ref.name.slice(remote.length + 1) : ref.name.split('/').slice(1).join('/')
+    if (!local) return null
+    if (refs.refs.some((r) => r.kind === 'local' && r.name === local)) {
+      return refs.head.branch === local ? null : { kind: 'switch', name: local }
+    }
+    return { kind: 'switch-track', name: local, remoteRef: ref.name }
+  }
+  return null
+}
+
+export function isUnborn(v: RepoView): boolean {
+  return !!v.refs && !v.refs.head.hash
+}
+
+/** 「git push origin main」 — the command line preview; placeholders where input is still missing. */
+export function preview(a: WriteAction | null, fallback?: string[]): string {
+  if (a) {
+    try {
+      return formatCommand(commandFor(a).args)
+    } catch {
+      /* fall through */
+    }
+  }
+  return fallback ? formatCommand(fallback) : ''
+}
+
+/** Is this action forbidden by a repository rule (plan 「저장소별 금지 설정」)? Same function as the main process. */
+export function blockedBy(a: WriteAction | null, rules: RepoRules | undefined): string | null {
+  return ruleBlock(a, rules)
+}

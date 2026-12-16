@@ -1,0 +1,24 @@
+appId: app.gitpolestar
+productName: GitPolestar
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+# 메뉴 막대 아이콘 (M5): main/tray.ts reads Resources/tray in the packaged app.
+extraResources:
+  - from: build/tray
+    to: tray
+asar: true
+mac:
+  target: dir
+  category: public.app-category.developer-tools
+  # No signing (M5): an Apple Developer account is needed (not yet). `npm run dist` makes an unsigned .dmg.
+  identity: null
+  darkModeSupport: true
+  icon: build/icon.icns
+dmg:
+  title: GitPolestar
+  artifactName: GitPolestar-${version}-${arch}.dmg
+  writeUpdateInfo: false

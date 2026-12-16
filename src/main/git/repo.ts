@@ -1,0 +1,124 @@
+import { basename, dirname } from 'node:path'
+import { stat } from 'node:fs/promises'
+import {
+  REFS_ARGS,
+  STASH_ARGS,
+  STATUS_ARGS,
+  DIFF_MAX_BYTES,
+  diffArgs,
+  isUnbornError,
+  logArgs,
+  mergeNumstat,
+  numstatArgs,
+  parseNumstatZ,
+  parseLog,
+  parseRefs,
+  parseShow,
+  parseStashList,
+  parseStatusV2,
+  showArgs
+} from '../../shared/gitParse'
+import { parseDiff } from '../../shared/diff'
+import { t } from '../../shared/i18n'
+import type { CommitDetail, DiffReq, DiffResult, LogPage, OpenFailCode, RefList, RepoInfo, Result, WorkStatus } from '../../shared/types'
+import { openFailCode } from '../../shared/openFail'
+import { runGit } from './runGit'
+
+const ok = <T>(value: T): Result<T> => ({ ok: true, value })
+const fail = <T>(error: string, code?: OpenFailCode): Result<T> => ({ ok: false, error: error.trim() || 'git failed', ...(code ? { code } : {}) })
+
+/**
+ * A folder → its repository (`inside` = a sub-folder was asked for: the window offers the top level). Every failure says why, with a code
+ * the window turns into a band (창 틀 12-15: a non-repository folder used to do nothing at all).
+ */
+export async function resolveRepo(path: string): Promise<Result<RepoInfo>> {
+  try {
+    const s = await stat(path)
+    if (!s.isDirectory()) return fail(t('open.err.notFolder', { name: basename(path) }), 'not-dir')
+  } catch {
+    return fail(t('open.err.missing', { path }), 'missing')
+  }
+  // The .git folder itself was picked: open the repository it belongs to.
+  const at = basename(path) === '.git' ? dirname(path) : path
+  const r = await runGit(at, ['rev-parse', '--show-toplevel', '--show-prefix'], { quiet: true, timeoutMs: 10_000 })
+  if (r.code !== 0) {
+    const code = openFailCode(r.stderr)
+    return fail(code === 'not-repo' ? t('open.err.notRepo', { name: basename(at) }) : lastLine(r.stderr) || t('err.gitExit', { code: r.code }), code)
+  }
+  const [root, prefix = ''] = r.stdout.split('\n')
+  const inside = prefix.replace(/\/$/, '')
+  return ok({ root, name: basename(root), ...(inside ? { inside } : {}) })
+}
+
+/** Which of these are inside a git work tree now (최근 목록: the others are dimmed). */
+export async function checkRepos(paths: string[]): Promise<boolean[]> {
+  return Promise.all(
+    paths.slice(0, 50).map(async (p) => {
+      try {
+        if (!(await stat(p)).isDirectory()) return false
+      } catch {
+        return false
+      }
+      const r = await runGit(p, ['rev-parse', '--is-inside-work-tree'], { quiet: true, timeoutMs: 5000 })
+      return r.code === 0 && r.stdout.trim() === 'true'
+    })
+  )
+}
+
+function lastLine(s: string): string {
+  return (s.trim().split('\n').pop() ?? '').trim()
+}
+
+export async function readLog(repo: string, skip: number, limit: number): Promise<Result<LogPage>> {
+  const r = await runGit(repo, logArgs(skip, limit))
+  if (r.code !== 0) {
+    if (isUnbornError(r.stderr)) return ok({ commits: [], end: true })
+    return fail(r.stderr)
+  }
+  const commits = parseLog(r.stdout)
+  return ok({ commits, end: commits.length < limit })
+}
+
+export async function readRefs(repo: string): Promise<Result<RefList>> {
+  const [refs, head, hash, remotes, stash] = await Promise.all([
+    runGit(repo, REFS_ARGS),
+    runGit(repo, ['symbolic-ref', '-q', 'HEAD']),
+    runGit(repo, ['rev-parse', '-q', '--verify', 'HEAD']),
+    runGit(repo, ['remote'], { quiet: true }),
+    runGit(repo, STASH_ARGS)
+  ])
+  if (refs.code !== 0) return fail(refs.stderr)
+  const list = parseRefs(refs.stdout, head.code === 0 ? head.stdout : '', hash.code === 0 ? hash.stdout : '')
+  list.remotes = remotes.code === 0 ? remotes.stdout.split('\n').filter(Boolean) : []
+  list.stashes = stash.code === 0 ? parseStashList(stash.stdout) : []
+  return ok(list)
+}
+
+export async function readCommit(repo: string, hash: string): Promise<Result<CommitDetail>> {
+  if (!/^[0-9a-f]{4,64}$/i.test(hash)) return fail(t('err.badHash'))
+  const [r, n] = await Promise.all([runGit(repo, showArgs(hash)), runGit(repo, numstatArgs(hash), { quiet: true })])
+  if (r.code !== 0) return fail(r.stderr)
+  const d = parseShow(r.stdout)
+  if (n.code === 0) d.files = mergeNumstat(d.files, parseNumstatZ(n.stdout))
+  return ok(d)
+}
+
+/** One file's diff (M3). `git diff --no-index` exits 1 when files differ — that is success. */
+export async function readDiff(repo: string, req: DiffReq): Promise<Result<DiffResult>> {
+  if (req.kind === 'commit' && !/^[0-9a-f]{4,64}$/i.test(req.hash)) return fail(t('err.badHash'))
+  if (req.kind === 'range' && ![req.base, req.tip].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
+  if (!req.path) return fail(t('err.noFile'))
+  const r = await runGit(repo, diffArgs(req), { maxBytes: DIFF_MAX_BYTES })
+  const okCode = r.code === 0 || (req.kind === 'work' && req.untracked && r.code === 1)
+  if (!okCode && !r.truncated) return fail(r.stderr)
+  let text = r.stdout
+  if (r.truncated) text = text.slice(0, text.lastIndexOf('\n') + 1)
+  const files = parseDiff(text)
+  return ok({ file: files[0] ?? null, truncated: !!r.truncated })
+}
+
+export async function readStatus(repo: string): Promise<Result<WorkStatus>> {
+  const r = await runGit(repo, STATUS_ARGS)
+  if (r.code !== 0) return fail(r.stderr)
+  return ok(parseStatusV2(r.stdout))
+}
