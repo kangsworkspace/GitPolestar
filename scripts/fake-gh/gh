@@ -20,6 +20,17 @@
 #   push-fail   — if present: the repository is made and the remote added, then this on stderr, exit 1
 #   create-delay — seconds before it starts (missing = 0)
 # `auth login` success writes auth=0 (logged in); `auth logout` writes auth=1.
+# PR 보기 · 하기 (GitKraken 결, 12-16):
+#   pr-<n>.json  — what `gh pr view <n> --json …` prints (missing = error). merge · close · reopen · ready
+#                  rewrite its "state" · "isDraft" (written without spaces: "state":"OPEN")
+#   merge-queue  — if present: `gh pr merge` works but the PR stays open (it waits in a queue)
+#   no-checks    — if present: a token that may not read checks (`gh pr list` with them fails)
+#   pr-<n>.diff  — what `gh pr diff <n>` prints
+#   lines-<n>.json — comments on lines (`gh api repos/{owner}/{repo}/pulls/<n>/comments…`, missing = [])
+#   people.json · labels.json — assignable people · labels (missing = [])
+#   rules.json   — `gh repo view --json …Allowed` (missing = everything allowed)
+#   <verb>-fail  — if present: `gh pr <verb>` prints it to stderr and exits 1 (merge · close · review · checkout …)
+#   prs.after-<verb>.json — becomes prs.json once `gh pr <verb>` worked (create · merge · close · reopen · ready)
 # Every call is appended to $FAKE_GH_DIR/calls.log (one line, args joined by \x1f);
 # a --body-file's content is copied to $FAKE_GH_DIR/body.txt.
 d="${FAKE_GH_DIR:?FAKE_GH_DIR not set}"
@@ -80,16 +91,48 @@ case "$1 $2" in
     if [ -f "$d/repos.json" ]; then cat "$d/repos.json"; else echo "[]"; fi
     exit 0 ;;
   "pr list")
+    case "$*" in *statusCheckRollup*) if [ -f "$d/no-checks" ]; then echo "GraphQL: Resource not accessible by personal access token (repository.pullRequests.nodes.0.statusCheckRollup)" >&2; exit 1; fi ;; esac
     if [ -f "$d/prs.json" ]; then cat "$d/prs.json"; else echo "[]"; fi
     exit 0 ;;
-  "pr create")
+  "pr view")
+    if [ -f "$d/pr-$3.json" ]; then cat "$d/pr-$3.json"; exit 0; fi
+    echo "GraphQL: Could not resolve to a PullRequest with the number of $3. (repository.pullRequest)" >&2; exit 1 ;;
+  "pr diff")
+    [ -f "$d/pr-$3.diff" ] && cat "$d/pr-$3.diff"
+    exit 0 ;;
+  "repo view")
+    if [ -f "$d/rules.json" ]; then cat "$d/rules.json"; else echo '{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":true,"deleteBranchOnMerge":false}'; fi
+    exit 0 ;;
+  "label list")
+    if [ -f "$d/labels.json" ]; then cat "$d/labels.json"; else echo "[]"; fi
+    exit 0 ;;
+  "api repos/{owner}/{repo}/assignees"*)
+    if [ -f "$d/people.json" ]; then cat "$d/people.json"; else echo "[]"; fi
+    exit 0 ;;
+  "api repos/{owner}/{repo}/pulls/"*)
+    n=${2#*/pulls/}; n=${n%%/*}
+    if [ -f "$d/lines-$n.json" ]; then cat "$d/lines-$n.json"; else echo "[]"; fi
+    exit 0 ;;
+  "pr create" | "pr merge" | "pr close" | "pr reopen" | "pr ready" | "pr comment" | "pr review" | "pr checkout")
     prev=""
     for a in "$@"; do
       [ "$prev" = "--body-file" ] && cp "$a" "$d/body.txt"
       prev="$a"
     done
-    if [ -f "$d/create-fail" ]; then cat "$d/create-fail" >&2; exit 1; fi
-    if [ -f "$d/create-url" ]; then cat "$d/create-url"; else echo "https://github.test/shop/shop-web/pull/43"; fi
+    if [ "$2" = create ] && [ -f "$d/create-url" ] && [ -f "$d/create-fail" ]; then cat "$d/create-url"; fi
+    if [ -f "$d/$2-fail" ]; then cat "$d/$2-fail" >&2; exit 1; fi
+    edit() { [ -f "$d/pr-$n.json" ] && sed "$1" "$d/pr-$n.json" > "$d/pr.tmp" && mv "$d/pr.tmp" "$d/pr-$n.json"; return 0; }
+    n="$3"
+    case "$2" in
+      create) if [ -f "$d/create-url" ]; then cat "$d/create-url"; else echo "https://github.test/shop/shop-web/pull/43"; fi ;;
+      merge) [ -f "$d/merge-queue" ] || edit 's/"state":"OPEN"/"state":"MERGED"/' ;;
+      close) edit 's/"state":"OPEN"/"state":"CLOSED"/' ;;
+      reopen) edit 's/"state":"CLOSED"/"state":"OPEN"/' ;;
+      ready) edit 's/"isDraft":true/"isDraft":false/' ;;
+      checkout) git switch -q -c "pr-$3" >&2 || exit 1 ;;
+    esac
+    [ "$2" = merge ] && [ -f "$d/merge-queue" ] && exit 0
+    [ -f "$d/prs.after-$2.json" ] && cp "$d/prs.after-$2.json" "$d/prs.json"
     exit 0 ;;
 esac
 echo "fake gh: unknown command $*" >&2

@@ -92,6 +92,9 @@ describe.skipIf(!run)('right-click menus (Playwright)', () => {
         "  이것만 보기",
         "  그래프에서 숨기기",
         "  -",
+        "  PR 만들기… feature/coupon → main",
+        "  PR 만들기… main → feature/coupon",
+        "  -",
         "  이름 바꾸기…",
         "  삭제…",
         "  원격 origin/feature/coupon 삭제…",
@@ -108,6 +111,9 @@ describe.skipIf(!run)('right-click menus (Playwright)', () => {
         "  -",
         "  이것만 보기",
         "  그래프에서 숨기기",
+        "  -",
+        "  PR 만들기… feature/coupon → main",
+        "  PR 만들기… main → feature/coupon",
         "  -",
         "  원격에서 삭제…",
         "  -",
@@ -207,6 +213,80 @@ describe.skipIf(!run)('right-click menus (Playwright)', () => {
     await past.locator('.bls .bl', { hasText: 'one' }).locator('.bwho').click()
     await expect.poll(() => page.locator('.row.sel').textContent(), { timeout: 10000 }).toContain('chore: 시작')
     expect(await past.count()).toBe(0)
+  }, 60000)
+
+  // Three branches of work meet here: the frame and the files' own items, the stash items (stash.ts), the stash group.
+  it('stash items where stashes and changed files are; a hidden stash comes back from the line over the graph', async () => {
+    writeFileSync(join(repo, 'cart.ts'), 'one\nTWO\nthree\n')
+    await page.getByRole('button', { name: '새로고침 (Refresh)', exact: true }).click()
+    await row('작업 중').click()
+    const labels = async (l: ReturnType<typeof row>) => (await menuLabels(app, right(l))).lines
+    const file = (name: string) => page.locator('.detail .fl li', { hasText: name }).first()
+    await file('cart.ts').waitFor({ timeout: 10000 })
+    expect(await labels(row('작업 중'))).toMatchInlineSnapshot(`
+      [
+        "모두 담기 (Stage all)",
+        "(x) 모두 빼기 (Unstage all)",
+        "-",
+        "임시 보관 (Stash)",
+        "메시지 붙여 임시 보관…",
+        "-",
+        "Finder에서 보기",
+        "터미널에서 열기",
+      ]
+    `)
+    expect(await labels(file('cart.ts'))).toMatchInlineSnapshot(`
+      [
+        "담기 (Stage)",
+        "버리기 (Discard)…",
+        "임시 보관 (Stash) · cart.ts",
+        "-",
+        "추적 그만두고 .gitignore에 넣기…",
+        "-",
+        "파일 기록",
+        "줄별 기록 (Blame)",
+        "-",
+        "편집기에서 열기",
+        "Finder에서 보기",
+        "경로 복사",
+        "전체 경로 복사",
+      ]
+    `)
+    const title = page.locator('section.sg[data-group="stash"] .sgb')
+    expect(await labels(title)).toMatchInlineSnapshot(`
+      [
+        "임시 보관 (Stash)",
+        "메시지 붙여 임시 보관…",
+        "-",
+        "모두 그래프에서 숨기기",
+        "(x) 모두 그래프에 보이기",
+      ]
+    `)
+    const stash = page.locator('section.sg[data-group="stash"] .si').first()
+    await stash.click()
+    await file('refund.ts').waitFor({ timeout: 10000 })
+    expect(await labels(file('refund.ts'))).toMatchInlineSnapshot(`
+      [
+        "이 파일만 적용 (Apply)",
+        "-",
+        "파일 기록",
+        "줄별 기록 (Blame)",
+        "-",
+        "편집기에서 열기",
+        "Finder에서 보기",
+        "경로 복사",
+        "전체 경로 복사",
+      ]
+    `)
+
+    await pickMenu(app, '모두 그래프에서 숨기기', right(title))
+    const bar = page.locator('.vbar')
+    await expect.poll(() => bar.textContent().catch(() => ''), { timeout: 10000 }).toContain('숨김 1')
+    await expect.poll(() => page.locator('[role=option].st').count(), { timeout: 10000 }).toBe(0)
+    await bar.getByText('모두 보기').click()
+    await expect.poll(() => page.locator('[role=option].st').count(), { timeout: 10000 }).toBe(1)
+    expect(await bar.count()).toBe(0)
+    git(repo, 'checkout', '-q', '--', 'cart.ts')
   }, 60000)
 
   it('a commit against the files on disk, and out with Escape', async () => {

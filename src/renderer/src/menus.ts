@@ -11,11 +11,9 @@ import { useStore, WIP, type Tab } from './store'
 import { useConflict } from './conflict'
 import { useRebase } from './rebase'
 import { usePredict } from './predict'
+import { branchPrItems } from './prMenu'
+import { usePr } from './pr'
 import { stashItems } from './stash'
-
-// Groups kept in their own files (stash · PR) take the frame from here.
-export { popup, type Entry }
-export const sep = (_n?: number): Entry => SEP
 
 const st = () => useStore.getState()
 
@@ -118,7 +116,14 @@ function viewItems(tab: Tab, full: string): Entry[] {
   ]
 }
 
-const compareItem = (tab: Tab, hash: string): Entry => ({ label: t('commit.menu.compare'), run: () => void st().compareWith(tab.root, hash) })
+const compareItem = (tab: Tab, hash: string): Entry => ({
+  label: t('commit.menu.compare'),
+  run: () => {
+    // A PR covers the pane it shows in.
+    usePr.getState().closeView(tab.root)
+    void st().compareWith(tab.root, hash)
+  }
+})
 
 /** 내려받기 · 올리기 · 강제 올리기 · 추적할 원격 브랜치, for any local branch. */
 function syncItems(tab: Tab, r: BranchRef): Entry[] {
@@ -169,6 +174,8 @@ function localEntries(tab: Tab, ref: RefAt): Entry[] {
     SEP,
     ...viewItems(tab, full),
     SEP,
+    ...branchPrItems(tab, ref),
+    SEP,
     { label: t('branch.menu.rename'), run: () => st().setBand(tab.root, { k: 'input', what: 'rename', value: ref.name, from: ref.name }) },
     {
       label: isHead ? t('branch.menu.deleteCurrent') : t('branch.menu.delete'),
@@ -194,6 +201,8 @@ function remoteEntries(tab: Tab, ref: RefAt): Entry[] {
     ...(r ? [compareItem(tab, r.target)] : []),
     SEP,
     ...viewItems(tab, `refs/remotes/${ref.name}`),
+    SEP,
+    ...branchPrItems(tab, ref),
     SEP,
     { label: t('branch.menu.deleteRemote'), enabled: !!gone && !blockedBy(gone, st().settings.repos?.[tab.root]), run: () => gone && void st().run(tab.root, gone) },
     SEP,

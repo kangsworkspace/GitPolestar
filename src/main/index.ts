@@ -16,10 +16,11 @@ import { migrateOldSettings } from './migrate'
 import { prepareSmokeProfile, runSmoke } from './smoke'
 import { readRebasePlan } from './git/rebase'
 import { createPr, listPrs } from './gh'
+import { actPr, readPr, readPrChoices, readPrDiff, readPrRules } from './prView'
 import { accountState, cancelLogin, cloneRepo, initHere, initRepo, installGh, login, logout, readIdentity, remoteUrl, repoList, writeIdentity } from './account'
 import { connect, publish, publishInfo } from './publish'
 import { predict } from './git/predict'
-import type { PrDraft } from '../shared/pr'
+import type { PrAct, PrDraft } from '../shared/pr'
 import type { PublishDraft } from '../shared/publish'
 import { menuTemplate } from './popup'
 import { insideRepo, openInEditor, pickEditor } from './editor'
@@ -361,6 +362,11 @@ function registerIpc(): void {
   ipcMain.handle('git:rebase-plan', (_e, repo: string, from: string) => readRebasePlan(repo, from))
   ipcMain.handle('gh:prs', (_e, repo: string) => listPrs(repo))
   ipcMain.handle('gh:create', (_e, repo: string, d: PrDraft) => createPr(repo, d))
+  ipcMain.handle('gh:view', (_e, repo: string, n: number) => readPr(repo, n))
+  ipcMain.handle('gh:diff', (_e, repo: string, n: number) => readPrDiff(repo, n))
+  ipcMain.handle('gh:act', (_e, repo: string, a: PrAct) => actPr(hub, repo, a))
+  ipcMain.handle('gh:rules', (_e, repo: string) => readPrRules(repo))
+  ipcMain.handle('gh:choices', (_e, repo: string, base: string) => readPrChoices(repo, base))
   ipcMain.handle('git:history', (_e, repo: string, writes: boolean) => history.list(repo, { writes, limit: 500 }))
   ipcMain.on('git:cancel', (_e, repo: string) => hub.cancel(repo))
   ipcMain.handle('repo:watch', async (_e, repo: string) => {

@@ -15,9 +15,10 @@ const LINE_CAP = 3000
 /**
  * One file's diff (M3). Own renderer instead of Monaco — see docs/references.md 「diff」:
  * hunks and lines are git's, so they can be picked for stage / unstage / discard.
- * `wide` = drawn over the graph column; else inside the detail pane.
+ * `wide` = drawn over the graph column; else inside the detail pane. `fixed` = part of a screen that
+ * always shows a file (a PR): nothing to close.
  */
-export function DiffView({ tab, diff, wide, bare }: { tab: Tab; diff: DiffState; wide?: boolean; /** Inside another view that has its own header (파일 기록) */ bare?: boolean }) {
+export function DiffView({ tab, diff, wide, bare, fixed }: { tab: Tab; diff: DiffState; wide?: boolean; /** Inside another view that has its own header (파일 기록) */ bare?: boolean; fixed?: boolean }) {
   const view = useStore((s) => s.settings.diff) ?? { split: false, wide: false }
   const setView = useStore((s) => s.setDiffView)
   const close = useStore((s) => s.closeDiff)
@@ -131,9 +132,9 @@ export function DiffView({ tab, diff, wide, bare }: { tab: Tab; diff: DiffState;
       >
         <Icon name={wide ? 'sidebar' : 'eye'} small />
       </button>}
-      <button className="ib" title={t('common.closeEsc')} aria-label={t('diff.close')} onClick={() => close(tab.root)}>
+      {!fixed && <button className="ib" title={t('common.closeEsc')} aria-label={t('diff.close')} onClick={() => close(tab.root)}>
         <Icon name="x" small />
-      </button>
+      </button>}
     </div>
   )
 
