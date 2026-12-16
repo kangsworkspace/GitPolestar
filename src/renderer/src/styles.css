@@ -110,7 +110,8 @@ kbd { font-size: var(--fs-xs); color: var(--mute); border: var(--bw) solid var(-
 .gcell .edge { fill: none; stroke-width: var(--lw); stroke-linecap: round; }
 .gcell .edge.dashed { stroke-dasharray: calc(var(--lw) * 1.25) calc(var(--lw) * 1.5); }
 .refs { display: flex; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-5); overflow: hidden; }
-.refs .chip { flex: 0 1 auto; min-width: calc(var(--icon) + var(--sp-3)); }
+/* A label is as wide as its name; only its column cuts it, so a wider column shows more (12-16). */
+.refs .chip { flex: 0 1 auto; min-width: calc(var(--icon) + var(--sp-3)); max-width: none; }
 .refs .chip > :not(.nm) { flex: none; }
 .msg { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-5); white-space: nowrap; overflow: hidden; }
 .msg .mt { overflow: hidden; text-overflow: ellipsis; }
@@ -123,6 +124,7 @@ kbd { font-size: var(--fs-xs); color: var(--mute); border: var(--bw) solid var(-
 .empty-detail { color: var(--mute); }
 .dsum { font-size: 1.08em; font-weight: 650; line-height: 1.4; }
 .drefs { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.drefs .chip { max-width: 100%; }
 .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-6); margin: 0; font-size: var(--fs-sm); }
 .kv dt { color: var(--mute); }
 .kv dd { margin: 0; color: var(--ink2); overflow-wrap: anywhere; }

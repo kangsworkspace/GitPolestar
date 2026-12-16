@@ -9,7 +9,7 @@ export type SavedCols = NonNullable<Settings['layout']['cols']>
 
 /** Narrowest width that still says something */
 const MIN: ColWidths = { ref: 48, hash: 44 }
-const MAX = 480
+const MAX = 720
 /** Below this list width (CSS pixels) 이름표 gives way (colWidths). */
 const NARROW_LIST = 640
 /** 이름표 by itself gets no narrower than this */

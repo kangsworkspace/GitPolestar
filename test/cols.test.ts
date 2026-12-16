@@ -34,7 +34,7 @@ describe('가운데 칸 너비', () => {
     for (const id of ['ref', 'hash'] as const) {
       const grow = id === 'ref' ? 1 : -1
       expect(dragCol(id, 100, -9999 * grow)).toBeGreaterThanOrEqual(28)
-      expect(dragCol(id, 100, 9999 * grow)).toBeLessThanOrEqual(480)
+      expect(dragCol(id, 100, 9999 * grow)).toBeLessThanOrEqual(720)
     }
   })
   it('the message takes what is left', () => {

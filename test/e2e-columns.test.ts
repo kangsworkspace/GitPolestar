@@ -8,6 +8,9 @@ import { git, launch, MAIN } from './helpers/electron'
 // Through the built app (needs `npm run build:js`): 이름표 · 그래프 · 메시지, each with its own edge, and who
 // made a commit as a circle on the graph. TAIL_SHOTS=<dir> keeps screenshots.
 
+/** Longer than the old fixed limit of a label (150 px) */
+const LONG = 'feature/checkout-with-saved-address-and-coupon'
+
 const run = existsSync(MAIN) && process.env.TAIL_E2E !== '0'
 
 describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
@@ -50,6 +53,7 @@ describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
     }
     git(repo, 'switch', '-q', 'main')
     commit('feat: 장바구니', 5)
+    git(repo, 'branch', LONG, 'feature/part-2')
     profile = join(tmp, 'profile')
     mkdirSync(profile, { recursive: true })
     writeFileSync(join(profile, 'settings.json'), JSON.stringify({ openTabs: [repo], activeTab: repo, autoFetchMinutes: 0, ...(process.env.TAIL_THEME ? { theme: process.env.TAIL_THEME } : {}) }))
@@ -75,6 +79,16 @@ describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
     expect((await page.locator('.lhead .hn').allInnerTexts()).map((x) => x.trim())).toEqual(['브랜치 · 태그', '그래프', '메시지'])
     const b = await page.locator('.row').last().evaluate((r) => [r.getBoundingClientRect().right, r.querySelector('.msg')!.getBoundingClientRect().right])
     expect(b[1]).toBeCloseTo(b[0], 0)
+  })
+
+  it('a wider 브랜치 · 태그 column shows the whole name; a narrow one cuts it', async () => {
+    const cut = () => page.locator('.row .chip .nm', { hasText: LONG }).evaluate((n) => n.scrollWidth > n.clientWidth)
+    expect(await cut()).toBe(true)
+    await drag('브랜치 · 태그', 320)
+    await expect.poll(cut).toBe(false)
+    await shot('cols-long-name')
+    await drag('브랜치 · 태그', -320)
+    await expect.poll(cut).toBe(true)
   })
 
   it('widths are kept in the settings file', async () => {
