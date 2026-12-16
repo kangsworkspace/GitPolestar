@@ -20,7 +20,7 @@ export function PredictBand({ tab, item }: { tab: Tab; item: PredictItem }) {
   const later = usePredict((s) => s.later)
   const run = useStore((s) => s.run)
   const setPreview = useStore((s) => s.setPreview)
-  const openDiff = useStore((s) => s.openDiff)
+  const toggleDiff = useStore((s) => s.toggleDiff)
   const merge: WriteAction = { kind: 'merge', name: item.target, into: head }
   const rebase: WriteAction = { kind: 'rebase', onto: item.target, branch: head }
   const hover = (a: WriteAction, label: string) => ({
@@ -57,7 +57,7 @@ export function PredictBand({ tab, item }: { tab: Tab; item: PredictItem }) {
               <li key={f.path} title={f.text}>
                 <button
                   className="pdp mono"
-                  onClick={() => void openDiff(tab.root, { kind: 'range', base: item.head, tip: item.tip, path: f.path, label: item.target })}
+                  onClick={() => toggleDiff(tab.root, { kind: 'range', base: item.head, tip: item.tip, path: f.path, label: item.target })}
                   onMouseEnter={() => setPreview(`git diff ${item.head.slice(0, 7)}...${item.tip.slice(0, 7)} -- ${f.path}`, f.path)}
                   onMouseLeave={() => setPreview(null)}
                 >

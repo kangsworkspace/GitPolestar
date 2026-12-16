@@ -26,7 +26,7 @@ export function Detail(p: { tab: Tab; laneCount: number }) {
 function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const select = useStore((s) => s.select)
   const reveal = useStore((s) => s.reveal)
-  const openDiff = useStore((s) => s.openDiff)
+  const toggleDiff = useStore((s) => s.toggleDiff)
   const wide = useStore((s) => !!s.settings.diff?.wide)
   const sel = tab.selected
   const stopped = useConflict((s) => !!s.repos[tab.root]?.c)
@@ -99,7 +99,7 @@ function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
           <FileList
             files={v.files}
             open={tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash ? tab.diff.req.path : undefined}
-            onOpen={(f) => void openDiff(tab.root, { kind: 'commit', hash: v.hash, path: f.path, from: f.from })}
+            onOpen={(f) => toggleDiff(tab.root, { kind: 'commit', hash: v.hash, path: f.path, from: f.from })}
           />
           {tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash && !wide && <DiffView tab={tab} diff={tab.diff} />}
         </>
@@ -163,7 +163,7 @@ function FileList({ files, open, onOpen }: { files: ChangedFile[]; open?: string
 function StashDetail(props: { tab: Tab; hash: string; stashRef: string; subject: string; files?: ChangedFile[]; wide: boolean }) {
   const { tab, hash, stashRef, subject, files, wide } = props
   const run = useStore((s) => s.run)
-  const openDiff = useStore((s) => s.openDiff)
+  const toggleDiff = useStore((s) => s.toggleDiff)
   const d = tab.diff?.req.kind === 'commit' && tab.diff.req.hash === hash ? tab.diff : undefined
   const e = tab.refs?.stashes?.find((x) => x.ref === stashRef)
   return (
@@ -207,7 +207,7 @@ function StashDetail(props: { tab: Tab; hash: string; stashRef: string; subject:
         <FileList
           files={files}
           open={d?.req.path}
-          onOpen={(f) => void openDiff(tab.root, { kind: 'commit', hash, path: f.path, from: f.from })}
+          onOpen={(f) => toggleDiff(tab.root, { kind: 'commit', hash, path: f.path, from: f.from })}
         />
       ) : (
         <p className="dim">{t('common.loading')}</p>

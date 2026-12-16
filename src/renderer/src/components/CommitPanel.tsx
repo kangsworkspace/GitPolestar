@@ -22,12 +22,12 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   const setDraft = useStore((s) => s.setDraft)
   const setBand = useStore((s) => s.setBand)
   const setPreview = useStore((s) => s.setPreview)
-  const openDiff = useStore((s) => s.openDiff)
+  const toggleDiff = useStore((s) => s.toggleDiff)
   const wide = useStore((s) => !!s.settings.diff?.wide)
   const files = (tab.status?.files ?? []).filter((f) => f.kind !== 'ignored')
   const dreq = tab.diff?.req.kind === 'work' ? tab.diff.req : undefined
   const show = (f: StatusFile, kind: 'u' | 's') =>
-    void openDiff(
+    toggleDiff(
       tab.root,
       kind === 's'
         ? { kind: 'work', path: f.path, staged: true, from: f.from }

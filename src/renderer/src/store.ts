@@ -192,6 +192,8 @@ interface State {
 
   openDiff(root: string, req: DiffReq): Promise<void>
   closeDiff(root: string): void
+  /** A file in a list: opens its diff, and the same file again closes it (결정 12-16) */
+  toggleDiff(root: string, req: DiffReq): void
   refreshDiff(root: string): Promise<void>
   /** Pick lines: one (toggle), a range from the last click (shift), or a whole hunk / nothing */
   pickLines(root: string, how: { toggle?: string; range?: string; set?: string[] }): void
@@ -709,6 +711,12 @@ export const useStore = create<State>((set, get) => {
 
     closeDiff(root) {
       patchTab(root, null, { diff: undefined })
+    },
+
+    toggleDiff(root, req) {
+      const cur = tab(root)?.diff
+      if (cur && diffKey(cur.req) === diffKey(req)) get().closeDiff(root)
+      else void get().openDiff(root, req)
     },
 
     async refreshDiff(root) {
