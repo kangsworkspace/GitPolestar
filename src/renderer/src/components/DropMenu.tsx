@@ -33,8 +33,11 @@ export function DropMenu() {
       close()
     }
     window.addEventListener('keydown', esc, true)
-    return () => window.removeEventListener('keydown', esc, true)
-  }, [m, close])
+    return () => {
+      window.removeEventListener('keydown', esc, true)
+      setPreview(null)
+    }
+  }, [m, close, setPreview])
 
   if (!m) return null
   const { join, pr } = m
@@ -58,8 +61,8 @@ export function DropMenu() {
   }
   const prLine = () => setPreview(pr && !there ? `gh pr create --base ${pr.base} --head ${pr.head}` : null, t('pr.create'))
   // Keep the menu inside the window.
-  const left = Math.min(m.x, window.innerWidth - 260)
-  const top = Math.min(m.y, window.innerHeight - 140)
+  const left = Math.min(m.x, window.innerWidth - 340)
+  const top = Math.min(m.y, window.innerHeight - 180)
   return (
     <div className="dropbg" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="dropm" role="menu" aria-label={join ? `${join.other} · ${join.head}` : `${pr?.head} · ${pr?.base}`} ref={box} style={{ left, top }}>

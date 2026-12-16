@@ -241,11 +241,14 @@ export const usePr = create<PState>((set, get) => ({
       return false
     }
     if (a.kind === 'merge') {
-      const gone = here && v.drop && v.d ? dropAction(tabOf(root), v.d) : null
+      // Where merges wait in a queue gh says yes before anything is merged: its branch must stay until then.
+      const now = await window.tail.prView(root, a.n)
+      const merged = now.ok && now.value.state === 'merged'
+      const gone = merged && here && v.drop && v.d ? dropAction(tabOf(root), v.d) : null
       if (gone) await main().run(root, gone, { confirmed: true })
       // Brings the merge into the graph (and the list is read again after it — below).
       await main().run(root, { kind: 'fetch' })
-      main().setToast(root, { title: t('pr.merged'), sub: `#${a.n}${v?.d ? ` → ${v.d.base}` : ''}`, at: Date.now(), fx: 'merge' })
+      main().setToast(root, { title: t(merged ? 'pr.merged' : 'pr.queued'), sub: `#${a.n}${v?.d ? ` → ${v.d.base}` : ''}`, at: Date.now(), ...(merged ? { fx: 'merge' } : {}) })
     } else if (a.kind !== 'comment' && a.kind !== 'checkout') void get().refresh(root)
     if (get().views[root]?.n === a.n) {
       get().setView(root, { busy: undefined, ask: undefined, ...(a.kind === 'comment' || a.kind === 'review' ? { text: '' } : {}) })

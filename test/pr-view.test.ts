@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { blocks, inlines } from '../src/shared/md'
 import { formatCommand } from '../src/shared/gitParse'
 import {
-  allChecks, filterPrs, parseChecks, parsePrList, parsePrRules, parsePrView, prActArgs, prByBranch, prCreateArgs, prNumber, prPair, prTone, templatePaths, unpushed
+  allChecks, filterPrs, headName, parseChecks, parsePrList, parsePrRules, parsePrView, prActArgs, prByBranch, prCreateArgs, prNumber, prPair, prTone, templatePaths, unpushed
 } from '../src/shared/pr'
 import { actPr, readPr, readPrChoices, readPrDiff, readPrRules } from '../src/main/prView'
 import { createPr } from '../src/main/gh'
@@ -45,6 +45,7 @@ describe('reading the list', () => {
   })
 
   it("a fork's branch is not ours, even with the same name", () => {
+    expect(headName(one({ isCrossRepository: true, headRefName: 'main', headRepositoryOwner: { login: 'dora' } }))).toBe('dora:main')
     expect(prByBranch([one({ isCrossRepository: true, headRefName: 'main' })]).size).toBe(0)
   })
 

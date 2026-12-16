@@ -1,5 +1,5 @@
 import { t } from '@shared/i18n'
-import { prTone, type PrCheck, type PullRequest } from '@shared/pr'
+import { headName, prTone, type PrCheck, type PullRequest } from '@shared/pr'
 import { Icon, type IconName } from './Icon'
 
 const CHECK: Record<PrCheck['state'], IconName> = { pass: 'check', fail: 'alert', pending: 'clock', skip: 'minus' }
@@ -32,7 +32,7 @@ export function prTip(p: PullRequest): string {
   const state = [p.draft && t('pr.draftTag'), p.checks && t(`pr.checks.${p.checks}`), p.review && t(`pr.review.${p.review}`)].filter(Boolean).join(' · ')
   return [
     `#${p.number} ${p.title}`,
-    `${p.head} → ${p.base}${p.author ? ` · ${p.author}` : ''}`,
+    `${headName(p)} → ${p.base}${p.author ? ` · ${p.author}` : ''}`,
     state,
     p.reviewers.length ? `${t('pr.reviewers')}: ${p.reviewers.join(', ')}` : '',
     p.labels.map((l) => l.name).join(', ')

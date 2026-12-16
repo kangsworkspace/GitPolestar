@@ -50,11 +50,12 @@ src/main/        메인 프로세스 — 창 · 메뉴 · IPC · 설정 파일
   git/rebase.ts  다시 정리(interactive rebase) 계획 읽기 — todo 는 shared/rebase.ts
   git/predict.ts 충돌 미리 알림 — merge-tree 로 시험 합치기(저장소는 그대로) · 옛 git 이면 겹친 파일
   gh.ts          사용자의 gh 를 부르는 곳 · PR 목록 · 만들기. 시험은 scripts/fake-gh/gh 만
+  prView.ts      PR 하나 읽기(대화 · diff) · 병합 · 닫기 · 댓글 · 리뷰 · 만들기 칸의 템플릿 · 사람 · 라벨
   publish.ts     「GitHub에 올리기」 · 「주소로 연결」
   settings.ts    ~/Library/Application Support/GitPolestar/settings.json (저장소 안엔 아무것도 안 씀)
   migrate.ts     첫 실행 때 옛 이름 폴더(Tail)의 settings.json 을 복사해 온다 (옛 폴더는 그대로)
 src/preload/     window.tail — 화면이 부를 수 있는 것 전부
-src/shared/      타입 · git 출력 파서 · diff 파서와 부분 패치(diff.ts) · 명령 미리보기(commands.ts) · todo(rebase.ts) · 저장소 규칙(rules.ts) · PR(pr.ts) · 충돌 미리 알림 파서 · 대상 고르기 · 문구(predict.ts) · 움직임 목록(motion.ts) · 올리기(publish.ts) · 토큰 가림(redact.ts) — 순수 함수
+src/shared/      타입 · git 출력 파서 · diff 파서와 부분 패치(diff.ts) · 명령 미리보기(commands.ts) · todo(rebase.ts) · 저장소 규칙(rules.ts) · PR(pr.ts) · 충돌 미리 알림 파서 · 대상 고르기 · 문구(predict.ts) · PR 본문(md.ts) · 움직임 목록(motion.ts) · 올리기(publish.ts) · 토큰 가림(redact.ts) — 순수 함수
 src/renderer/    React 화면
   src/graph/layout.ts   레인 배정 (순수, Web Worker 에서 돈다)
   src/graph/render.ts   줄 → SVG 경로 (순수, 테마 토큰을 받는다)
@@ -85,7 +86,14 @@ scripts/make-fixtures.sh   시험용 git log 고정 파일을 임시 저장소�
 
 ## PR · 올리기 (gh)
 
-시스템 `gh` 를 그대로 부른다 — 앱은 GitHub 토큰을 들지 않는다. 사이드바 「PR · gh」 칸에 열린 PR, 그래프 이름표에 `#번호`. 툴바 「PR」 또는 ⇧⌘P 로 지금 브랜치의 PR 만들기(제목 · 본문 · base · 초안 → 실행할 `gh pr create …` → 확인 띠). gh 가 없으면 PR 칸에 「gh 설치」, 로그인 안 됐으면 「GitHub 로그인」. gh 자리는 `TAIL_GH` → PATH → `/opt/homebrew/bin` · `/usr/local/bin`.
+시스템 `gh` 를 그대로 부른다 — 앱은 GitHub 토큰을 들지 않는다. 사이드바 「PR · gh」 칸에 열린 PR, 그래프 이름표에 `#번호`. 툴바 「PR」 또는 ⇧⌘P 는 지금 브랜치의 PR 을 열고, 없으면 PR 만들기를 연다.
+
+- **만들기** — 브랜치를 다른 브랜치 위로 끌어 놓거나 이름표를 우클릭한다. 받을 브랜치는 원격에 있어야 한다(`prPair`). 안 올린 커밋이 있으면 확인 띠에 `git push …` 와 `gh pr create …` 가 같이 보이고, push 가 안 되면 거기서 멈춘다. 템플릿은 원격의 받을 브랜치에서 읽는다(`templatePaths`).
+- **보기** — 목록이나 이름표의 `#번호` 를 누르면 그래프 자리에 대화 · 커밋 · 바뀐 파일(`gh pr diff`)이 나온다. 본문은 `shared/md.ts` 가 조각으로 읽고 React 가 그린다 — HTML 로 넣지 않는다.
+- **병합 · 닫기** — 명령이 보이는 확인 띠를 거친다. 병합은 화면에서 본 커밋에만 한다(`--match-head-commit`). 병합 뒤 브랜치 지우기는 원격 브랜치만이고 기본은 끔.
+- 검사 정보를 못 읽는 토큰이면 검사만 빼고 다시 읽는다.
+
+ gh 가 없으면 PR 칸에 「gh 설치」, 로그인 안 됐으면 「GitHub 로그인」. gh 자리는 `TAIL_GH` → PATH → `/opt/homebrew/bin` · `/usr/local/bin`.
 
 「GitHub에 올리기」는 `gh repo create <올릴 곳>/<이름> --private|--public --source . --remote origin --push`. gh 는 저장소를 먼저 만들고 push 를 나중에 하므로, 실패 뒤 `origin` 이 있으면 「만들어졌고 push 만 실패」로 보고 보통 Push 실패 띠로 넘긴다. 「주소로 연결」는 `git remote add origin` + `push -u` 이고, 안 되는 주소면 `origin` 을 도로 뺀다.
 
@@ -129,6 +137,7 @@ git 동작마다 1초 안팎의 별자리 움직임이 한 번 — commit · bra
 scripts/smoke.sh <폴더>                # 그래프 · diff · 커밋
 zsh scripts/smoke-conflict.sh <폴더>   # 충돌
 zsh scripts/smoke-m4b.sh <폴더>        # 다시 정리 · 저장소 설정 · PR
+zsh scripts/smoke-pr.sh <폴더>         # PR 목록 · 끌어 놓기 · 만들기 · 보기 · 병합
 zsh scripts/smoke-m4c.sh <폴더>        # 충돌 미리 알림 · 움직임
 zsh scripts/smoke-m5.sh <폴더>         # 좁은 툴바 · ⌘K · 끌어 놓기 · 편집기
 zsh scripts/smoke-account.sh <폴더>    # 첫 실행 · 로그인 · 계정

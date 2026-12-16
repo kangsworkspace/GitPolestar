@@ -32,7 +32,7 @@ describe('pure', () => {
     expect(prProblem({ ...draft, head: '' })).toMatch(/분리된 HEAD/)
     expect(prProblem({ ...draft, base: 'feature/refund' })).toMatch(/현재 브랜치와 같음/)
     expect(prProblem({ ...draft, base: '--web' })).toMatch(/형식 오류/)
-    expect(formatCommand(prListArgs(), 'gh')).toMatch(/^gh pr list --state open --limit 50 --json number,title,headRefName,\S+,statusCheckRollup,reviewDecision,\S+$/)
+    expect(formatCommand(prListArgs(), 'gh')).toMatch(/^gh pr list --state open --limit 50 --json number,title,headRefName,\S+,statusCheckRollup$/)
     expect(baseChoices(['origin/feature/x', 'origin/develop', 'origin/main', 'origin/HEAD', 'origin/feature/refund'], 'feature/refund')).toEqual(['main', 'develop', 'feature/x'])
     expect(createdUrl('Creating pull request…\nhttps://github.test/shop/shop-web/pull/43\n')).toBe('https://github.test/shop/shop-web/pull/43')
   })
@@ -74,6 +74,14 @@ describe('main/gh with the fake gh', () => {
     expect(gh.calls()).toEqual([['auth', 'status'], prListArgs()])
     const shown = records.filter((x) => x.tool === 'gh')
     expect(shown.map((x) => formatCommand(x.args, x.tool))).toEqual([formatCommand(prListArgs(), 'gh')])
+  })
+
+  it('a token that may not read checks: the list without them, not an error', async () => {
+    gh.set('prs.json', SAMPLE_PRS)
+    gh.set('no-checks', '')
+    const r = await listPrs(repo())
+    expect([r.state.kind, r.prs.length]).toEqual(['ok', 2])
+    expect(gh.calls().at(-1)).toEqual(prListArgs(false))
   })
 
   it('not logged in: one line, no pr list call', async () => {

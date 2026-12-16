@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { diffPath } from '@shared/diff'
 import { formatCommand } from '@shared/gitParse'
 import { t } from '@shared/i18n'
-import { MERGE_HOWS, prActArgs, type PrAct, type PrDetail, type PrAnswer } from '@shared/pr'
+import { headName, MERGE_HOWS, prActArgs, type PrAct, type PrDetail, type PrAnswer } from '@shared/pr'
 import { useAccount } from '../account'
 import { blockedBy, preview } from '../actions'
 import { fullDate, shortDate, shortHash } from '../format'
@@ -16,6 +16,7 @@ import { Md } from './Md'
 import { CheckMark } from './PrMarks'
 import { LabelDot } from './PrSheet'
 import { tx } from './Term'
+import { Toast } from './Toast'
 import '../pr.css'
 
 /**
@@ -93,7 +94,7 @@ export function PrView({ tab }: { tab: Tab }) {
         </span>
         {p && (
           <span className="pvbr mono">
-            <b title={p.head}>{p.head}</b> → <b title={p.base}>{p.base}</b>
+            <b title={headName(p)}>{headName(p)}</b> → <b title={p.base}>{p.base}</b>
           </span>
         )}
         {d && (
@@ -123,6 +124,7 @@ export function PrView({ tab }: { tab: Tab }) {
           <Side tab={tab} v={v} d={d} />
         </div>
       )}
+      <Toast tab={tab} />
     </div>
   )
 }
@@ -140,7 +142,7 @@ function Ask({ tab, v, d }: { tab: Tab; v: PrOpen; d: PrDetail }) {
       <div className="sl">
         <Icon name={merge ? 'merge' : 'warn'} className="acc" />
         <span className="tx">
-          <b>{merge ? tx(`pr.how.${how}`) : t('pr.closePr')}</b> — #{v.n} {merge ? `${d.head} → ${d.base}` : d.title}
+          <b>{merge ? tx(`pr.how.${how}`) : t('pr.closePr')}</b> — #{v.n} {merge ? `${headName(d)} → ${d.base}` : d.title}
         </span>
         <span className="sp" />
         <span className="bx">
@@ -180,7 +182,7 @@ function Side({ tab, v, d }: { tab: Tab; v: PrOpen; d: PrDetail }) {
     <aside className="pvside">
       {open && (
         <section className="pvbox" aria-label={t('pr.merge.ask')}>
-          {d.block && (
+          {d.block && d.block !== 'draft' && (
             <span className={d.block === 'conflict' ? 'pvwhy bad' : 'pvwhy'}>
               <Icon name="warn" small />
               {t(`pr.block.${d.block}`)}

@@ -6,7 +6,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { t } from '../shared/i18n'
-import { createdUrl, parsePrList, prCreateArgs, prListArgs, type GhState, type PrCreated, type PrDraft, type PullRequest } from '../shared/pr'
+import { createdUrl, noChecksAllowed, parsePrList, prCreateArgs, prListArgs, type GhState, type PrCreated, type PrDraft, type PullRequest } from '../shared/pr'
 import { redact } from '../shared/redact'
 import type { Result } from '../shared/types'
 import { killTree, newCommandId, report } from './git/runGit'
@@ -129,7 +129,8 @@ const NOT_GITHUB = /none of the git remotes|not a git repository|no git remotes|
 export async function listPrs(root: string): Promise<{ state: GhState; prs: PullRequest[] }> {
   const state = await ghState(root)
   if (state.kind !== 'ok') return { state, prs: [] }
-  const r = await runGh(root, prListArgs())
+  let r = await runGh(root, prListArgs())
+  if (r.code !== 0 && noChecksAllowed(r.stderr)) r = await runGh(root, prListArgs(false))
   if (r.code !== 0) {
     const text = lastLine(r)
     return { state: NOT_GITHUB.test(r.stderr) ? { kind: 'not-github', text } : { kind: 'error', text }, prs: [] }

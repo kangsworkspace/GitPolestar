@@ -70,7 +70,7 @@ const prs = [
   { ...base, number: 42, title: 'Refund API', headRefName: 'feature/refund', url: url(42), author: { login: 'mina' }, statusCheckRollup: [check('test', 'SUCCESS'), check('lint', 'SUCCESS'), check('deploy', 'SKIPPED')], reviewDecision: 'APPROVED', latestReviews: approved, reviewRequests: [{ login: 'jun' }], assignees: [{ login: 'mina' }], labels: [L.feature, L.payment] },
   { ...base, number: 41, title: 'Block duplicate coupons', headRefName: 'feature/coupon', url: url(41), author: { login: 'alex' }, isDraft: true, statusCheckRollup: [check('test', '')], assignees: [{ login: 'mina' }], labels: [L.feature] },
   { ...base, number: 40, title: 'Resend receipts', headRefName: 'feature/receipt', url: url(40), author: { login: 'jun' }, statusCheckRollup: [check('test', 'FAILURE'), check('lint', 'SUCCESS')], reviewDecision: 'REVIEW_REQUIRED', reviewRequests: [{ login: 'mina' }] },
-  { ...base, number: 39, title: 'Fix a typo in the README', headRefName: 'main', url: url(39), author: { login: 'dora' }, isCrossRepository: true, reviewDecision: 'CHANGES_REQUESTED', latestReviews: [review('R9', 'mina', 'CHANGES_REQUESTED', 'One more place.', '2026-12-02T08:00:00Z')], labels: [L.docs] }
+  { ...base, number: 39, title: 'Fix a typo in the README', headRefName: 'main', url: url(39), author: { login: 'dora' }, isCrossRepository: true, headRepositoryOwner: { login: 'dora' }, reviewDecision: 'CHANGES_REQUESTED', latestReviews: [review('R9', 'mina', 'CHANGES_REQUESTED', 'One more place.', '2026-12-02T08:00:00Z')], labels: [L.docs] }
 ]
 const put = (name, x) => writeFileSync(join(gh, name), typeof x === 'string' ? x : JSON.stringify(x))
 put('prs.json', prs)

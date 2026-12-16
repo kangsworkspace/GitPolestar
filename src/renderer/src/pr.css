@@ -10,7 +10,7 @@
 .pvst.closed { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); }
 .pvst.merged { background: color-mix(in srgb, var(--l0) 18%, transparent); color: var(--ink); }
 .pvsub { display: flex; align-items: center; gap: var(--sp-6); padding: 0 var(--sp-8) var(--sp-5); border-bottom: var(--bw) solid var(--line); font-size: var(--fs-xs); color: var(--mute); flex: none; min-width: 0; }
-.pvsub .seg button { padding: var(--sp-2) var(--sp-5); display: inline-flex; gap: var(--sp-3); white-space: nowrap; }
+.pvsub .seg button { padding: var(--sp-2) var(--sp-5); display: inline-flex; align-items: center; gap: var(--sp-3); white-space: nowrap; }
 .pvsub .seg .n { font: var(--fs-xs) var(--mono); color: var(--mute); }
 .pvbr { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
 .pvbr b { color: var(--ink2); font-weight: 600; }

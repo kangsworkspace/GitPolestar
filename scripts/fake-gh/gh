@@ -23,6 +23,8 @@
 # PR 보기 · 하기 (GitKraken 결, 12-16):
 #   pr-<n>.json  — what `gh pr view <n> --json …` prints (missing = error). merge · close · reopen · ready
 #                  rewrite its "state" · "isDraft" (written without spaces: "state":"OPEN")
+#   merge-queue  — if present: `gh pr merge` works but the PR stays open (it waits in a queue)
+#   no-checks    — if present: a token that may not read checks (`gh pr list` with them fails)
 #   pr-<n>.diff  — what `gh pr diff <n>` prints
 #   lines-<n>.json — comments on lines (`gh api repos/{owner}/{repo}/pulls/<n>/comments…`, missing = [])
 #   people.json · labels.json — assignable people · labels (missing = [])
@@ -89,6 +91,7 @@ case "$1 $2" in
     if [ -f "$d/repos.json" ]; then cat "$d/repos.json"; else echo "[]"; fi
     exit 0 ;;
   "pr list")
+    case "$*" in *statusCheckRollup*) if [ -f "$d/no-checks" ]; then echo "GraphQL: Resource not accessible by personal access token (repository.pullRequests.nodes.0.statusCheckRollup)" >&2; exit 1; fi ;; esac
     if [ -f "$d/prs.json" ]; then cat "$d/prs.json"; else echo "[]"; fi
     exit 0 ;;
   "pr view")
@@ -122,12 +125,13 @@ case "$1 $2" in
     n="$3"
     case "$2" in
       create) if [ -f "$d/create-url" ]; then cat "$d/create-url"; else echo "https://github.test/shop/shop-web/pull/43"; fi ;;
-      merge) edit 's/"state":"OPEN"/"state":"MERGED"/' ;;
+      merge) [ -f "$d/merge-queue" ] || edit 's/"state":"OPEN"/"state":"MERGED"/' ;;
       close) edit 's/"state":"OPEN"/"state":"CLOSED"/' ;;
       reopen) edit 's/"state":"CLOSED"/"state":"OPEN"/' ;;
       ready) edit 's/"isDraft":true/"isDraft":false/' ;;
       checkout) git switch -q -c "pr-$3" >&2 || exit 1 ;;
     esac
+    [ "$2" = merge ] && [ -f "$d/merge-queue" ] && exit 0
     [ -f "$d/prs.after-$2.json" ] && cp "$d/prs.after-$2.json" "$d/prs.json"
     exit 0 ;;
 esac

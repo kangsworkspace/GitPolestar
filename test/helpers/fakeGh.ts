@@ -16,7 +16,7 @@ export interface FakeGh {
   calls(): string[][]
   /** The --body-file content of the last create */
   body(): string
-  set(file: `pr-${number}.${'json' | 'diff'}` | `lines-${number}.json` | `prs.after-${string}.json` | `${string}-fail` | 'people.json' | 'labels.json' | 'rules.json' | 'auth' | 'prs.json' | 'create-url' | 'create-fail' | 'login-delay' | 'login-code' | 'login-fail' | 'login-prompt' | 'user.json' | 'repos.json' | 'orgs.json' | 'repo-fail' | 'push-fail' | 'create-delay', text: string): void
+  set(file: `pr-${number}.${'json' | 'diff'}` | `lines-${number}.json` | `prs.after-${string}.json` | `${string}-fail` | 'no-checks' | 'merge-queue' | 'people.json' | 'labels.json' | 'rules.json' | 'auth' | 'prs.json' | 'create-url' | 'create-fail' | 'login-delay' | 'login-code' | 'login-fail' | 'login-prompt' | 'user.json' | 'repos.json' | 'orgs.json' | 'repo-fail' | 'push-fail' | 'create-delay', text: string): void
 }
 
 /** `dir`: answers that are there already (scripts/pr-repo.mjs) */

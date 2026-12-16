@@ -8,6 +8,7 @@ import type { MenuAction } from '../shared/types'
 import { trayFrames } from './tray'
 import { smokeAccount } from './smokeAccount'
 import { smokeFrame } from './smokeFrame'
+import { smokePr } from './smokePr'
 import { smokeReadme } from './smokeReadme'
 
 // Dev-only visual check. Never used in normal runs.
@@ -40,6 +41,7 @@ import { smokeReadme } from './smokeReadme'
 //   TAIL_SMOKE_ACCOUNT=1          계정 (12-14, scripts/smoke-account.sh, with TAIL_SMOKE_WELCOME=1): 시작 화면 ·
 //                                 gh 설치 · code · 프로필 · 첫 저장소 · 복제 · 설정 › 계정 · commit panel name ·
 //                                 email · PR 「GitHub 로그인」 · push auth band HTTPS / SSH · ⌘K (./smokeAccount.ts)
+//   TAIL_SMOKE_PR=1               PR (12-16, scripts/smoke-pr.sh, fake gh): 목록 · 만들기 · 보기 · 병합 (./smokePr.ts)
 //   TAIL_SMOKE_README=<scene>     one picture for README (scripts/readme-images.sh, ./smokeReadme.ts)
 // Opens the repo in a throwaway profile, screenshots, and quits.
 
@@ -283,6 +285,7 @@ export async function runSmoke(win: BrowserWindow, send: (a: MenuAction) => void
   if (repo && process.env.TAIL_SMOKE_M5) await smokeM5(win, themes, send, store, shot)
   if (process.env.TAIL_SMOKE_ACCOUNT) await smokeAccount(smokeOut, themes, send, js, shot)
   if (process.env.TAIL_SMOKE_README) await smokeReadme(process.env.TAIL_SMOKE_README, win, js, store, shot)
+  if (repo && process.env.TAIL_SMOKE_PR) await smokePr(win, themes, send, js, shot)
   if (repo && process.env.TAIL_SMOKE_FRAME) await smokeFrame(win, themes, send, js, shot)
 
   if (process.env.TAIL_SMOKE_SETTINGS) {

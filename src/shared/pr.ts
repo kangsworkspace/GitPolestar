@@ -15,6 +15,8 @@ export interface PullRequest {
   author?: string
   /** From another repository: its branch is not one of ours */
   fork: boolean
+  /** Whose repository that is */
+  owner?: string
   /** CI of its last commit, all together. Missing = no checks */
   checks?: PrChecks
   /** Where the review stands. Missing = nobody asked, nobody answered */
@@ -68,11 +70,15 @@ export function ghNotice(s: GhState): string | null {
   }
 }
 
-const PR_FIELDS = 'number,title,headRefName,baseRefName,url,isDraft,author,isCrossRepository,statusCheckRollup,reviewDecision,latestReviews,reviewRequests,assignees,labels'
+const PR_FIELDS = 'number,title,headRefName,baseRefName,url,isDraft,author,isCrossRepository,headRepositoryOwner,reviewDecision,latestReviews,reviewRequests,assignees,labels'
+const CHECKS = ',statusCheckRollup'
 
-export function prListArgs(): string[] {
-  return ['pr', 'list', '--state', 'open', '--limit', '50', '--json', PR_FIELDS]
+/** `checks: false` — a token that may not read checks: gh refuses the whole answer when they are asked for. */
+export function prListArgs(checks = true): string[] {
+  return ['pr', 'list', '--state', 'open', '--limit', '50', '--json', PR_FIELDS + (checks ? CHECKS : '')]
 }
+
+export const noChecksAllowed = (stderr: string): boolean => /not accessible by/i.test(stderr)
 
 interface GhWho {
   login?: string
@@ -110,6 +116,7 @@ interface GhPr {
   isDraft?: boolean
   author?: GhWho
   isCrossRepository?: boolean
+  headRepositoryOwner?: GhWho | null
   statusCheckRollup?: GhCheck[] | null
   reviewDecision?: string
   latestReviews?: GhReview[] | null
@@ -170,6 +177,7 @@ function toPr(p: GhPr): PullRequest {
     draft: !!p.isDraft,
     author: p.author?.login,
     fork: !!p.isCrossRepository,
+    owner: p.isCrossRepository ? who(p.headRepositoryOwner ?? undefined) || undefined : undefined,
     checks: allChecks(parseChecks(p.statusCheckRollup)),
     review: reviewOf(p),
     reviewers: (p.reviewRequests ?? []).map(who).filter(Boolean),
@@ -184,6 +192,9 @@ export function parsePrList(json: string): PullRequest[] {
   if (!Array.isArray(raw)) throw new Error(t('err.ghNotList'))
   return raw.filter((p) => typeof p.number === 'number' && typeof p.headRefName === 'string').map(toPr)
 }
+
+/** Its branch as GitHub writes it: 「dora:main」 for a fork's */
+export const headName = (p: Pick<PullRequest, 'head' | 'owner'>): string => (p.owner ? `${p.owner}:${p.head}` : p.head)
 
 /** Branch name → its open PR (graph labels show #number). */
 export function prByBranch(prs: PullRequest[]): Map<string, PullRequest> {
@@ -316,7 +327,7 @@ export type PrBlock = 'draft' | 'conflict' | 'behind' | 'rules'
 
 const VIEW_FIELDS = `${PR_FIELDS},body,state,headRefOid,createdAt,additions,deletions,changedFiles,commits,comments,reviews,mergeable,mergeStateStatus`
 
-export const prViewArgs = (n: number): string[] => ['pr', 'view', String(n), '--json', VIEW_FIELDS]
+export const prViewArgs = (n: number, checks = true): string[] => ['pr', 'view', String(n), '--json', VIEW_FIELDS + (checks ? CHECKS : '')]
 export const prDiffArgs = (n: number): string[] => ['pr', 'diff', String(n), '--color', 'never']
 /** Comments on lines are not in `gh pr view` */
 export const prLinesArgs = (n: number): string[] => ['api', `repos/{owner}/{repo}/pulls/${n}/comments?per_page=100`]

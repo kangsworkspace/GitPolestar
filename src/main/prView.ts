@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { parseDiff, type FileDiff } from '../shared/diff'
 import { t } from '../shared/i18n'
 import {
-  hexOk, parsePrRules, parsePrView, prActArgs, prDiffArgs, prLabelsArgs, prLinesArgs, prPeopleArgs, prRulesArgs, prViewArgs, templatePaths,
+  hexOk, noChecksAllowed, parsePrRules, parsePrView, prActArgs, prDiffArgs, prLabelsArgs, prLinesArgs, prPeopleArgs, prRulesArgs, prViewArgs, templatePaths,
   type PrAct, type PrChoices, type PrDetail, type PrLabel, type PrRules
 } from '../shared/pr'
 import type { Result } from '../shared/types'
@@ -18,7 +18,11 @@ const isNumber = (n: unknown): n is number => Number.isInteger(n) && (n as numbe
 
 export async function readPr(root: string, n: number): Promise<Result<PrDetail>> {
   if (!isNumber(n)) return { ok: false, error: t('pr.err.number') }
-  const [view, lines] = await Promise.all([runGh(root, prViewArgs(n)), runGh(root, prLinesArgs(n), { quiet: true })])
+  const first = async () => {
+    const r = await runGh(root, prViewArgs(n))
+    return r.code !== 0 && noChecksAllowed(r.stderr) ? runGh(root, prViewArgs(n, false)) : r
+  }
+  const [view, lines] = await Promise.all([first(), runGh(root, prLinesArgs(n), { quiet: true })])
   if (view.code !== 0) return { ok: false, error: lastLine(view) }
   try {
     return { ok: true, value: parsePrView(view.stdout, lines.code === 0 ? lines.stdout : '[]') }
