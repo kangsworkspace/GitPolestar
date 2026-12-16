@@ -12,6 +12,10 @@ import { useConflict } from './conflict'
 import { useRebase } from './rebase'
 import { usePredict } from './predict'
 
+// Groups kept in their own files (stash · PR) take the frame from here.
+export { popup, type Entry }
+export const sep = (_n?: number): Entry => SEP
+
 const st = () => useStore.getState()
 
 /** Switch, asking what to do with uncommitted changes first (2판 「전환 — 이름표 두 번 누르기」). */
