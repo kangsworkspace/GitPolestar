@@ -1,8 +1,10 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { isHidden, show, STASHES, withTwin } from '@shared/graphView'
 import { t } from '@shared/i18n'
 import type { BranchRef } from '@shared/types'
 import { colorVar } from '../graph/render'
 import { parseTrack } from '../format'
+import { groupMenu } from '../menuPlaces'
 import { branchMenu, stashMenu, switchToRef } from '../menus'
 import { useStore, type Tab } from '../store'
 import { Icon, type IconName } from './Icon'
@@ -71,7 +73,14 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const fold = (key: string, label: ReactNode, n?: number) => {
     const shut = collapsed.includes(key)
     return (
-      <h3 className="sgh">
+      <h3
+        className="sgh"
+        onContextMenu={(e) => {
+          if (key === 'pr') return
+          e.preventDefault()
+          groupMenu(tab, key)
+        }}
+      >
         <button className="sgb" aria-expanded={!shut} onClick={() => toggleGroup(key)} title={shut ? t('sidebar.expand') : t('sidebar.collapse')}>
           <Icon name={shut ? 'chevron-right' : 'chevron-down'} small />
           {label}
@@ -81,6 +90,27 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
     )
   }
   const open = (key: string) => !collapsed.includes(key)
+  // 숨기기 · 이것만 보기 (12-16): an eye on what is left out · shown alone. Pressing it brings the rest back.
+  const view = useStore((s) => s.settings.graphView?.[tab.root])
+  const setView = useStore((s) => s.setGraphView)
+  const eye = (full: string) => {
+    if (!isHidden(view, full) && !view?.only) return null
+    const off = isHidden(view, full)
+    if (off && view?.only) return null
+    return (
+      <span
+        className={off ? 'veye' : 'veye on'}
+        title={t(off ? 'view.show' : 'view.all')}
+        onClick={(e) => {
+          e.stopPropagation()
+          void setView(tab.root, off ? show(view, withTwin(refs, full)) : undefined)
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        <Icon name={off ? 'eye-off' : 'eye'} small />
+      </span>
+    )
+  }
   const [q, setQ] = useState('')
   const [miss, setMiss] = useState<string | null>(null)
   const refs = tab.refs?.refs ?? []
@@ -94,6 +124,8 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
 
   const go = async (r: BranchRef) => {
     setMiss(null)
+    // Pressing a hidden one asks to see it.
+    if (isHidden(view, r.full) && !view?.only) await setView(tab.root, show(view, withTwin(refs, r.full)))
     const found = await reveal(tab.root, r.target)
     if (!found) setMiss(r.full)
   }
@@ -119,7 +151,7 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
               return (
                 <button
                   key={r.full}
-                  className={['si', cur && 'cur', miss === r.full && 'miss'].filter(Boolean).join(' ')}
+                  className={['si', cur && 'cur', miss === r.full && 'miss', isHidden(view, r.full) && 'off'].filter(Boolean).join(' ')}
                   onClick={() => void go(r)}
                   onDoubleClick={() => (r.kind === 'local' || r.kind === 'remote') && switchToRef(tab, r)}
                   onContextMenu={(e) => {
@@ -138,6 +170,7 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
                       {tr.behind > 0 && `↓${tr.behind}`}
                     </span>
                   )}
+                  {eye(r.full)}
                   {clashes.has(r.name) && <ClashMark title={clashTitle(tab.refs?.head.branch ?? 'HEAD', clashes.get(r.name)!)} />}
                   {r.kind === 'local' && r.upstream && !tr.ahead && !tr.behind && !tr.gone && (
                     <span className="mt" title={t('chip.upToDate', { name: r.upstream })}>
@@ -155,7 +188,7 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
         {open('stash') && stashes.map((x) => (
           <button
             key={x.hash}
-            className="si"
+            className={isHidden(view, STASHES) ? 'si off' : 'si'}
             onClick={() => void reveal(tab.root, x.hash)}
             onContextMenu={(e) => {
               e.preventDefault()

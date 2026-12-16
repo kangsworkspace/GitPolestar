@@ -21,10 +21,12 @@ export interface HeadState {
 
 /** What the write needs read beforehand, beyond HEAD. */
 export interface Before extends HeadState {
-  /** branch-delete: the branch's commit · stash-drop: the stash commit */
+  /** branch-delete: the branch's commit · stash-drop: the stash commit · tag-delete: what the tag ref holds */
   hash?: string
   /** stash-drop: the stash's reflog message (「On main: …」) */
   message?: string
+  /** upstream: what the branch followed (null = nothing) */
+  upstream?: string | null
 }
 
 export interface After extends HeadState {
@@ -59,6 +61,11 @@ export function isNeutral(a: WriteAction): boolean {
     case 'unstage-all':
     case 'branch-restore':
     case 'stash-store':
+    case 'tag-restore':
+    // Nothing is lost: a tag · a branch moved on the remote's own commits · a line in .gitignore.
+    case 'tag-push':
+    case 'pull-into':
+    case 'ignore':
     // M4a: resolving files is part of the stopped operation; its Undo is 「그만두기」
     case 'checkout-side':
     case 'resolve-save':
@@ -165,6 +172,36 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
           checks: [{ ref: `refs/heads/${a.from}`, want: null }]
         }
       }
+    case 'tag-create':
+      return {
+        entry: {
+          label: t('undo.label.tagCreate'),
+          text: t('cmd.tagDelete.label', { name: a.name }),
+          steps: [{ kind: 'tag-delete', name: a.name }],
+          checks: []
+        }
+      }
+    case 'tag-delete':
+      if (!b.hash) return 'neutral'
+      return {
+        entry: {
+          label: t('undo.label.tagDelete'),
+          text: t('cmd.tagRestore.label', { name: a.name }),
+          steps: [{ kind: 'tag-restore', name: a.name, hash: b.hash }],
+          checks: [{ ref: `refs/tags/${a.name}`, want: null }]
+        }
+      }
+    case 'upstream':
+      if (b.upstream === undefined || b.upstream === a.to) return 'neutral'
+      return {
+        entry: {
+          label: t('undo.label.upstream'),
+          text: `${a.branch} → ${b.upstream ?? t('common.none')}`,
+          steps: [{ kind: 'upstream', branch: a.branch, to: b.upstream }],
+          checks: []
+        }
+      }
+    case 'stash-files':
     case 'stash-push':
       if (!after.stash) return 'neutral'
       return {
@@ -191,7 +228,12 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
     case 'push':
     case 'push-force':
     case 'push-delete':
+    case 'tag-push-delete':
       return { off: t('undo.off.push') }
+    case 'untrack':
+      return { off: t('undo.off.untrack') }
+    case 'restore-file':
+      return a.dirty ? { off: t('undo.off.discard') } : 'neutral'
     case 'apply':
     case 'discard':
     case 'clean':
@@ -232,6 +274,14 @@ async function revParse(root: string, ref: string): Promise<string | null> {
 export async function readBefore(root: string, a: WriteAction): Promise<Before> {
   const b: Before = await readHead(root)
   if (a.kind === 'branch-delete') b.hash = (await revParse(root, `refs/heads/${a.name}`)) ?? undefined
+  if (a.kind === 'tag-delete') {
+    const r = await runGit(root, ['rev-parse', '-q', '--verify', `refs/tags/${a.name}`], { quiet: true })
+    if (r.code === 0) b.hash = r.stdout.trim()
+  }
+  if (a.kind === 'upstream') {
+    const r = await runGit(root, ['for-each-ref', '--format=%(upstream:short)', `refs/heads/${a.branch}`], { quiet: true })
+    if (r.code === 0) b.upstream = r.stdout.trim() || null
+  }
   if (a.kind === 'stash-drop') {
     b.hash = (await revParse(root, a.ref)) ?? undefined
     if (b.hash) {
@@ -244,7 +294,7 @@ export async function readBefore(root: string, a: WriteAction): Promise<Before> 
 
 export async function readAfter(root: string, a: WriteAction): Promise<After> {
   const after: After = await readHead(root)
-  if (a.kind === 'stash-push') after.stash = (await revParse(root, 'refs/stash')) ?? undefined
+  if (a.kind === 'stash-push' || a.kind === 'stash-files') after.stash = (await revParse(root, 'refs/stash')) ?? undefined
   const r = await runGit(root, ['reflog', '-n', '2', '--format=%H%x1f%gs', 'HEAD', '--'], { quiet: true })
   if (r.code === 0) {
     const [cur, prev] = r.stdout.split('\n').filter(Boolean)

@@ -64,6 +64,37 @@ export type DiffReq =
   | { kind: 'work'; path: string; staged: boolean; untracked?: boolean; from?: string }
   /** What `tip` changed in one file since it split from `base` (`git diff base...tip`) — 충돌 미리 알림 「파일 보기」 (M5). */
   | { kind: 'range'; base: string; tip: string; path: string; label?: string }
+  /** A commit → the file on disk now (「작업 폴더와 비교」, 12-16) */
+  | { kind: 'against'; hash: string; path: string; from?: string }
+
+/** Which branches · tags the graph draws (숨기기 · 이것만 보기, 12-16). Full ref names; `only` wins over `hide`. */
+export interface GraphView {
+  hide?: string[]
+  only?: string[]
+}
+
+/** One commit of a file's history; `path` is the file's name back then. */
+export interface FileRev {
+  hash: string
+  author: string
+  email: string
+  time: number
+  subject: string
+  status: string
+  path: string
+  from?: string
+}
+
+/** One line of a file and the commit it comes from (null = not committed yet). */
+export interface BlameLine {
+  hash: string | null
+  line: number
+  text: string
+  author: string
+  email: string
+  time: number
+  subject: string
+}
 
 export interface DiffResult {
   /** null = no difference (any more) */
@@ -190,6 +221,8 @@ export interface Settings {
   autoFetchMinutes: number
   /** Keyed by repository root */
   repos?: Record<string, RepoRules>
+  /** 숨기기 · 이것만 보기 (12-16), keyed by repository root. Missing = the whole graph */
+  graphView?: Record<string, GraphView>
   /** Diff view: side by side or one column, inside the detail pane or over the graph (M3) */
   diff?: { split: boolean; wide: boolean }
   /** Sidebar groups that are folded: local · remote · tag · stash · pr */
@@ -276,6 +309,12 @@ export interface MenuItem {
   label: string
   enabled?: boolean
   separator?: boolean
+  /** Opens to the side (the ids are still unique in the whole menu) */
+  submenu?: MenuItem[]
+  /** Ticked: the choice that holds now */
+  checked?: boolean
+  /** A text field's own command: macOS does it, nothing is returned */
+  role?: 'cut' | 'copy' | 'paste' | 'selectAll'
   /** Shortcut shown on the item (Electron accelerator, e.g. CmdOrCtrl+R) — shown only, the menu bar runs it */
   accel?: string
 }
@@ -284,7 +323,7 @@ export interface MenuItem {
 export interface TailApi {
   pickRepo(): Promise<string | null>
   resolveRepo(path: string): Promise<Result<RepoInfo>>
-  log(repo: string, skip: number, limit: number): Promise<Result<LogPage>>
+  log(repo: string, skip: number, limit: number, view?: GraphView): Promise<Result<LogPage>>
   refs(repo: string): Promise<Result<RefList>>
   show(repo: string, hash: string): Promise<Result<CommitDetail>>
   status(repo: string): Promise<Result<WorkStatus>>
@@ -322,8 +361,10 @@ export interface TailApi {
   unwatch(repo: string): Promise<void>
   /** 「터미널에서 열기」 */
   openTerminal(repo: string): Promise<void>
-  /** Native context menu; resolves with the chosen id or null. */
+  /** Native context menu at the pointer; resolves with the chosen id or null. */
   popupMenu(items: MenuItem[]): Promise<string | null>
+  /** The next menu was asked for with a key: it opens here (page coordinates) instead */
+  menuAt(x: number, y: number): void
   onChanged(cb: (repo: string, reason: 'self' | 'external') => void): () => void
   onRepoState(cb: (repo: string, state: RepoState) => void): () => void
   /** 설정 › 일반 (M5): the git and editor the app would use */
@@ -342,6 +383,13 @@ export interface TailApi {
   files(repo: string): Promise<string[]>
   /** The last commit that touched a file */
   lastTouch(repo: string, path: string): Promise<string | null>
+  /** 우클릭 (12-16): files that differ between a commit and the working tree */
+  compare(repo: string, hash: string): Promise<Result<ChangedFile[]>>
+  /** The commits that changed a file, through renames */
+  fileLog(repo: string, path: string, rev?: string): Promise<Result<FileRev[]>>
+  blame(repo: string, path: string, rev?: string): Promise<Result<BlameLine[]>>
+  /** Finder: show the file in its folder */
+  revealFile(repo: string, path: string): void
   /** Menu bar (Tray) dot: stopped on conflicts / a failure on screen */
   setAttention(alert: 'conflict' | 'fail' | null): void
   /** 계정 (12-14): gh here · logged in · who */

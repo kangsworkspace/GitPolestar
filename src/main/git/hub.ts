@@ -13,6 +13,7 @@ import { newCommandId, report, runGit } from './runGit'
 import { RepoWatcher, type WatchOptions } from './watch'
 import { isNeutral, readAfter, readBefore, readHead, stillValid, undoFor, undoView, type HeadState, type UndoSlot } from './undo'
 import { messageFile, readConflictState, readMergeDoc, writeWorkFile } from './conflict'
+import { addIgnore } from './ignore'
 import { buildTodo, rewords, shQuote } from '../../shared/rebase'
 import type { ConflictState, MergeDoc } from '../../shared/conflict'
 import { t } from '../../shared/i18n'
@@ -337,6 +338,15 @@ export class Hub {
             const fail: WriteResult = { ok: false, args: spec.args, code: null, ms: 0, stdout: '', stderr: msg, failure: { kind: 'other', title: msg }, line: msg }
             return fail
           }
+        } else if (action.kind === 'ignore') {
+          // The line first; the command that follows is git's own check that it works.
+          try {
+            await addIgnore(root, action.pattern)
+          } catch (e) {
+            const msg = t('merge.err.write', { why: (e as Error).message })
+            const fail: WriteResult = { ok: false, args: spec.args, code: null, ms: 0, stdout: '', stderr: msg, failure: { kind: 'other', title: msg }, line: msg }
+            return fail
+          }
         } else if (action.kind === 'seq' && action.step === 'continue' && action.message !== undefined && action.message.trim()) {
           // An edited message: git reads it from here (the editor is skipped with GIT_EDITOR=true).
           const f = await messageFile(root, action.op)
@@ -365,6 +375,8 @@ export class Hub {
               }
             : undefined
         })
+        // The file left the index; now the line that keeps it out.
+        if (action.kind === 'untrack' && r.code === 0) await addIgnore(root, action.pattern).catch((e: Error) => Object.assign(r, { code: 1, stderr: t('merge.err.write', { why: e.message }) }))
         const ok = r.code === 0
         const shown = dir ? spec.args : args
         const res: WriteResult = { ok, args: shown, code: r.code, ms: r.ms, stdout: r.stdout, stderr: r.stderr }

@@ -9,6 +9,7 @@ import { Dust } from './components/Dust'
 import { Detail } from './components/Detail'
 import { DiffView } from './components/DiffView'
 import { HistoryPanel } from './components/HistoryPanel'
+import { FilePast } from './components/FilePast'
 import { Empty, OpenBand } from './components/Empty'
 import { ShortcutSheet, useShortcuts } from './components/Shortcuts'
 import { SettingsSheet } from './components/Settings'
@@ -31,6 +32,8 @@ import { FindBox, useFind } from './components/Find'
 import { DropMenu } from './components/DropMenu'
 import { useAttention } from './attention'
 import { useLinger } from './linger'
+import { installMenus } from './menuKit'
+import { blankMenu } from './menuPlaces'
 import { useAccount } from './account'
 import { CloneSheet, Welcome } from './components/Welcome'
 
@@ -175,7 +178,9 @@ export function App() {
       if (!t) return
       if (s().historyOpen) s().toggleHistory(false)
       else if (!t.band && useConflict.getState().merge[t.root]) useConflict.getState().closeMerge(t.root)
+      else if (!t.band && t.file) s().openFile(t.root, undefined)
       else if (!t.band && t.diff) s().closeDiff(t.root)
+      else if (!t.band && t.compare) void s().compareWith(t.root, undefined)
     }
     window.addEventListener('keydown', esc)
     return () => {
@@ -186,6 +191,16 @@ export function App() {
       window.removeEventListener('keydown', esc)
     }
   }, [init])
+
+  // Right click (12-16): the menu key, text fields, and the empty places of an open repository.
+  useEffect(
+    () =>
+      installMenus((el) => {
+        const t = useStore.getState().tabs.find((x) => x.root === useStore.getState().active)
+        if (t && el.closest('.body')) blankMenu(t)
+      }),
+    []
+  )
 
   // Drop a folder anywhere in the window.
   useEffect(() => {
@@ -261,6 +276,11 @@ export function App() {
             ) : tab.error && !tab.list.length ? (
               <div className="center fail">
                 <p className="badmsg">{tab.error}</p>
+              </div>
+            ) : tab.file ? (
+              <div className="center dwide">
+                <Band tab={tab} />
+                <FilePast key={tab.file.path + (tab.file.rev ?? '')} tab={tab} file={tab.file} />
               </div>
             ) : wide.value && !wide.leaving ? (
               <div className="center dwide">

@@ -1,6 +1,12 @@
 import { basename, dirname } from 'node:path'
 import { stat } from 'node:fs/promises'
 import {
+  blameArgs,
+  compareArgs,
+  fileLogArgs,
+  parseBlame,
+  parseFileLog,
+  parseNameStatusZ,
   REFS_ARGS,
   STASH_ARGS,
   STATUS_ARGS,
@@ -20,7 +26,7 @@ import {
 } from '../../shared/gitParse'
 import { parseDiff } from '../../shared/diff'
 import { t } from '../../shared/i18n'
-import type { CommitDetail, DiffReq, DiffResult, LogPage, OpenFailCode, RefList, RepoInfo, Result, WorkStatus } from '../../shared/types'
+import type { BlameLine, ChangedFile, CommitDetail, DiffReq, FileRev, DiffResult, LogPage, OpenFailCode, RefList, RepoInfo, Result, WorkStatus } from '../../shared/types'
 import { openFailCode } from '../../shared/openFail'
 import { runGit } from './runGit'
 
@@ -107,6 +113,7 @@ export async function readCommit(repo: string, hash: string): Promise<Result<Com
 export async function readDiff(repo: string, req: DiffReq): Promise<Result<DiffResult>> {
   if (req.kind === 'commit' && !/^[0-9a-f]{4,64}$/i.test(req.hash)) return fail(t('err.badHash'))
   if (req.kind === 'range' && ![req.base, req.tip].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
+  if (req.kind === 'against' && !isHash(req.hash)) return fail(t('err.badHash'))
   if (!req.path) return fail(t('err.noFile'))
   const r = await runGit(repo, diffArgs(req), { maxBytes: DIFF_MAX_BYTES })
   const okCode = r.code === 0 || (req.kind === 'work' && req.untracked && r.code === 1)
@@ -115,6 +122,36 @@ export async function readDiff(repo: string, req: DiffReq): Promise<Result<DiffR
   if (r.truncated) text = text.slice(0, text.lastIndexOf('\n') + 1)
   const files = parseDiff(text)
   return ok({ file: files[0] ?? null, truncated: !!r.truncated })
+}
+
+const isHash = (h: string) => /^[0-9a-f]{4,64}$/i.test(h)
+/** How far 「파일 기록」 goes back, and how much of a file 「blame」 reads. */
+const FILE_LOG = 500
+const BLAME_MAX_BYTES = 16 * 1024 * 1024
+
+/** 「작업 폴더와 비교」: what differs between a commit and the files on disk (12-16). */
+export async function readCompare(repo: string, hash: string): Promise<Result<ChangedFile[]>> {
+  if (!isHash(hash)) return fail(t('err.badHash'))
+  const [r, n] = await Promise.all([runGit(repo, compareArgs(hash, '--name-status')), runGit(repo, compareArgs(hash, '--numstat'), { quiet: true })])
+  if (r.code !== 0) return fail(r.stderr)
+  const files = parseNameStatusZ(r.stdout)
+  return ok(n.code === 0 ? mergeNumstat(files, parseNumstatZ(n.stdout)) : files)
+}
+
+export async function readFileLog(repo: string, path: string, rev?: string): Promise<Result<FileRev[]>> {
+  if (!path || path.includes('\0')) return fail(t('err.noFile'))
+  if (rev !== undefined && !isHash(rev)) return fail(t('err.badHash'))
+  const r = await runGit(repo, fileLogArgs(path, FILE_LOG, rev))
+  if (r.code !== 0) return isUnbornError(r.stderr) ? ok([]) : fail(r.stderr)
+  return ok(parseFileLog(r.stdout))
+}
+
+export async function readBlame(repo: string, path: string, rev?: string): Promise<Result<BlameLine[]>> {
+  if (!path || path.includes('\0')) return fail(t('err.noFile'))
+  if (rev !== undefined && !isHash(rev)) return fail(t('err.badHash'))
+  const r = await runGit(repo, blameArgs(path, rev), { maxBytes: BLAME_MAX_BYTES })
+  if (r.code !== 0 && !r.truncated) return fail(lastLine(r.stderr))
+  return ok(parseBlame(r.stdout))
 }
 
 export async function readStatus(repo: string): Promise<Result<WorkStatus>> {
