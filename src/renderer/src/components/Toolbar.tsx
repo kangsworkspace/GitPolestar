@@ -3,7 +3,7 @@ import type { WriteAction } from '@shared/commands'
 import { blockedBy, preview, pushAction } from '../actions'
 import { suggestName } from '@shared/publish'
 import { askStashMessage, defaultName, stashAction, stashItems, stashNow, stashOff, stashWorkItems } from '../stash'
-import { stashTitle } from '@shared/stash'
+import { stashParts, stashTitle } from '@shared/stash'
 import { useStore, WIP, type Tab } from '../store'
 import { Icon, type IconName } from './Icon'
 import { abortAction, askAbort, useConflict } from '../conflict'
@@ -121,7 +121,7 @@ export function tools(tab: Tab): Tool[] {
       action: stashes.length ? { kind: 'stash-pop' } : null,
       fallback: ['stash', 'pop'],
       about: stashes[0] && stashTitle(stashes[0]),
-      off: stashes.length ? undefined : t('toolbar.noStash')
+      off: !stashes.length ? t('toolbar.noStash') : stashParts(st).unmerged ? t('undo.off.conflict') : undefined
     }
   ]
 }

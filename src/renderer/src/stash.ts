@@ -77,11 +77,13 @@ export function stashItems(tab: Tab, ref: string): Entry[] {
   if (!s) return []
   const { hash } = s
   const run = (a: WriteAction) => () => void st().run(tab.root, a)
-  const dirty = stashParts(tab.status).files > 0
+  const parts = stashParts(tab.status)
+  const dirty = parts.files > 0
+  const free = !tab.repo?.running && !parts.unmerged
   const hidden = hiddenOf(tab.root).includes(hash)
   return [
-    { id: 'pop', label: t('stash.menu.pop'), run: run({ kind: 'stash-pop', ref, hash }) },
-    { id: 'apply', label: t('stash.menu.apply'), run: run({ kind: 'stash-apply', ref, hash }) },
+    { id: 'pop', label: t('stash.menu.pop'), enabled: free, run: run({ kind: 'stash-pop', ref, hash }) },
+    { id: 'apply', label: t('stash.menu.apply'), enabled: free, run: run({ kind: 'stash-apply', ref, hash }) },
     line('stash1'),
     // `git stash branch` goes to the new branch first and only then finds out that files overlap.
     { id: 'stash-branch', label: t('stash.menu.branch', { why: dirty ? t('branch.why.dirty') : '' }), enabled: !dirty, run: () => st().setBand(tab.root, { k: 'stash-branch', stash: s }) },
