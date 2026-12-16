@@ -276,8 +276,10 @@ html[data-motion='on'] .track.loop .done { animation: slide 1.4s ease-in-out inf
 .tsep { height: calc(var(--icon) + var(--sp-1)); margin: 0 var(--sp-3); }
 
 html[data-tool='stacked'] .tools { height: calc(var(--h-tool) + var(--sp-10) + var(--sp-1)); }
-html[data-tool='stacked'] .tb { flex-direction: column; justify-content: center; gap: var(--sp-1); height: calc(var(--h-tool) + var(--sp-8)); font-size: var(--fs-xs); }
+html[data-tool='stacked'] .tb { flex-direction: column; justify-content: center; gap: var(--sp-1); height: calc(var(--h-tool) + var(--sp-8)); min-width: calc(var(--h-tool) + var(--sp-8)); font-size: var(--fs-xs); }
 html[data-tool='stacked'] .tb .bd, html[data-tool='icon'] .tb .bd { position: absolute; top: var(--sp-1); right: var(--sp-1); }
+/* from the icon's corner outwards: 「#42」 is wide and must not cover its icon */
+html[data-tool='stacked'] .tb .bd { right: auto; left: calc(50% + var(--icon) / 2 - var(--sp-1)); }
 html[data-tool='stacked'] .tb .lk, html[data-tool='icon'] .tb .lk { position: absolute; bottom: var(--sp-1); right: var(--sp-1); }
 html[data-tool='icon'] .tb .tl { display: none; }
 /* 내려받기 (Pull): git's own word beside the Korean, small and faint — under it in the toolbar (결정 12-16) */

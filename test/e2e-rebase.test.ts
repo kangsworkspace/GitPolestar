@@ -34,6 +34,7 @@ describe.skipIf(!run)('Electron flow — interactive rebase (Playwright)', () =>
     add('README.md', '# shop-web\n', 'chore: 시작')
     git(repo, 'remote', 'add', 'origin', origin)
     git(repo, 'push', '-q', '-u', 'origin', 'main')
+    git(repo, 'branch', 'feature/refund')
     add('refund.ts', 'export const refund = 1\n', 'feat: 환불 API')
     add('reason.ts', 'export const reason = 1\n', 'feat: 사유 저장')
     add('calc.ts', 'export const calc = 1\n', 'refactor: 계산 분리')
@@ -64,14 +65,30 @@ describe.skipIf(!run)('Electron flow — interactive rebase (Playwright)', () =>
     expect(account.map((c) => c.slice(0, 2).join(' ')).sort()).toEqual(['api user', 'auth status'])
   })
 
+  it('the numbers on the toolbar (Push 3, PR #42) cover neither their icon nor a divider', async () => {
+    const boxes = () =>
+      page.evaluate(() => {
+        const box = (e: Element) => e.getBoundingClientRect()
+        const lines = [...document.querySelectorAll('.tools .tsep')].map(box)
+        return [...document.querySelectorAll('.tools .tb .bd')].map((e) => {
+          const b = box(e)
+          const icon = box(e.closest('.tb')!.querySelector('.ic')!)
+          return { text: e.textContent, onIcon: icon.right - b.left > icon.width / 5, onLine: lines.some((l) => l.left < b.right && l.right > b.left) }
+        })
+      })
+    const clear = (text: string) => ({ text, onIcon: false, onLine: false })
+    await expect.poll(boxes, { timeout: 10000 }).toEqual([clear('3')])
+    git(repo, 'switch', '-q', 'feature/refund')
+    await expect.poll(boxes, { timeout: 10000 }).toEqual([clear('#42')])
+    git(repo, 'switch', '-q', 'main')
+    await expect.poll(boxes, { timeout: 10000 }).toEqual([clear('3')])
+  }, 40000)
+
   it('squash from the commit menu → confirm → one commit fewer → Undo', async () => {
     const before = git(repo, 'rev-parse', 'HEAD')
     await pickMenu(app, '여기부터 커밋 정리 (rebase -i)', () => page.getByText('feat: 환불 API', { exact: true }).first().click({ button: 'right' }))
     const list = page.getByRole('list', { name: '정리할 커밋' })
-    await list.waitFor({ timeout: 10000 }).catch(async (e) => {
-      await page.screenshot({ path: '/private/tmp/claude-501/s/098429755405/scratchpad/rb-fail.png' })
-      throw e
-    })
+    await list.waitFor({ timeout: 10000 })
     expect(await list.getByRole('listitem').count()).toBe(3)
 
     await page.getByRole('radiogroup', { name: 'feat: 사유 저장 동작' }).getByRole('radio', { name: 'squash' }).click()
