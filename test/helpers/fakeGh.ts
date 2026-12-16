@@ -16,11 +16,11 @@ export interface FakeGh {
   calls(): string[][]
   /** The --body-file content of the last create */
   body(): string
-  set(file: 'auth' | 'prs.json' | 'create-url' | 'create-fail' | 'login-delay' | 'login-code' | 'login-fail' | 'login-prompt' | 'user.json' | 'repos.json' | 'orgs.json' | 'repo-fail' | 'push-fail' | 'create-delay', text: string): void
+  set(file: `pr-${number}.${'json' | 'diff'}` | `lines-${number}.json` | `prs.after-${string}.json` | `${string}-fail` | 'people.json' | 'labels.json' | 'rules.json' | 'auth' | 'prs.json' | 'create-url' | 'create-fail' | 'login-delay' | 'login-code' | 'login-fail' | 'login-prompt' | 'user.json' | 'repos.json' | 'orgs.json' | 'repo-fail' | 'push-fail' | 'create-delay', text: string): void
 }
 
-export function fakeGh(): FakeGh {
-  const dir = mkdtempSync(join(tmpdir(), 'tail-fake-gh-'))
+/** `dir`: answers that are there already (scripts/pr-repo.mjs) */
+export function fakeGh(dir = mkdtempSync(join(tmpdir(), 'tail-fake-gh-'))): FakeGh {
   const env = { FAKE_GH_DIR: dir, TAIL_GH: FAKE_GH, PATH: `${FAKE_GH_BIN}${delimiter}${process.env.PATH ?? ''}` }
   return {
     dir,

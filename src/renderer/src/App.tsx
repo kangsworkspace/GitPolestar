@@ -23,8 +23,9 @@ import { askAbort, useConflict } from './conflict'
 import { useRebase } from './rebase'
 import { RebaseView } from './components/RebaseView'
 import { PrSheet } from './components/PrSheet'
+import { PrView } from './components/PrView'
 import { PublishSheet } from './components/PublishSheet'
-import { usePr } from './pr'
+import { openCurrent, usePr } from './pr'
 import { dragSidebar, RAIL, SIDEBAR } from './rail'
 import { usePublish } from './publish'
 import { FindBox, useFind } from './components/Find'
@@ -71,7 +72,9 @@ export function App() {
   const merging = useConflict((s) => (active ? !!s.merge[active] : false))
   // 「여기서부터 다시 정리」 (M4b) takes the same place.
   const rebasing = useRebase((s) => (active ? !!s.edits[active] : false))
-  const cover = merging || rebasing
+  // So does a PR.
+  const prView = usePr((s) => (active ? !!s.views[active] : false))
+  const cover = merging || rebasing || prView
   const prOpen = usePr((s) => (active ? !!s.forms[active] : false))
   const publishOpen = usePublish((s) => (active ? !!s.forms[active] : false))
   const findOpen = useFind((s) => s.open)
@@ -155,7 +158,7 @@ export function App() {
       } else if (a.type === 'settings-sync') void window.tail.getSettings().then((st) => useStore.setState((x) => ({ settings: { ...x.settings, autoFetchMinutes: st.autoFetchMinutes } })))
       else if (a.type === 'pr') {
         const t = cur()
-        if (t?.refs?.head.branch) usePr.getState().openForm(t.root)
+        if (t) openCurrent(t.root)
       }
       else if (a.type === 'undo') {
         // ⌘Z in a text field undoes typing; elsewhere it is the app's Undo.
@@ -257,6 +260,10 @@ export function App() {
             ) : rebasing ? (
               <div className="center mergewrap">
                 <RebaseView tab={tab} />
+              </div>
+            ) : prView ? (
+              <div className="center mergewrap">
+                <PrView tab={tab} />
               </div>
             ) : tab.error && !tab.list.length ? (
               <div className="center fail">

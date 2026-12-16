@@ -10,7 +10,7 @@ const KO = ko as Record<string, string>
 const WORD: Record<string, string> = {
   Fetch: '원격 확인', Pull: '내려받기', Push: '올리기', 'Force push': '강제 올리기', 'Pull · Push': '올리기', Stage: '담기', 'Stage all': '담기', Staged: '담김', Unstage: '빼기',
   'Unstage all': '빼기', Unstaged: '담기 전', Discard: '버리기', Stash: '임시 보관', Pop: '꺼내기', Apply: '적용', Merge: '병합', Rebase: '재배치', Reset: '되감기',
-  Revert: '되돌리기', 'Cherry-pick': '골라 가져오기', Amend: '마지막 커밋 고치기', Checkout: '전환', Undo: '실행 취소', Refresh: '새로고침', 'rebase -i': '커밋 정리'
+  Revert: '되돌리기', 'Cherry-pick': '골라 가져오기', Amend: '마지막 커밋 고치기', Checkout: '전환', Undo: '실행 취소', Refresh: '새로고침', 'rebase -i': '커밋 정리', Squash: '하나로 합치기'
 }
 // git commands written out as they are typed
 const TYPED = /\((git (add|rm)|push -u)\)|git merge-file|git rebase -i --rebase-merges|git update-ref/g

@@ -7,16 +7,17 @@ import { useStore, WIP, type Tab } from './store'
 import { useConflict } from './conflict'
 import { useRebase } from './rebase'
 import { usePredict } from './predict'
+import { branchPrItems } from './prMenu'
 
-type Entry = MenuItem & { run?: () => void }
+export type Entry = MenuItem & { run?: () => void }
 
-async function popup(entries: Entry[]): Promise<void> {
+export async function popup(entries: Entry[]): Promise<void> {
   const items: MenuItem[] = entries.map(({ id, label, enabled, separator }) => ({ id, label, enabled, separator }))
   const id = await window.tail.popupMenu(items)
   entries.find((e) => e.id === id)?.run?.()
 }
 
-const sep = (n: number): Entry => ({ id: `sep${n}`, label: '', separator: true })
+export const sep = (n: number): Entry => ({ id: `sep${n}`, label: '', separator: true })
 const st = () => useStore.getState()
 
 /** Switch, asking what to do with uncommitted changes first (2판 「전환 — 이름표 두 번 누르기」). */
@@ -114,6 +115,7 @@ export function branchMenu(tab: Tab, ref: { kind: string; name: string; target?:
       sep(1),
       ...joinItems(tab, ref.name),
       sep(2),
+      ...branchPrItems(tab, ref),
       { id: 'rename', label: t('branch.menu.rename'), run: () => st().setBand(tab.root, { k: 'input', what: 'rename', value: ref.name, from: ref.name }) },
       {
         id: 'delete',
@@ -137,6 +139,7 @@ export function branchMenu(tab: Tab, ref: { kind: string; name: string; target?:
       sep(1),
       ...joinItems(tab, ref.name),
       sep(2),
+      ...branchPrItems(tab, ref),
       {
         id: 'delete',
         label: t('branch.menu.deleteRemote', {  }),

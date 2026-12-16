@@ -9,7 +9,8 @@ import { abortAction, askAbort, useConflict } from '../conflict'
 import { opWord, type ConflictState } from '@shared/conflict'
 import { shortHome } from '@shared/home'
 import { t } from '@shared/i18n'
-import { usePr } from '../pr'
+import { openCurrent, usePr } from '../pr'
+import { prTip } from './PrMarks'
 import { useAccount } from '../account'
 import { canPublish, publishLabel, startPublish } from '../publish'
 import { switchToRef } from '../menus'
@@ -206,6 +207,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     return () => ro.disconnect()
   }, [])
   const prOff = prOffReason(tab)
+  const mine = usePr((x) => x.repos[tab.root]?.byBranch.get(head?.branch ?? ''))
   // Groups: remote · local · view. The skin decides separators vs pill groups (html[data-tool]).
   const groups: ToolOp[][] = [
     ['fetch', 'pull', 'push'],
@@ -216,12 +218,12 @@ export function Toolbar({ tab }: { tab: Tab }) {
       const x = all.find((y) => y.op === op)!
       return { slot: op as ToolSlot, label: x.label, accel: x.accel, enabled: !x.off && !busy }
     }),
-    { slot: 'pr', label: t('pr.createAsk'), accel: 'Shift+CmdOrCtrl+P', enabled: !prOff },
+    { slot: 'pr', label: mine ? t('pr.menu.view', { n: mine.number }) : t('pr.createAsk'), accel: 'Shift+CmdOrCtrl+P', enabled: !prOff },
     { slot: 'reload', label: t('toolbar.reload'), accel: 'CmdOrCtrl+R', enabled: true },
     { slot: 'terminal', label: t('common.terminal'), accel: 'Alt+CmdOrCtrl+T', enabled: true }
   ])
   const runSlot = (s: ToolSlot) => {
-    if (s === 'pr') usePr.getState().openForm(tab.root)
+    if (s === 'pr') openCurrent(tab.root)
     else if (s === 'reload') void refresh(tab.root)
     else if (s === 'terminal') void window.tail.openTerminal(tab.root)
     else runTool(tab, s)
@@ -381,19 +383,15 @@ async function branchMenu(tab: Tab): Promise<void> {
 }
 
 function prOffReason(tab: Tab): string | undefined {
-  const r = usePr.getState().repos[tab.root]
-  const head = tab.refs?.head.branch
-  const mine = head ? r?.byBranch.get(head) : undefined
-  return !head ? t('common.detached') : !(tab.refs?.remotes ?? []).length ? t('common.noRemote') : mine ? t('toolbar.hasPr', { n: mine.number }) : undefined
+  return !tab.refs?.head.branch ? t('common.detached') : !(tab.refs?.remotes ?? []).length ? t('common.noRemote') : undefined
 }
 
-/** 「PR」 (M4b): 「PR 만들기…」 for the current branch, or its PR number when there is one. */
+/** 「PR」 (M4b): the current branch's PR when there is one (its number is on the button), else 「PR 만들기…」. */
 function PrButton({ tab, show }: { tab: Tab; show: (c: string | null, label?: string) => () => void }) {
-  const r = usePr((s) => s.repos[tab.root])
   const head = tab.refs?.head.branch
-  const mine = head ? r?.byBranch.get(head) : undefined
-  const off = !head ? t('common.detached') : !(tab.refs?.remotes ?? []).length ? t('common.noRemote') : mine ? t('toolbar.hasPr', { n: mine.number }) : undefined
-  const line = off ? `gh pr create  · ${off}` : `gh pr create --base <base> --head ${head}`
+  const mine = usePr((s) => (head ? s.repos[tab.root]?.byBranch.get(head) : undefined))
+  const off = prOffReason(tab)
+  const line = off ? `gh pr create  · ${off}` : mine ? `gh pr view ${mine.number}` : `gh pr create --base <base> --head ${head}`
   return (
     <span className="tgrp">
       <span className="tsep" />
@@ -401,10 +399,10 @@ function PrButton({ tab, show }: { tab: Tab; show: (c: string | null, label?: st
         className={['tb', off && 'off'].filter(Boolean).join(' ')}
         aria-disabled={!!off}
         aria-label={t('toolbar.pr')}
-        title={off ? t('pr.create.tip', { what: off }) : t('toolbar.pr.tip')}
+        title={off ? t('pr.create.tip', { what: off }) : mine ? prTip(mine) : t('toolbar.pr.tip')}
         onMouseEnter={show(line, t('toolbar.pr'))}
         onMouseLeave={show(null)}
-        onClick={() => !off && usePr.getState().openForm(tab.root)}
+        onClick={() => !off && openCurrent(tab.root)}
       >
         <Icon name="pr" />
         <span className="tl">{t('toolbar.pr')}</span>

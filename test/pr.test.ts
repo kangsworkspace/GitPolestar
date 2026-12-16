@@ -32,7 +32,7 @@ describe('pure', () => {
     expect(prProblem({ ...draft, head: '' })).toMatch(/분리된 HEAD/)
     expect(prProblem({ ...draft, base: 'feature/refund' })).toMatch(/현재 브랜치와 같음/)
     expect(prProblem({ ...draft, base: '--web' })).toMatch(/형식 오류/)
-    expect(formatCommand(prListArgs(), 'gh')).toBe('gh pr list --state open --limit 50 --json number,title,headRefName,baseRefName,url,isDraft,author')
+    expect(formatCommand(prListArgs(), 'gh')).toMatch(/^gh pr list --state open --limit 50 --json number,title,headRefName,\S+,statusCheckRollup,reviewDecision,\S+$/)
     expect(baseChoices(['origin/feature/x', 'origin/develop', 'origin/main', 'origin/HEAD', 'origin/feature/refund'], 'feature/refund')).toEqual(['main', 'develop', 'feature/x'])
     expect(createdUrl('Creating pull request…\nhttps://github.test/shop/shop-web/pull/43\n')).toBe('https://github.test/shop/shop-web/pull/43')
   })

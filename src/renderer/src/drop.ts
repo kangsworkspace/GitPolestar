@@ -1,12 +1,19 @@
 // 이름표 끌어 놓기 (M5): the drag in progress, the label it is over (and whether the two would
-// collide — the target's stars shake), and the small Merge / Rebase menu after the drop.
+// collide — the target's stars shake), and the small menu after the drop: Merge · Rebase when one of
+// them is the current branch, 「PR 만들기」 between any two (GitKraken 결, 12-16).
 import { create } from 'zustand'
 import { dropPair, type DropPair, type DropRef } from '@shared/drop'
+import { prPair, type PrPair } from '@shared/pr'
+import { usePr } from './pr'
 import { useStore } from './store'
 import { usePredict } from './predict'
 
-export interface DropMenu extends DropPair {
+export interface DropMenu {
   root: string
+  /** Merge · Rebase: one of the two is the current branch */
+  join: DropPair | null
+  /** 「PR 만들기」 from the dragged one into the other */
+  pr: PrPair | null
   x: number
   y: number
   /** Files that would collide (from 충돌 미리 알림), 0 = none known */
@@ -34,7 +41,7 @@ interface DState {
 const headOf = (root: string) => useStore.getState().tabs.find((t) => t.root === root)?.refs?.head.branch
 
 /** Would HEAD and `other` collide? Uses the band's predictions when there is one, else asks once. */
-async function clashFiles(root: string, other: string): Promise<number> {
+export async function clashFiles(root: string, other: string): Promise<number> {
   const p = usePredict.getState().repos[root]?.p
   const known = p?.items.find((it) => it.target === other)
   if (known) return known.files.length
@@ -58,9 +65,10 @@ export const useDrop = create<DState>((set, get) => ({
   enter(key, dst) {
     const s = get().src
     if (!s) return
+    if (!canLand(dst)) return
+    set({ over: key })
     const pair = dropPair(s, dst, headOf(s.root))
     if (!pair) return
-    set({ over: key })
     const ck = `${s.root}\n${pair.other}`
     if (ck in get().clash) return
     set((x) => ({ clash: { ...x.clash, [ck]: 0 } }))
@@ -74,11 +82,12 @@ export const useDrop = create<DState>((set, get) => ({
   },
   drop(dst, x, y) {
     const s = get().src
+    const pr = prDrop(dst)
     set({ src: null, over: null })
     if (!s) return
-    const pair = dropPair(s, dst, headOf(s.root))
-    if (!pair) return
-    set({ menu: { ...pair, root: s.root, x, y, clash: get().clash[`${s.root}\n${pair.other}`] ?? 0 } })
+    const join = dropPair(s, dst, headOf(s.root))
+    if (!join && !pr) return
+    set({ menu: { join, pr, root: s.root, x, y, clash: clashFor(s.root, join) } })
   },
   closeMenu() {
     set({ menu: null })
@@ -88,7 +97,17 @@ export const useDrop = create<DState>((set, get) => ({
   }
 }))
 
-/** Can `dst` take the label being dragged now? */
+/** The PR a drop on `dst` could open. Not where gh said this is no GitHub repository. */
+function prDrop(dst: DropRef): PrPair | null {
+  const s = useDrop.getState().src
+  if (!s || usePr.getState().repos[s.root]?.state?.kind === 'not-github') return null
+  return prPair(s, dst, useStore.getState().tabs.find((t) => t.root === s.root)?.refs)
+}
+
+/** Does a drop on `dst` do anything? */
+export const canLand = (dst: DropRef): boolean => !!canDrop(dst) || !!prDrop(dst)
+
+/** The merge · rebase a drop on `dst` offers */
 export function canDrop(dst: DropRef): DropPair | null {
   const s = useDrop.getState().src
   return s ? dropPair(s, dst, headOf(s.root)) : null

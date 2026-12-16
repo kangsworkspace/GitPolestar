@@ -194,6 +194,8 @@ export interface Settings {
   diff?: { split: boolean; wide: boolean }
   /** Sidebar groups that are folded: local · remote · tag · stash · pr */
   collapsed?: string[]
+  /** PR section: all (missing) · mine · waiting for my review */
+  prFilter?: import('./pr').PrFilter
   /** 별자리 움직임 (M4c): 'on' · 'reduce'. Unset = the Mac's 「동작 줄이기」 decides. */
   motion?: 'on' | 'reduce'
   /** Last bg colour of each theme id shown (M5): the window's first paint before the page loads */
@@ -312,7 +314,17 @@ export interface TailApi {
   /** Open PRs through the logged-in gh (M4b) */
   prs(repo: string): Promise<{ state: import('./pr').GhState; prs: import('./pr').PullRequest[] }>
   /** gh pr create (M4b) */
-  createPr(repo: string, draft: import('./pr').PrDraft): Promise<Result<{ url?: string }>>
+  createPr(repo: string, draft: import('./pr').PrDraft): Promise<Result<import('./pr').PrCreated>>
+  /** One PR: its text, commits, checks, reviews and comments */
+  prView(repo: string, n: number): Promise<Result<import('./pr').PrDetail>>
+  /** Its changed files, each with its diff */
+  prDiff(repo: string, n: number): Promise<Result<import('./diff').FileDiff[]>>
+  /** Merge · close · reopen · ready · comment · review · checkout */
+  prAct(repo: string, act: import('./pr').PrAct): Promise<Result<void>>
+  /** Ways of merging the repository allows (null = could not be read) */
+  prRules(repo: string): Promise<import('./pr').PrRules | null>
+  /** Templates · people · labels for 「PR 만들기」 */
+  prChoices(repo: string, base: string): Promise<import('./pr').PrChoices>
   /** Commands the app ran in this repository this session, newest first (「기록」). */
   history(repo: string, writes: boolean): Promise<CommandRecord[]>
   /** Stop the running write (「중단」). */

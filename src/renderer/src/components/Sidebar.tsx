@@ -6,9 +6,11 @@ import { parseTrack } from '../format'
 import { branchMenu, stashMenu, switchToRef } from '../menus'
 import { useStore, type Tab } from '../store'
 import { Icon, type IconName } from './Icon'
-import { ghNotice, type PullRequest } from '@shared/pr'
-import { loginInSettings } from '../account'
+import { filterPrs, ghNotice, PR_FILTERS } from '@shared/pr'
+import { loginInSettings, useAccount } from '../account'
 import { usePr } from '../pr'
+import { prMenu } from '../prMenu'
+import { CheckMark, prTip, ReviewMark } from './PrMarks'
 import { ClashMark } from './Motion'
 import { useClashMap } from '../predict'
 import { clashTitle } from '@shared/predict'
@@ -94,6 +96,7 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
 
   const go = async (r: BranchRef) => {
     setMiss(null)
+    usePr.getState().closeView(tab.root)
     const found = await reveal(tab.root, r.target)
     if (!found) setMiss(r.full)
   }
@@ -156,7 +159,10 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
           <button
             key={x.hash}
             className="si"
-            onClick={() => void reveal(tab.root, x.hash)}
+            onClick={() => {
+              usePr.getState().closeView(tab.root)
+              void reveal(tab.root, x.hash)
+            }}
             onContextMenu={(e) => {
               e.preventDefault()
               stashMenu(tab, x.ref)
@@ -169,30 +175,27 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
           </button>
         ))}
       </section>
-      <PrSection tab={tab} open={open('pr')} fold={fold} />
+      <PrSection tab={tab} open={open('pr')} fold={fold} q={q} />
     </nav>
   )
 }
 
-/** PR · gh (M4b): open PRs of this repository through the logged-in gh. One line when gh can't. */
-function PrSection({ tab, open, fold }: { tab: Tab; open: boolean; fold: (key: string, label: ReactNode, n?: number) => ReactNode }) {
+/**
+ * PR · gh (M4b): open PRs of this repository through the logged-in gh. One line when gh can't. Pressing one
+ * opens it; 전체 · 내 PR · 리뷰 요청 pick which are listed (GitKraken 결, 12-16).
+ */
+function PrSection({ tab, open, fold, q }: { tab: Tab; open: boolean; fold: (key: string, label: ReactNode, n?: number) => ReactNode; q: string }) {
   const r = usePr((s) => s.repos[tab.root])
+  const shown = usePr((s) => s.views[tab.root]?.n)
   const pr = usePr.getState
-  const reveal = useStore((s) => s.reveal)
+  const me = useAccount((s) => (s.auth?.kind === 'ok' ? s.auth.user?.login : undefined))
+  const saved = useStore((s) => s.settings.prFilter) ?? 'all'
+  const filter = me ? saved : 'all'
   const head = tab.refs?.head.branch
   const notice = r?.state ? ghNotice(r.state) : null
   const prs = r?.prs ?? []
-  const mine = head ? prs.find((p) => p.head === head) : undefined
-  const menu = async (p: PullRequest) => {
-    const id = await window.tail.popupMenu([
-      { id: 'web', label: t('pr.menu.open') },
-      { id: 'num', label: t('pr.menu.copyNumber', { n: p.number }) },
-      { id: 'url', label: t('pr.menu.copyUrl') }
-    ])
-    if (id === 'web') window.open(p.url, '_blank')
-    else if (id === 'num') void navigator.clipboard.writeText(`#${p.number}`)
-    else if (id === 'url') void navigator.clipboard.writeText(p.url)
-  }
+  const listed = filterPrs(prs, filter, me, q)
+  const mine = head ? r?.byBranch.get(head) : undefined
   return (
     <section className="sg" aria-label={t('toolbar.pr')} data-group="pr">
       <div className="sghr">
@@ -224,26 +227,34 @@ function PrSection({ tab, open, fold }: { tab: Tab; open: boolean; fold: (key: s
         ) : notice ? (
           <p className="sbnote">{notice}</p>
         ) : null)}
-      {open &&
-        !notice &&
-        prs.map((p) => {
-          const local = tab.refs?.refs.find((x) => x.kind === 'local' && x.name === p.head)
-          const remote = tab.refs?.refs.find((x) => x.kind === 'remote' && x.name.endsWith('/' + p.head))
-          const target = (local ?? remote)?.target
+      {open && !notice && me && prs.length > 0 && (
+        <span className="seg prfl" role="radiogroup" aria-label={t('pr.filter')}>
+          {PR_FILTERS.map((x) => (
+            <button key={x} role="radio" aria-checked={filter === x} className={filter === x ? 'on' : ''} onClick={() => pr().setFilter(x)}>
+              {t(`pr.filter.${x}`)} {filterPrs(prs, x, me).length}
+            </button>
+          ))}
+        </span>
+      )}
+      {open && !notice && listed.map((p) => {
           return (
             <button
               key={p.number}
-              className={['si', 'pr', p.head === head && 'cur'].filter(Boolean).join(' ')}
-              title={`#${p.number} ${p.title}\n${p.head} → ${p.base}${p.author ? ` · ${p.author}` : ''}${p.draft ? t('pr.draftMark') : ''}\n${p.url}`}
-              onClick={() => target && void reveal(tab.root, target)}
+              className={['si', 'pr', (shown === undefined ? p === mine : p.number === shown) && 'cur'].filter(Boolean).join(' ')}
+              title={prTip(p)}
+              onClick={() => pr().openView(tab.root, p.number)}
               onContextMenu={(e) => {
                 e.preventDefault()
-                void menu(p)
+                prMenu(tab, p)
               }}
             >
               <span className="prn">#{p.number}</span>
               <span className="nm">{p.title}</span>
-              {p.draft && <span className="mt">{t('pr.draftTag')}</span>}
+              <span className="mt">
+                {p.draft && t('pr.draftTag')}
+                {p.checks && <CheckMark state={p.checks} />}
+                {p.review && <ReviewMark review={p.review} />}
+              </span>
             </button>
           )
         })}
