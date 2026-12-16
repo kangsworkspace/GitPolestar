@@ -286,7 +286,7 @@ export async function runSmoke(win: BrowserWindow, send: (a: MenuAction) => void
   if (process.env.TAIL_SMOKE_ACCOUNT) await smokeAccount(smokeOut, themes, send, js, shot)
   if (process.env.TAIL_SMOKE_README) await smokeReadme(process.env.TAIL_SMOKE_README, win, js, store, shot)
   if (repo && process.env.TAIL_SMOKE_FRAME) await smokeFrame(win, themes, send, js, shot)
-  if (repo && process.env.TAIL_SMOKE_MENUS) await smokeMenus(themes, send, js, shot)
+  if (repo && process.env.TAIL_SMOKE_MENUS) await smokeMenus(win, themes, send, js, shot)
 
   if (process.env.TAIL_SMOKE_SETTINGS) {
     // 설정 sheet (⌘,) — 테마 section, once per theme.

@@ -12,9 +12,18 @@
 .si .veye:hover { color: var(--ink); }
 .si .veye.on { color: var(--acc); }
 
-.strip .inl + .note { flex: 0 1 calc(var(--col-ref) * 1.4); min-width: 0; padding: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); }
+/* a tag's name and message side by side: the words before them stay whole, the fields give way */
+.strip .inl:has(+ .note) { flex: 1 1 calc(var(--col-ref) * 1.8); min-width: min-content; }
+.strip .inl:has(+ .note) > span { flex: none; }
+.strip .inl:has(+ .note) > .in { flex: 1 1 0; width: 0; min-width: calc(var(--col-ref) * 0.6); }
+.strip .inl + .note { flex: 1 1 calc(var(--col-ref) * 0.8); min-width: 0; padding: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); }
 
 .fl li:focus-visible { outline: var(--bar) solid var(--acc); outline-offset: calc(var(--bar) * -1); }
+
+/* 지금 작업과 비교: the pane's own header */
+.cph { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--h-control); }
+.cph b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs); }
+.cph .sp { flex: 1; }
 
 /* one file over time */
 .past .seg .en { font-size: inherit; }

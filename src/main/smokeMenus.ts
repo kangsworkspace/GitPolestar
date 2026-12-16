@@ -1,3 +1,4 @@
+import type { BrowserWindow } from 'electron'
 import type { MenuAction } from '../shared/types'
 
 // 우클릭 (12-16) visual check — scripts/smoke-menus.sh. The menus themselves are native (not in a capture);
@@ -6,7 +7,7 @@ import type { MenuAction } from '../shared/types'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export async function smokeMenus(themes: string[], send: (a: MenuAction) => void, js: <T>(code: string) => Promise<T>, shot: (name: string) => Promise<void>): Promise<void> {
+export async function smokeMenus(win: BrowserWindow, themes: string[], send: (a: MenuAction) => void, js: <T>(code: string) => Promise<T>, shot: (name: string) => Promise<void>): Promise<void> {
   const act = (body: string) => js(`(async()=>{const S=window.__tailStore.getState();const T=S.tabs.find(t=>t.root===S.active);const R=T.root;const at=s=>T.list.find(c=>c.subject===s).hash;${body}})()`)
   const each = async (name: string, ms = 700) => {
     await wait(ms)
@@ -26,6 +27,10 @@ export async function smokeMenus(themes: string[], send: (a: MenuAction) => void
   await wait(600)
   await act(`S.setBand(R,{k:'input',what:'tag',value:'v1.5.0',start:at('feat: coupon API')})`)
   await each('03-tag')
+  const [w, h] = win.getSize()
+  win.setSize(900, h)
+  await each('03-tag-900')
+  win.setSize(w, h)
   await act(`void S.run(R,{kind:'tag-push-delete',remote:'origin',name:'v1.4.0'})`)
   await each('04-ask-tag-remote')
   await act(`void S.run(R,{kind:'restore-file',hash:at('feat: coupon API'),path:'src/api/coupon.ts',dirty:true})`)
