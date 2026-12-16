@@ -40,6 +40,8 @@ interface PerRepo {
   seen: string[]
   /** Commit message being edited for --continue */
   message?: string
+  /** The stop began while the WIP row was not there yet (`git status` still on its way): select it when it comes */
+  late?: boolean
 }
 
 interface CState {
@@ -71,13 +73,15 @@ export const useConflict = create<CState>((set, get) => ({
     const sameStop = !!prev?.c && !!c && prev.c.key === c.key
     const seen = c ? [...new Set([...(sameStop ? prev!.seen : []), ...unmerged])] : []
     const message = sameStop ? prev!.message : c?.message
-    set((s) => ({ repos: { ...s.repos, [root]: { c, seen, message } } }))
+    // A new stop: show the conflict list (the WIP row's panel).
+    const show = !!c && !!t && t.selected !== WIP && (!prev?.c || !!prev.late)
+    const late = show && t.list[0]?.hash !== WIP
+    set((s) => ({ repos: { ...s.repos, [root]: { c, seen, message, late } } }))
     if (!c) {
       if (get().merge[root]) get().closeMerge(root)
       return
     }
-    // A new stop: show the conflict list (the WIP row's panel).
-    if (!prev?.c && t && t.selected !== WIP && t.list[0]?.hash === WIP) void main().select(root, WIP)
+    if (show && !late) void main().select(root, WIP)
     // The open file was resolved elsewhere (terminal, whole-file pick): follow.
     const m = get().merge[root]
     if (m && t?.status && !unmerged.includes(m.path)) {
