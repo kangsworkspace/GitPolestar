@@ -1,42 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { colWidths, dragCol, faceOnly, laneOf, template } from '../src/renderer/src/cols'
+import { colWidths, dragCol, laneOf, template } from '../src/renderer/src/cols'
 import { graphWidth, isCut } from '../src/renderer/src/graph/render'
 import { THEMES } from '../src/renderer/src/theme'
 
-const base = { ref: 168, author: 92, date: 78, hash: 64 }
+const base = { ref: 168, hash: 64 }
 
 describe('가운데 칸 너비', () => {
   it('saved widths win over the theme, one by one', () => {
     expect(colWidths(base, undefined, 1000, 92)).toEqual(base)
-    expect(colWidths(base, { author: 140 }, 1000, 92)).toEqual({ ...base, author: 140 })
+    expect(colWidths(base, { hash: 90 }, 1000, 92)).toEqual({ ...base, hash: 90 })
     // put back with a double click: the key is there, empty
-    expect(colWidths(base, { author: undefined, ref: 200 }, 1000, 92)).toEqual({ ...base, ref: 200 })
+    expect(colWidths(base, { hash: undefined, ref: 200 }, 1000, 92)).toEqual({ ...base, ref: 200 })
   })
-  it('a narrow list keeps every column in sight: the author folds to the circle, 이름표 gives way', () => {
-    const w = colWidths(base, undefined, 500, 92)
-    expect(faceOnly(w.author)).toBe(true)
-    expect(w.ref + 92 + base.ref + w.author + w.date).toBeLessThanOrEqual(500) // the message keeps base.ref
+  it('widths of the columns that are gone (작성자 · 날짜, 0.1.3–0.1.4) do nothing', () => {
+    const old = { ref: 200, author: 140, date: 90 }
+    expect(colWidths(base, old, 1000, 92)).toEqual({ ...base, ref: 200 })
+    expect(template(colWidths(base, old, 1000, 92), 60, false)).toBe('200px 60px minmax(var(--col-ref),1fr)')
+  })
+  it('a narrow list keeps room for the message: 이름표 gives way', () => {
+    const w = colWidths(base, undefined, 400, 92)
+    expect(w.ref).toBeLessThan(base.ref)
+    expect(w.ref + 92 + base.ref).toBeLessThanOrEqual(400) // the message keeps base.ref
     expect(colWidths(base, undefined, 200, 92).ref).toBeGreaterThanOrEqual(80) // but not to nothing
   })
   it('a width the user chose is never overruled', () => {
-    expect(colWidths(base, { author: 140, ref: 200 }, 500, 92)).toMatchObject({ author: 140, ref: 200 })
+    expect(colWidths(base, { ref: 200 }, 400, 92).ref).toBe(200)
   })
   it('every edge follows the pointer: left of the message a column grows to the right, after it to the left', () => {
     expect(dragCol('ref', 168, 30)).toBe(198)
-    expect(dragCol('author', 92, -30)).toBe(122)
-    expect(dragCol('date', 78, 20)).toBe(58)
+    expect(dragCol('hash', 64, -30)).toBe(94)
   })
   it('stops at a width that still shows something, and before it eats the window', () => {
-    for (const id of ['ref', 'author', 'date', 'hash'] as const) {
+    for (const id of ['ref', 'hash'] as const) {
       const grow = id === 'ref' ? 1 : -1
       expect(dragCol(id, 100, -9999 * grow)).toBeGreaterThanOrEqual(28)
       expect(dragCol(id, 100, 9999 * grow)).toBeLessThanOrEqual(480)
     }
-    expect(faceOnly(dragCol('author', 92, 9999))).toBe(true)
   })
   it('the message takes what is left', () => {
-    expect(template(base, 60, false)).toBe('168px 60px minmax(var(--col-ref),1fr) 92px 78px')
-    expect(template(base, 60, true).endsWith(' 78px 64px')).toBe(true)
+    expect(template(base, 60, false)).toBe('168px 60px minmax(var(--col-ref),1fr)')
+    expect(template(base, 60, true).endsWith('1fr) 64px')).toBe(true)
   })
 })
 

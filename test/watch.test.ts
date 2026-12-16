@@ -22,6 +22,15 @@ async function settles(n: () => number, k: number): Promise<number> {
   return n()
 }
 
+/** Wait until no fs event has come for longer than the debounce (up to 10 s); then the count so far. */
+async function quiet(events: () => number, n: () => number): Promise<number> {
+  for (let t = 0, seen = -1; t < 8 && seen !== events(); t++) {
+    seen = events()
+    await sleep(OPTS.debounceMs + 700)
+  }
+  return n()
+}
+
 describe('isInteresting', () => {
   it('HEAD · index · packed-refs · refs/** yes; locks, objects, logs no', () => {
     const g = '/r/.git'
@@ -82,10 +91,12 @@ describe('RepoWatcher', () => {
     let n = 0
     const w = new RepoWatcher(join(r, '.git'), join(r, '.git'), () => n++, OPTS)
     await w.start()
+    // repo()'s own commits can still be arriving on a slow machine (CI, 0.1.4): count from the quiet after.
+    const before = await quiet(() => w.stats.events, () => n)
     write(r, 'README.md', 'edited\n')
     write(r, 'new.ts', 'x\n')
-    await sleep(500)
-    expect(n).toBe(0)
+    await sleep(OPTS.debounceMs + 700) // longer than the debounce, or a fire would go unseen
+    expect(n).toBe(before)
     await w.close()
   })
 })

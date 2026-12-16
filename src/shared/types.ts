@@ -184,7 +184,7 @@ export interface Settings {
    * rail: the sidebar is folded to icons + numbers (its width is kept in `sidebar`).
    * cols: commit list columns the user resized (missing = the theme's width); graph null = auto
    */
-  layout: { sidebar: number; detail: number; graph: number | null; rail?: boolean; cols?: { ref?: number; author?: number; date?: number; hash?: number } }
+  layout: { sidebar: number; detail: number; graph: number | null; rail?: boolean; cols?: { ref?: number; hash?: number } }
   window?: { width: number; height: number; x?: number; y?: number }
   /** Minutes between automatic fetches; 0 = off (plan: every 5 minutes, can be turned off) */
   autoFetchMinutes: number

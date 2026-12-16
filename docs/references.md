@@ -75,3 +75,14 @@ GitPolestar 가 다르게 한 것: `git merge-tree --write-tree` 로 실제 시�
 - 연결된 계정의 저장소 목록에서 골라 복제(Repository Management · File › Clone) → GitPolestar: 시작 화면 「복제」 · 빈 화면 「복제」 · ⌘K 「복제…」 가 `gh repo list` 목록 하나를 쓴다.
 - GitPolestar 가 다르게 한 것: 자체 계정 · 서버 없음(GitKraken 은 자기 계정이 먼저) · 「건너뛰기」로 바로 쓰기 · 설명 문장 없음.
 - 출처: [GitKraken 도움말 — GitHub 연동](https://help.gitkraken.com/gitkraken-client/github-gitkraken-client/) · [GitKraken 도움말 — 열기 · 복제 · 만들기](https://help.gitkraken.com/working-with/open-clone-init/)
+
+## 그래프 위의 작성자 — GitKraken 조사 (2026-12-16)
+
+공개 도움말의 글과 화면 그림만 보았다. 코드 · 그림은 옮기지 않았다.
+
+- GitKraken Desktop 의 기본 칸은 브랜치 / 태그 · 그래프 · 메시지 셋이고, 작성자 · 날짜 · SHA 는 골라 켜는 칸이다.
+- 도움말 화면 그림에서 **보통 커밋은 작성자 원**(줄기 색 테두리), **머지 커밋은 작은 점**이다. 원은 사진 또는 머리글자를 고를 수 있다.
+
+GitPolestar 가 다르게 한 것: 원을 커밋마다 되풀이하지 않는다 — 줄기가 시작되는 커밋(머지로 들어온 가지의 끝)과 사람이 바뀌는 커밋에만(`src/renderer/src/graph/faces.ts`), 나머지는 점이고 가리키거나 고르면 그 자리에 떠오른다 · 북극성(HEAD) · 태그 별 · 머지 고리는 그대로 · 사진은 받지 않는다(메일 주소를 밖으로 보내지 않는다).
+
+출처: [GitKraken 도움말 — Interface](https://help.gitkraken.com/start-here/interface) · [GitKraken 도움말 — Preferences](https://help.gitkraken.com/start-here/preferences/)

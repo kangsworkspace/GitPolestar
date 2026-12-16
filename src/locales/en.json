@@ -390,8 +390,6 @@
   "history.title": "History",
   "history.write": "Write",
   "history.writesOnly": "Writes only",
-  "list.col.author": "Author",
-  "list.col.date": "Date",
   "list.col.graph": "Graph",
   "list.col.hash": "Hash",
   "list.col.refs": "Branch / tag",

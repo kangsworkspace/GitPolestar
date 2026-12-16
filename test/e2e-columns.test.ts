@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ElectronApplication, Page } from 'playwright-core'
 import { git, launch, MAIN } from './helpers/electron'
 
-// Through the built app (needs `npm run build:js`): every column of the commit list has its own edge, and
-// a narrow one shows who did it as a circle instead of cutting. TAIL_SHOTS=<dir> keeps screenshots.
+// Through the built app (needs `npm run build:js`): 이름표 · 그래프 · 메시지, each with its own edge, and who
+// made a commit as a circle on the graph. TAIL_SHOTS=<dir> keeps screenshots.
 
 const run = existsSync(MAIN) && process.env.TAIL_E2E !== '0'
 
@@ -15,7 +15,7 @@ describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
   let profile = ''
   let app: ElectronApplication
   let page: Page
-  const cell = { '브랜치 · 태그': '.refs', 그래프: '.gwrap', 작성자: '.au', 날짜: '.when' } as const
+  const cell = { '브랜치 · 태그': '.refs', 그래프: '.gwrap' } as const
   type Col = keyof typeof cell
   const grip = (c: Col) => page.getByRole('separator', { name: `${c} 칸 너비` })
   const width = async (c: Col) => Math.round((await page.locator(`.row ${cell[c]}`).last().boundingBox())!.width)
@@ -46,6 +46,7 @@ describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
     for (let i = 1; i <= 4; i++) {
       git(repo, 'switch', '-q', '-c', `feature/part-${i}`, 'main')
       commit(`feat: 부분 ${i}`, i)
+      if (i === 1) commit('docs: 안내', 9) // the same person
     }
     git(repo, 'switch', '-q', 'main')
     commit('feat: 장바구니', 5)
@@ -70,55 +71,72 @@ describe.skipIf(!run)('Electron flow — 가운데 칸 너비', () => {
     expect(await widths()).toEqual({ ...before, '브랜치 · 태그': before['브랜치 · 태그'] + 40, 그래프: before.그래프 + 24 })
   })
 
-  it('작성자 and 날짜 too; their edge is on the left', async () => {
-    const before = await widths()
-    await drag('작성자', -30)
-    await drag('날짜', -20)
-    expect(await widths()).toEqual({ ...before, 작성자: before.작성자 + 30, 날짜: before.날짜 + 20 })
-    expect(await page.locator('.row .au').last().innerText()).toContain('mina')
+  it('that is all there is besides the message: who and when are not columns', async () => {
+    expect((await page.locator('.lhead .hn').allInnerTexts()).map((x) => x.trim())).toEqual(['브랜치 · 태그', '그래프', '메시지'])
+    const b = await page.locator('.row').last().evaluate((r) => [r.getBoundingClientRect().right, r.querySelector('.msg')!.getBoundingClientRect().right])
+    expect(b[1]).toBeCloseTo(b[0], 0)
   })
 
   it('widths are kept in the settings file', async () => {
-    await expect.poll(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).layout?.cols?.author).toBe(await width('작성자'))
+    await expect.poll(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).layout?.cols?.ref).toBe(await width('브랜치 · 태그'))
   })
 
-  it('a narrow 작성자 column shows the circle alone, with the name on hover', async () => {
-    await drag('작성자', 400)
-    const au = page.locator('.row .au').last()
-    expect((await au.innerText()).trim()).toBe('M')
-    expect(await au.locator('.face').count()).toBe(1)
-    expect(await au.getAttribute('title')).toContain('mina')
-  })
+  const row = (subject: string) => page.locator('.row', { hasText: subject })
+  const opacity = (subject: string) => row(subject).locator('.face').evaluate((f) => Number(getComputedStyle(f).opacity))
 
-  it('a narrow 그래프 column: commits past the edge become circles of who made them', async () => {
-    expect(await page.locator('.gwrap .face').count()).toBe(0)
-    await drag('그래프', -400)
-    await expect.poll(() => page.locator('.gwrap .face').count()).toBeGreaterThan(0)
-    const inside = await page.locator('.gwrap:has(.face)').first().evaluate((w) => {
-      const a = w.getBoundingClientRect(), b = w.querySelector('.face')!.getBoundingClientRect()
-      return b.left >= a.left - 1 && b.right <= a.right + 1
+  it('who made it sits on the dot: where a line begins or the person changes', async () => {
+    for (const [subject, initial] of [['docs: 안내', 'J'], ['feat: 부분 2', 'S'], ['chore: 시작', 'M']]) {
+      expect(await row(subject).locator('.face').innerText()).toBe(initial)
+      expect(await opacity(subject)).toBe(1)
+    }
+    // on the lane, not beside it
+    const off = await row('feat: 부분 1').evaluate((r) => {
+      const f = r.querySelector('.face')!.getBoundingClientRect(), d = r.querySelector('.dots')!.getBoundingClientRect()
+      return Math.abs(f.left + f.width / 2 - (d.left + d.width / 2))
     })
+    expect(off).toBeLessThan(1)
+    expect(await row('feat: 장바구니').locator('.face').count()).toBe(0) // the polestar stays a star
+    expect(await row('feat: 부분 1').locator('.gwrap').getAttribute('title')).toMatch(/^jun · /)
+  })
+
+  it('the same person further down is a dot until the row is pointed at or selected', async () => {
+    expect(await opacity('feat: 부분 1')).toBe(0)
+    await row('feat: 부분 1').hover()
+    await expect.poll(() => opacity('feat: 부분 1')).toBe(1)
+    await row('feat: 장바구니').hover()
+    await expect.poll(() => opacity('feat: 부분 1')).toBe(0)
+    await row('feat: 부분 1').click()
+    await row('feat: 장바구니').hover()
+    await expect.poll(() => opacity('feat: 부분 1')).toBe(1)
+    await shot('cols-faces')
+  })
+
+  it('a narrow 그래프 column: who made the commits past the edge stays at the edge', async () => {
+    const seen = () => page.locator('.row .face:not(.shy)').count()
+    const before = await seen()
+    await drag('그래프', -400)
+    await expect.poll(seen).toBeGreaterThanOrEqual(before)
+    const inside = await page.locator('.gwrap:has(.face)').evaluateAll((all) =>
+      all.every((w) => {
+        const a = w.getBoundingClientRect(), b = w.querySelector('.face')!.getBoundingClientRect()
+        return b.left >= a.left - 1 && b.right <= a.right + 1
+      })
+    )
     expect(inside).toBe(true)
     await shot('cols-narrow')
   })
 
   it('double click on an edge puts that column back', async () => {
     const before = await widths()
-    for (const c of ['그래프', '작성자', '브랜치 · 태그', '날짜'] as Col[]) await grip(c).dblclick()
+    for (const c of ['그래프', '브랜치 · 태그'] as Col[]) await grip(c).dblclick()
     const after = await widths()
     expect(after.그래프).toBeGreaterThan(before.그래프)
-    expect(after.작성자).toBeGreaterThan(before.작성자)
-    expect(await page.locator('.gwrap .face').count()).toBe(0)
+    expect(after['브랜치 · 태그']).toBeLessThan(before['브랜치 · 태그'])
   })
 
-  it('a narrow window keeps the circle (the column is not dropped)', async () => {
+  it('a narrow window keeps all three in sight', async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1040, 700))
-    await expect.poll(() => page.locator('.row .au').last().innerText()).toBe('M')
-    const seen = await page.locator('.lscroll').evaluate((l) => {
-      const edge = l.getBoundingClientRect().right + 1
-      return ['.au', '.when'].map((c) => [...l.querySelectorAll(c)].every((x) => x.getBoundingClientRect().right <= edge))
-    })
-    expect(seen).toEqual([true, true])
+    await expect.poll(() => page.locator('.lscroll').evaluate((l) => l.scrollWidth <= l.clientWidth)).toBe(true)
     await shot('cols-window')
   })
 })

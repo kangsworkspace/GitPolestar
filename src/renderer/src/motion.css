@@ -220,6 +220,8 @@ html[data-motion='on'] .row[data-landing] .pole { animation-delay: 0.48s; }
 .gcell .spark { opacity: 0; }
 .gcell .dots, .gcell .spark { transform-box: fill-box; transform-origin: center; }
 html[data-motion='on'] .row[data-born] .dots { animation: fx-born 0.5s cubic-bezier(0.3, 1.6, 0.6, 1) calc(var(--step) * 0.09s) both; }
+html[data-motion='on'] .row[data-born] .face:not(.shy) { animation: fx-born 0.5s cubic-bezier(0.3, 1.6, 0.6, 1) calc(var(--step) * 0.09s) both; }
+html[data-motion='on'] .face.shy { transition: opacity 0.14s, scale 0.22s cubic-bezier(0.3, 1.6, 0.6, 1); }
 html[data-motion='on'] .row[data-born] .spark { animation: spark 0.85s ease-out calc(var(--step) * 0.09s + 0.1s) both; }
 html[data-motion='on'] .row[data-born] .msg, html[data-motion='on'] .row[data-born] .refs { animation: born-words 0.5s ease-out calc(var(--step) * 0.09s) both; }
 @keyframes spark { 0% { transform: scale(0.2); opacity: 0; } 35% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(0.7) rotate(45deg); opacity: 0; } }

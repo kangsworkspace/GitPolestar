@@ -2,6 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { t } from '@shared/i18n'
 import type { Commit, RefList } from '@shared/types'
+import { facesOf } from '../graph/faces'
 import type { LayoutRow } from '../graph/layout'
 import { colorVar, dotPrims, graphWidth, isCut, laneX, rowPrims, starPath, type DotPrim } from '../graph/render'
 import type { GraphMarks, GraphTokens, Theme } from '../theme/types'
@@ -10,7 +11,7 @@ import { chipsFor, shortDate, shortHash, type Chip } from '../format'
 import { branchMenu, checkoutRow, commitMenu, switchToRef } from '../menus'
 import { ancestorMask } from '../rows'
 import { flightPath, foresee, type Foresee, type Point } from '../sky'
-import { colWidths, dragCol, faceOnly, template, type ColId } from '../cols'
+import { colWidths, dragCol, template, type ColId } from '../cols'
 import { useStore, WIP, type Tab } from '../store'
 import { Band } from './Band'
 import { Chips, type ChipHandlers } from './Chips'
@@ -49,7 +50,8 @@ const GraphCell = memo(function GraphCell({
   width,
   marks,
   born,
-  soon
+  soon,
+  face
 }: {
   row: LayoutRow
   commit: Commit
@@ -63,6 +65,8 @@ const GraphCell = memo(function GraphCell({
   born: boolean
   /** The polestar would be here (foresee) */
   soon: boolean
+  /** Who made it is shown without pointing (graph/faces.ts) */
+  face: boolean
 }) {
   const tag = commit.refs.some((r) => r.kind === 'tag')
   const flags = { merge: commit.parents.length > 1, head: isHead, wip: isWip, stash: !!commit.stash, tag }
@@ -71,6 +75,7 @@ const GraphCell = memo(function GraphCell({
   const cut = isCut(g, width, row.col)
   const own = isHead || isWip || !!commit.stash
   const r = g.dot + g.headGap + g.lw
+  const color = colorVar(row.color, laneCount)
   return (
     <>
     <svg className="gcell" width={width} height={g.rh} aria-hidden="true">
@@ -80,15 +85,15 @@ const GraphCell = memo(function GraphCell({
       <g className="dots">
         <Dots dots={p.dots} />
       </g>
-      {born && <path className="spark" d={starPath(laneX(g, row.col), g.rh / 2, g.dot * 3, 0.2)} fill={colorVar(row.color, laneCount)} />}
+      {born && <path className="spark" d={starPath(laneX(g, row.col), g.rh / 2, g.dot * 3, 0.2)} fill={color} />}
       {soon && <path className="soonstar" d={starPath(laneX(g, row.col), g.rh / 2, g.dot + g.headGap + 0.5, 0.26)} />}
     </svg>
       {cut && own && (
         <svg className="gpin" width={2 * r} height={g.rh} aria-hidden="true">
-          <Dots dots={dotPrims(r, g.rh / 2, flags, colorVar(row.color, laneCount), g, marks)} />
+          <Dots dots={dotPrims(r, g.rh / 2, flags, color, g, marks)} />
         </svg>
       )}
-      {cut && !own && <Face author={commit.author} email={commit.email} lanes={laneCount} />}
+      {!own && <Face author={commit.author} email={commit.email} lanes={laneCount} line={color} x={laneX(g, row.col)} shy={!face && !cut} />}
     </>
   )
 })
@@ -107,7 +112,7 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
   const autoWidth = graphWidth(g, Math.min(tab.lanes, AUTO_MAX_LANES))
   const gw = graphSetting ?? autoWidth
   const saved = useStore((s) => s.settings.layout.cols)
-  // The list's own width decides when the author folds to the circle (colWidths).
+  // The list's own width decides when 이름표 gives way (colWidths).
   const [listWidth, setListWidth] = useState(Infinity)
   const headRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -117,9 +122,8 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const w = colWidths({ ref: theme.m.refCol, author: theme.m.authorCol, date: theme.m.dateCol, hash: theme.m.hashCol }, saved, listWidth, gw)
+  const w = colWidths({ ref: theme.m.refCol, hash: theme.m.hashCol }, saved, listWidth, gw)
   const cols = template(w, gw, !!theme.showHash)
-  const onlyFace = faceOnly(w.author)
 
   const virt = useVirtualizer({
     count: tab.list.length,
@@ -140,6 +144,7 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
   }, [last, tab.end, tab.loading, tab.list.length, tab.root, loadMore])
 
   const headHash = tab.refs?.head.hash
+  const faces = useMemo(() => facesOf(tab.list, tab.rows, headHash), [tab.list, tab.rows, headHash])
   // 2판: while a label is hovered, rows that aren't its ancestors are dimmed.
   const mask = useMemo(() => (tab.focus ? ancestorMask(tab.list, tab.index, tab.focus) : null), [tab.focus, tab.list, tab.index])
   const setFocus = useStore((s) => s.setFocus)
@@ -261,8 +266,6 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
         <span className="hc">
           <span className="hn">{t('common.message')}</span>
         </span>
-        {head('author', t('list.col.author'))}
-        {head('date', t('list.col.date'))}
         {theme.showHash && head('hash', t('list.col.hash'))}
       </div>
       <div
@@ -291,7 +294,7 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
                 isHead={!isWip && c.hash === headHash}
                 selected={c.hash === tab.selected}
                 cols={cols}
-                onlyFace={onlyFace}
+                face={!!faces[it.index]}
                 fade={gw < graphWidth(g, tab.lanes)}
                 top={it.start}
                 g={g}
@@ -336,7 +339,7 @@ const Row = memo(function Row(p: {
   isHead: boolean
   selected: boolean
   cols: string
-  onlyFace: boolean
+  face: boolean
   fade: boolean
   top: number
   g: GraphTokens
@@ -391,8 +394,8 @@ const Row = memo(function Row(p: {
         )}
         <Chips chips={chips} color={laneColor} on={on} leaves={p.leaves?.chip} />
       </div>
-      <div className={p.fade ? 'gwrap fade' : 'gwrap'}>
-        <GraphCell row={p.row} commit={c} isWip={p.isWip} isHead={p.isHead} g={p.g} laneCount={p.laneCount} width={p.gw} marks={p.marks} born={p.born !== undefined} soon={!!p.soon?.star} />
+      <div className={p.fade ? 'gwrap fade' : 'gwrap'} title={c.author && `${c.author} · ${shortDate(c.time)}`}>
+        <GraphCell row={p.row} commit={c} isWip={p.isWip} isHead={p.isHead} g={p.g} laneCount={p.laneCount} width={p.gw} marks={p.marks} born={p.born !== undefined} soon={!!p.soon?.star} face={p.face} />
       </div>
       <div className="msg">
         {c.stash && <span className="sth">{t('stash.title')}</span>}
@@ -403,11 +406,6 @@ const Row = memo(function Row(p: {
         )}
         {(!p.soon?.text || !!p.soon.rest) && <span className="mt">{p.soon?.rest ? t('list.wip', { n: p.soon.rest }) : c.subject}</span>}
       </div>
-      <div className="au" title={c.author && `${c.author} · ${c.email}`}>
-        {c.author && <Face author={c.author} email={c.email} lanes={p.laneCount} />}
-        {!p.onlyFace && <span className="an">{c.author}</span>}
-      </div>
-      <div className="when">{p.isWip ? '' : shortDate(c.time)}</div>
       {p.showHash && <div className="hs">{c.hash === WIP ? '' : c.stash ? c.stash.replace('stash@', '') : shortHash(c.hash)}</div>}
     </div>
   )

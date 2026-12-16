@@ -390,8 +390,6 @@
   "history.title": "기록",
   "history.write": "쓰기",
   "history.writesOnly": "쓰기만",
-  "list.col.author": "작성자",
-  "list.col.date": "날짜",
   "list.col.graph": "그래프",
   "list.col.hash": "해시",
   "list.col.refs": "브랜치 · 태그",

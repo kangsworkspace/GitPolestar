@@ -64,7 +64,7 @@ describe('no hard-coded colours or sizes outside src/renderer/src/theme', () => 
   }
 
   it('every var(--x) used is defined by the skins (or locally: --c · a star speck of Dust.tsx · the turn of a new commit)', () => {
-    const defined = new Set([...Object.keys(toCssVars(THEMES[0])), '--c', '--dx', '--dy', '--size', '--step'])
+    const defined = new Set([...Object.keys(toCssVars(THEMES[0])), '--c', '--dx', '--dy', '--line-c', '--size', '--step', '--x'])
     const missing = new Set<string>()
     for (const f of files) {
       for (const m of readFileSync(f, 'utf8').matchAll(/var\((--[\w-]+)/g)) {
