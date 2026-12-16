@@ -2,6 +2,8 @@ import type { WriteAction } from '@shared/commands'
 import type { StatusFile } from '@shared/types'
 import { isUnborn, preview } from '../actions'
 import { useStore, type Tab } from '../store'
+import { bothPaths as paths, discardAction, workFileMenu } from '../menuFiles'
+import { fileKeys } from '../keys'
 import { DiffSlot } from './DiffSlot'
 import { Slide } from './Slide'
 import { IdentityFields } from './Account'
@@ -15,7 +17,6 @@ import { tx } from './Term'
 /** Summary length after which the counter turns accent (2판). */
 const SUMMARY_SOFT_MAX = 72
 
-const paths = (f: StatusFile) => (f.from ? [f.path, f.from] : [f.path])
 const letter = (c: string) => (c === '?' ? 'N' : c)
 
 /** 「작업 중」 row selected: stage · unstage per file, commit · amend (2판 커밋 패널). */
@@ -83,8 +84,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
             kind === 'u' ? { kind: 'stage', paths: paths(f) } : { kind: 'unstage', paths: paths(f), unborn }
           const l = kind === 'u' ? letter(f.y) : f.x
           const on = !!dreq && dreq.path === f.path && dreq.staged === (kind === 's')
-          const discard: WriteAction | null =
-            kind === 'u' ? (f.kind === 'untracked' ? { kind: 'clean', paths: [f.path] } : f.kind === 'unmerged' ? null : { kind: 'discard', paths: [f.path] }) : null
+          const discard = kind === 'u' ? discardAction(f) : null
           // Stays as hovered while it asks, so it is clear which file the question is about.
           const going = !!discard && asked?.kind === discard.kind && asked.paths.includes(f.path)
           return (
@@ -95,6 +95,11 @@ export function CommitPanel({ tab }: { tab: Tab }) {
               data-dust={discard ? f.path : undefined}
               className={['op', on && 'on', going && 'going'].filter(Boolean).join(' ')}
               onClick={() => show(f, kind)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                workFileMenu(tab, f, kind)
+              }}
+              {...fileKeys(() => show(f, kind))}
             >
               <b className={`stl ${l === 'N' ? 'A' : l}`}>{l}</b>
               <span className="pth">{f.from ? `${f.from} → ${f.path}` : f.path}</span>

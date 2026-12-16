@@ -6,7 +6,7 @@ import type { Progress } from '../shared/gitErrors'
 const api: TailApi = {
   pickRepo: () => ipcRenderer.invoke('repo:pick'),
   resolveRepo: (path) => ipcRenderer.invoke('repo:resolve', path),
-  log: (repo, skip, limit) => ipcRenderer.invoke('git:log', repo, skip, limit),
+  log: (repo, skip, limit, view) => ipcRenderer.invoke('git:log', repo, skip, limit, view),
   refs: (repo) => ipcRenderer.invoke('git:refs', repo),
   show: (repo, hash) => ipcRenderer.invoke('git:show', repo, hash),
   status: (repo) => ipcRenderer.invoke('git:status', repo),
@@ -39,6 +39,7 @@ const api: TailApi = {
   unwatch: (repo) => ipcRenderer.invoke('repo:unwatch', repo),
   openTerminal: (repo) => ipcRenderer.invoke('repo:terminal', repo),
   popupMenu: (items) => ipcRenderer.invoke('ui:menu', items),
+  menuAt: (x, y) => ipcRenderer.send('ui:menu-at', x, y),
   onChanged: (cb) => {
     const h = (_e: unknown, repo: string, reason: 'self' | 'external') => cb(repo, reason)
     ipcRenderer.on('repo:changed', h)
@@ -52,6 +53,10 @@ const api: TailApi = {
   find: (repo, query) => ipcRenderer.invoke('git:find', repo, query),
   files: (repo) => ipcRenderer.invoke('git:files', repo),
   lastTouch: (repo, path) => ipcRenderer.invoke('git:last-touch', repo, path),
+  compare: (repo, hash) => ipcRenderer.invoke('git:compare', repo, hash),
+  fileLog: (repo, path, rev) => ipcRenderer.invoke('git:file-log', repo, path, rev),
+  blame: (repo, path, rev) => ipcRenderer.invoke('git:blame', repo, path, rev),
+  revealFile: (repo, path) => ipcRenderer.send('repo:reveal-file', repo, path),
   setAttention: (alert) => ipcRenderer.send('ui:attention', alert),
   account: (repo) => ipcRenderer.invoke('account:state', repo),
   login: (repo) => ipcRenderer.invoke('account:login', repo),

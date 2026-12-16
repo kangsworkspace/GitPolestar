@@ -3,7 +3,10 @@ import { t } from '@shared/i18n'
 import type { ChangedFile } from '@shared/types'
 import { colorVar } from '../graph/render'
 import { chipsFor, firstLine, fullDate, shortHash } from '../format'
-import { stashMenu } from '../menus'
+import { branchMenu, stashMenu } from '../menus'
+import { commitFileMenu } from '../menuFiles'
+import { fileKeys } from '../keys'
+import { Compare } from './Compare'
 import { useStore, WIP, type Tab } from '../store'
 import { Chips } from './Chips'
 import { CommitPanel } from './CommitPanel'
@@ -41,6 +44,8 @@ function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const color = idx === undefined ? 'var(--mute)' : colorVar(tab.rows[idx].color, laneCount)
   const d = tab.detail?.hash === sel ? tab.detail : undefined
   const v = d?.value
+
+  if (tab.compare?.hash === sel) return <Compare tab={tab} compare={tab.compare} wide={wide} />
 
   if (commit?.stash) return <StashDetail tab={tab} hash={sel} stashRef={commit.stash} subject={commit.subject} files={v?.files} wide={wide} />
 
@@ -101,6 +106,7 @@ function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
             files={v.files}
             open={tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash ? tab.diff.req.path : undefined}
             onOpen={(f) => toggleDiff(tab.root, { kind: 'commit', hash: v.hash, path: f.path, from: f.from })}
+            onMenu={(f) => commitFileMenu(tab, v.hash, f)}
           />
           <DiffSlot tab={tab} diff={tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash && !wide ? tab.diff : undefined} place={v.hash} />
         </>
@@ -115,12 +121,12 @@ function DetailChips({ refs, tab, color }: { refs: Tab['list'][number]['refs']; 
   if (!chips.length) return null
   return (
     <div className="drefs">
-      <Chips chips={chips} color={color} />
+      <Chips chips={chips} color={color} on={{ menu: (c) => branchMenu(tab, { kind: c.kind, name: c.name }) }} />
     </div>
   )
 }
 
-function Totals({ files }: { files: ChangedFile[] }) {
+export function Totals({ files }: { files: ChangedFile[] }) {
   const a = files.reduce((n, f) => n + (f.adds ?? 0), 0)
   const d = files.reduce((n, f) => n + (f.dels ?? 0), 0)
   if (!a && !d) return null
@@ -131,7 +137,7 @@ function Totals({ files }: { files: ChangedFile[] }) {
   )
 }
 
-function FileList({ files, open, onOpen }: { files: ChangedFile[]; open?: string; onOpen?: (f: ChangedFile) => void }) {
+export function FileList({ files, open, onOpen, onMenu }: { files: ChangedFile[]; open?: string; onOpen?: (f: ChangedFile) => void; onMenu?: (f: ChangedFile) => void }) {
   if (!files.length) return <p className="dim">{t('detail.noFiles')}</p>
   return (
     <ul className="fl">
@@ -141,6 +147,14 @@ function FileList({ files, open, onOpen }: { files: ChangedFile[]; open?: string
           title={f.from ? `${f.from} → ${f.path}` : f.path}
           className={[onOpen && 'op', open === f.path && 'on'].filter(Boolean).join(' ')}
           onClick={onOpen ? () => onOpen(f) : undefined}
+          onContextMenu={
+            onMenu &&
+            ((e) => {
+              e.preventDefault()
+              onMenu(f)
+            })
+          }
+          {...(onOpen ? fileKeys(() => onOpen(f)) : {})}
         >
           <b className={`stl ${f.status}`}>{f.status}</b>
           <span className="pth">
@@ -209,6 +223,7 @@ function StashDetail(props: { tab: Tab; hash: string; stashRef: string; subject:
           files={files}
           open={d?.req.path}
           onOpen={(f) => toggleDiff(tab.root, { kind: 'commit', hash, path: f.path, from: f.from })}
+          onMenu={(f) => commitFileMenu(tab, hash, f, true)}
         />
       ) : (
         <p className="dim">{t('common.loading')}</p>

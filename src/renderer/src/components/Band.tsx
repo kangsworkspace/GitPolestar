@@ -268,6 +268,7 @@ function InputBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'input' 
   const run = useStore((s) => s.run)
   const ref = useRef<HTMLInputElement>(null)
   const [v, setV] = useState(band.value)
+  const [note, setNote] = useState('')
   useEffect(() => {
     ref.current?.focus()
     ref.current?.select()
@@ -279,15 +280,17 @@ function InputBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'input' 
       ? { kind: 'branch-create', name, start: band.start }
       : band.what === 'rename'
         ? { kind: 'branch-rename', from: band.from ?? '', to: name }
-        : { kind: 'stash-push', message: v }
+        : band.what === 'tag'
+          ? { kind: 'tag-create', name, hash: band.start ?? 'HEAD', ...(note.trim() ? { message: note.trim() } : {}) }
+          : { kind: 'stash-push', message: v }
   const problem = band.what === 'stash' ? null : name ? branchNameProblem(name) : null
-  const exists = band.what !== 'stash' && tab.refs?.refs.some((r) => r.kind === 'local' && r.name === name) && name !== band.from
+  const exists = band.what !== 'stash' && tab.refs?.refs.some((r) => r.kind === (band.what === 'tag' ? 'tag' : 'local') && r.name === name) && name !== band.from
   const can = band.what === 'stash' || (!!name && !problem && !exists && name !== band.from)
-  const label = band.what === 'branch' ? t('band.input.branch') : band.what === 'rename' ? t('band.input.rename', { name: band.from ?? '' }) : t('band.input.stash')
-  const where = band.what === 'branch' && band.start ? t('band.input.start', { at: band.start.length === 40 ? band.start.slice(0, 7) : band.start }) : ''
+  const label = band.what === 'branch' ? t('band.input.branch') : band.what === 'rename' ? t('band.input.rename', { name: band.from ?? '' }) : band.what === 'tag' ? t('band.input.tag') : t('band.input.stash')
+  const where = (band.what === 'branch' || band.what === 'tag') && band.start ? t('band.input.start', { at: band.start.length === 40 ? band.start.slice(0, 7) : band.start }) : ''
   const go = () => can && void run(tab.root, action)
   const fallback =
-    band.what === 'branch' ? ['switch', '-c', `<${t('common.name')}>`, ...(band.start ? [band.start] : [])] : ['branch', '-m', band.from ?? '', t('band.input.newName')]
+    band.what === 'branch' ? ['switch', '-c', `<${t('common.name')}>`, ...(band.start ? [band.start] : [])] : band.what === 'tag' ? ['tag', `<${t('common.name')}>`, ...(band.start ? [band.start] : [])] : ['branch', '-m', band.from ?? '', t('band.input.newName')]
 
   return (
     <form
@@ -297,7 +300,7 @@ function InputBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'input' 
         go()
       }}
     >
-      <Icon name={band.what === 'stash' ? 'stash' : 'branch'} />
+      <Icon name={band.what === 'stash' ? 'stash' : band.what === 'tag' ? 'tag' : 'branch'} />
       <label className="inl">
         <span>
           {label}
@@ -308,17 +311,27 @@ function InputBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'input' 
           className="in"
           value={v}
           spellCheck={false}
-          placeholder={band.what === 'stash' ? t('common.message') : t('band.input.example')}
+          placeholder={band.what === 'stash' ? t('common.message') : band.what === 'tag' ? 'v1.0.0' : t('band.input.example')}
           onChange={(e) => setV(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setBand(tab.root, undefined)}
           aria-invalid={!!problem || !!exists}
         />
       </label>
-      {(problem || exists) && <span className="er">{problem ?? t('band.input.exists')}</span>}
+      {band.what === 'tag' && (
+        <input
+          className="in note"
+          value={note}
+          placeholder={t('band.input.tagMessage')}
+          aria-label={t('band.input.tagMessage')}
+          onChange={(e) => setNote(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setBand(tab.root, undefined)}
+        />
+      )}
+      {(problem || exists) && <span className="er">{problem ?? t(band.what === 'tag' ? 'band.input.tagExists' : 'band.input.exists')}</span>}
       <span className="sp" />
       <span className="bx">
         <button className="btn sm pri" type="submit" disabled={!can}>
-          {band.what === 'branch' ? t('band.input.createGo') : band.what === 'rename' ? t('band.input.renameGo') : tx('stash.do')}
+          {band.what === 'branch' ? t('band.input.createGo') : band.what === 'rename' ? t('band.input.renameGo') : band.what === 'tag' ? t('band.input.tagGo') : tx('stash.do')}
         </button>
         <button className="btn sm ghost" type="button" onClick={() => setBand(tab.root, undefined)}>
           {t('common.cancel')}
@@ -364,7 +377,10 @@ function FailBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'fail' }>
   let buttons: ReactNode = null
   switch (f.kind) {
     case 'behind': {
-      const push = pushAction(tab)
+      // A branch that is not checked out (우클릭 › 올리기): pull and push that one, not the current.
+      const other = a?.kind === 'push' && a.branch !== tab.refs?.head.branch ? a : null
+      const push = other ?? pushAction(tab)
+      const pull: WriteAction = other ? { kind: 'pull-into', remote: other.remote, from: other.branch, branch: other.branch } : { kind: 'pull', mode: 'ff-only' }
       const force: WriteAction | null = a?.kind === 'push' ? { kind: 'push-force', remote: a.remote, branch: a.branch } : null
       if (gap && way && way !== 'fetch') {
         const p = gapParts(gap, way)
@@ -380,7 +396,7 @@ function FailBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'fail' }>
             </button>
           )}
           {(way === 'pull' || way === 'none') && push && (
-            <button className="btn sm pri" onClick={() => void run(root, { kind: 'pull', mode: 'ff-only' }, { then: [push] })}>
+            <button className="btn sm pri" onClick={() => void run(root, pull, { then: [push] })}>
               {tx('band.fail.pullPush')}
             </button>
           )}

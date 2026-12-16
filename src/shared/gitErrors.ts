@@ -82,6 +82,8 @@ export function classifyFailure(stderr: string, stdout = '', kind?: WriteKind): 
   // A local commit that fails without any of the known messages almost always means a hook
   // (pre-commit / commit-msg exit non-zero; git itself prints nothing).
   if (k === 'other' && kind === 'commit') k = 'hook'
+  // Pulling a branch that is not checked out: git says 「rejected」, but nothing was pushed.
+  if (k === 'behind' && kind === 'pull-into') k = 'diverged'
   return { kind: k, ...failWords(k) }
 }
 

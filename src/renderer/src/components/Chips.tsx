@@ -32,7 +32,7 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
   useDrop((s) => s.clash)
   if (!chips.length) return null
   const drag = (c: Chip) => {
-    if (!on || c.kind === 'tag' || !active) return {}
+    if (!on?.dbl || c.kind === 'tag' || !active) return {}
     return {
       draggable: true,
       onDragStart: (e: DragEvent) => {
@@ -126,7 +126,7 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
           )
         if (c.kind === 'remote')
           return (
-            <span key={c.key} className="chip rm" style={style} title={on ? t('chip.switchTip', { name: c.title }) : c.title} {...h(c)} {...drag(c)} {...dropState(c)} {...away(c)}>
+            <span key={c.key} className="chip rm" style={style} title={on?.dbl ? t('chip.switchTip', { name: c.title }) : c.title} {...h(c)} {...drag(c)} {...dropState(c)} {...away(c)}>
               <Icon name="cloud" small />
               <span className="nm">{c.name}</span>
               {prTag(c)}
@@ -150,7 +150,7 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
             key={c.key}
             className="chip br"
             style={style}
-            title={on && c.kind === 'local' ? t('chip.switchTip', { name: c.title }) : c.title}
+            title={on?.dbl && c.kind === 'local' ? t('chip.switchTip', { name: c.title }) : c.title}
             {...h(c)}
             {...drag(c)}
             {...dropState(c)}

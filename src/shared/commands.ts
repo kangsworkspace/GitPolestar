@@ -52,6 +52,25 @@ export type WriteAction =
   | { kind: 'resolve-delete'; path: string }
   // M4b — interactive rebase: the app writes the todo (GIT_SEQUENCE_EDITOR), no editor opens
   | { kind: 'rebase-i'; base: string | null; branch?: string; items: TodoItem[]; pushed?: number; what?: string }
+  // 우클릭 메뉴 (12-16)
+  /** With a message it is an annotated tag */
+  | { kind: 'tag-create'; name: string; hash: string; message?: string }
+  | { kind: 'tag-delete'; name: string }
+  /** Undo of tag-delete: `hash` is the tag object itself, so an annotated tag comes back whole */
+  | { kind: 'tag-restore'; name: string; hash: string }
+  | { kind: 'tag-push'; remote: string; name: string }
+  | { kind: 'tag-push-delete'; remote: string; name: string }
+  /** Which remote branch a local one follows; null = none */
+  | { kind: 'upstream'; branch: string; to: string | null }
+  /** Pull for a branch that is not checked out: fast-forward only, no file is touched */
+  | { kind: 'pull-into'; remote: string; from: string; branch: string }
+  | { kind: 'stash-files'; paths: string[]; message: string }
+  /** The line goes into the top .gitignore; git then says which line ignores `path` */
+  | { kind: 'ignore'; pattern: string; path: string }
+  /** Same, for a file git already follows: it also leaves the index (the file itself stays) */
+  | { kind: 'untrack'; pattern: string; path: string }
+  /** The file as it was in that commit. `dirty` = it has changes that would be lost */
+  | { kind: 'restore-file'; hash: string; path: string; dirty?: boolean }
 
 export type WriteKind = WriteAction['kind']
 export type SeqOp = 'merge' | 'rebase' | 'cherry-pick' | 'revert'
@@ -343,6 +362,78 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
         danger: t('cmd.rebaseI.danger', { n: a.items.length, where, what: summary(a.items), pushed })
       }
     }
+    case 'tag-create': {
+      needTag(a.name)
+      needRev(a.hash)
+      const m = a.message?.trim()
+      return { args: ['tag', ...(m ? ['-a', '-m', m] : []), a.name, a.hash], label: t('cmd.tagCreate.label', { name: a.name }), remote: false }
+    }
+    case 'tag-delete':
+      needTag(a.name)
+      return { args: ['tag', '-d', a.name], label: t('cmd.tagDelete.label', { name: a.name }), remote: false, danger: t('cmd.tagDelete.danger') }
+    case 'tag-restore':
+      needTag(a.name)
+      needHash(a.hash)
+      return { args: ['tag', a.name, a.hash], label: t('cmd.tagRestore.label', { name: a.name }), remote: false }
+    case 'tag-push':
+      needRef(a.remote, t('cmd.what.remote'))
+      needTag(a.name)
+      return { args: ['push', '--progress', a.remote, `refs/tags/${a.name}`], label: `${t('cmd.op.push')} · ${a.remote}/${a.name}`, remote: true, rule: 'push' }
+    case 'tag-push-delete':
+      needRef(a.remote, t('cmd.what.remote'))
+      needTag(a.name)
+      return {
+        args: ['push', '--progress', a.remote, '--delete', `refs/tags/${a.name}`],
+        label: t('cmd.tagPushDelete.label', { remote: a.remote, name: a.name }),
+        remote: true,
+        rule: 'push',
+        danger: t('cmd.tagPushDelete.danger')
+      }
+    case 'upstream':
+      needBranch(a.branch)
+      if (a.to === null) return { args: ['branch', '--unset-upstream', a.branch], label: t('cmd.upstream.off', { name: a.branch }), remote: false }
+      needRef(a.to, t('cmd.what.remoteBranch'))
+      return { args: ['branch', `--set-upstream-to=${a.to}`, a.branch], label: t('cmd.upstream.label', { name: a.branch, to: a.to }), remote: false }
+    case 'pull-into':
+      needRef(a.remote, t('cmd.what.remote'))
+      needBranch(a.from)
+      needBranch(a.branch)
+      // No 「+」: git refuses anything but a fast-forward.
+      return {
+        args: ['fetch', '--progress', a.remote, `refs/heads/${a.from}:refs/heads/${a.branch}`],
+        label: `${t('cmd.op.pull')} · ${a.branch}`,
+        remote: true
+      }
+    case 'stash-files':
+      needPaths(a.paths)
+      return {
+        args: ['stash', 'push', '-u', ...(a.message.trim() ? ['-m', a.message.trim()] : []), '--', ...a.paths],
+        label: `${t('cmd.op.stash')} · ${fileWord(a.paths)}`,
+        remote: false
+      }
+    case 'ignore':
+      needPaths([a.path])
+      needPattern(a.pattern)
+      return { args: ['check-ignore', '-v', '--', a.path], label: t('cmd.ignore.label', { pattern: a.pattern }), remote: false }
+    case 'untrack':
+      needPaths([a.path])
+      needPattern(a.pattern)
+      return {
+        args: ['rm', '--cached', '-q', '--', a.path],
+        label: t('cmd.untrack.label', { path: a.path }),
+        remote: false,
+        danger: t('cmd.untrack.danger', { pattern: a.pattern })
+      }
+    case 'restore-file':
+      needPaths([a.path])
+      needHash(a.hash)
+      return {
+        args: ['restore', `--source=${a.hash}`, '--worktree', '--', a.path],
+        label: t('cmd.restoreFile.label', { path: a.path, hash: a.hash.slice(0, 7) }),
+        remote: false,
+        severe: a.dirty,
+        danger: t(a.dirty ? 'cmd.restoreFile.dirty' : 'cmd.restoreFile.danger')
+      }
   }
 }
 
@@ -371,6 +462,16 @@ export function branchNameProblem(name: string): string | null {
 function needBranch(name: string): void {
   const p = branchNameProblem(name)
   if (p) throw new Error(t('cmd.err.branchName', { why: p }))
+}
+
+function needTag(name: string): void {
+  const p = branchNameProblem(name)
+  if (p) throw new Error(t('cmd.err.tagName', { why: p }))
+}
+
+/** One line of .gitignore */
+function needPattern(p: string): void {
+  if (!p.trim() || /[\r\n\0]/.test(p)) throw new Error(t('cmd.err.emptyPath'))
 }
 
 /** Anything that becomes a positional argument must not be mistaken for an option. */
