@@ -203,3 +203,59 @@ html[data-motion='on'] .dust svg { animation: dust-fly 0.7s cubic-bezier(0.2, 0.
 @keyframes dust-tremble { from { transform: translate(calc(var(--bw) * -1), var(--bw)); } to { transform: translate(var(--bw), calc(var(--bw) * -1.5)); } }
 @keyframes dust-was { from { opacity: 1; clip-path: inset(0 0 0 0); } to { opacity: 0; clip-path: inset(0 0 0 100%); } }
 @keyframes dust-fly { 0% { opacity: 0; transform: scale(0.4); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translate(calc(var(--h-file) * var(--dx)), calc(var(--h-file) * var(--dy))) rotate(90deg) scale(0.3); } }
+
+/* 북극성 이동 (12-16): HEAD goes to another row — the star flies there along a shallow arc, its trail
+   fades, and the star that is drawn in the row is born when it lands. Only drawn when motion is on. */
+.flight { position: absolute; top: 0; z-index: 2; pointer-events: none; }
+.flight svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.flight .trail path { fill: none; stroke: var(--acc); stroke-width: var(--lw); stroke-linecap: round; opacity: 0; }
+.flight .fly { fill: var(--acc); offset-rotate: 0deg; offset-anchor: 50% 50%; }
+html[data-motion='on'] .flight .fly { animation: pole-fly 0.55s cubic-bezier(0.5, 0, 0.25, 1) both; }
+html[data-motion='on'] .flight .trail path { stroke-dasharray: 1; animation: pole-trail 0.8s cubic-bezier(0.5, 0, 0.25, 1) both; }
+html[data-motion='on'] .row[data-landing] .pole { animation-delay: 0.48s; }
+@keyframes pole-fly { 0% { offset-distance: 0%; transform: scale(1); opacity: 1; } 50% { transform: scale(1.5) rotate(90deg); } 88% { opacity: 1; } 100% { offset-distance: 100%; transform: scale(1) rotate(180deg); opacity: 0; } }
+@keyframes pole-trail { 0% { stroke-dashoffset: 1; opacity: 0.55; } 65% { stroke-dashoffset: 0; opacity: 0.4; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+
+/* 새 커밋 켜지기 (12-16): what a fetch / pull brought lights up star by star, the oldest first (--step). */
+.gcell .spark { opacity: 0; }
+.gcell .dots, .gcell .spark { transform-box: fill-box; transform-origin: center; }
+html[data-motion='on'] .row[data-born] .dots { animation: fx-born 0.5s cubic-bezier(0.3, 1.6, 0.6, 1) calc(var(--step) * 0.09s) both; }
+html[data-motion='on'] .row[data-born] .spark { animation: spark 0.85s ease-out calc(var(--step) * 0.09s + 0.1s) both; }
+html[data-motion='on'] .row[data-born] .msg, html[data-motion='on'] .row[data-born] .refs { animation: born-words 0.5s ease-out calc(var(--step) * 0.09s) both; }
+@keyframes spark { 0% { transform: scale(0.2); opacity: 0; } 35% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(0.7) rotate(45deg); opacity: 0; } }
+@keyframes born-words { from { opacity: 0.15; } to { opacity: 1; } }
+
+/* 결과 미리보기 (12-16): Commit · Push · Pull under the pointer. Not a motion — it stays while hovered,
+   also with 줄이기; only its coming is eased. */
+.gcell .soonstar { fill: var(--acc); fill-opacity: 0.28; stroke: var(--acc); stroke-width: calc(var(--lw) * 0.6); stroke-dasharray: calc(var(--lw) * 1.2) calc(var(--lw) * 0.8); }
+.chip.soon.head { background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--accT); }
+.chip.soon { outline: var(--bw) dashed var(--mute); outline-offset: calc(var(--bw) * -1); }
+.chip.soon.head { outline-color: var(--acc); }
+/* The label that is really there keeps its room: the coming one gives way. */
+.refs .chip.soon.rm { order: 1; flex-shrink: 9999; }
+.row .msg .mt.soon { color: var(--ink2); font-style: normal; }
+.chip[data-leaves], .row[data-leaves] .gcell .dots, .row[data-leaves] .gpin { opacity: 0.32; }
+html[data-motion='on'] .gcell .soonstar, html[data-motion='on'] .chip.soon, html[data-motion='on'] .mt.soon { animation: soon-in 0.18s ease-out; }
+html[data-motion='on'] :is(.chip, .gcell .dots) { transition: opacity 0.18s; }
+@keyframes soon-in { from { opacity: 0; } }
+
+/* diff 여닫기 (12-16). Under a list it unfolds · folds; in the middle it comes up · fades over the graph. */
+.dslot { flex: none; min-width: 0; overflow: clip; interpolate-size: allow-keywords; }
+.dleave { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--bg); pointer-events: none; }
+html[data-motion='on'] .dslot { animation: slot-open 0.2s cubic-bezier(0.25, 0.8, 0.3, 1); }
+html[data-motion='on'] .dslot.shut { animation: slot-shut 0.17s ease-in both; }
+html[data-motion='on'] .dwide > .diffv { animation: wide-in 0.2s cubic-bezier(0.25, 0.8, 0.3, 1); }
+html[data-motion='on'] .dleave { animation: wide-out 0.17s ease-in both; }
+@keyframes slot-open { from { height: 0; margin-top: calc(var(--sp-5) * -1); opacity: 0; } to { height: auto; margin-top: 0; opacity: 1; } }
+@keyframes slot-shut { from { height: auto; margin-top: 0; opacity: 1; } to { height: 0; margin-top: calc(var(--sp-5) * -1); opacity: 0; } }
+@keyframes wide-in { from { opacity: 0; transform: translateY(var(--sp-5)); } }
+@keyframes wide-out { to { opacity: 0; transform: translateY(var(--sp-5)); } }
+
+/* 왼쪽 영역 접기 · 펴기 (12-16): App sets data-ease for a moment when it folds or opens. */
+html[data-motion='on'] .body[data-ease] { transition: grid-template-columns 0.22s cubic-bezier(0.25, 0.8, 0.3, 1); }
+html[data-motion='on'] .body[data-ease] > .sb { overflow: hidden; }
+html[data-motion='on'] .body[data-ease] > .sb > * { animation: soon-in 0.22s ease-out; }
+
+/* 새로고침 (12-16): the icon turns once. */
+html[data-motion='on'] .ic.turn { animation: one-turn 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes one-turn { to { transform: rotate(360deg); } }

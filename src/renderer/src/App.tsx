@@ -30,11 +30,14 @@ import { usePublish } from './publish'
 import { FindBox, useFind } from './components/Find'
 import { DropMenu } from './components/DropMenu'
 import { useAttention } from './attention'
+import { useLinger } from './linger'
 import { useAccount } from './account'
 import { CloneSheet, Welcome } from './components/Welcome'
 
 // Pane limits are structure, not theme (the sidebar's: rail.ts).
 const DETAIL = { min: 240, max: 640 }
+/** motion.css: the sidebar has folded or opened by then. */
+const EASE_MS = 260
 
 export function App() {
   const ready = useStore((s) => s.ready)
@@ -45,6 +48,14 @@ export function App() {
   const layout = useStore((s) => s.settings.layout)
   const setLayout = useStore((s) => s.setLayout)
   const left = layout.rail ? RAIL : layout.sidebar
+  // Folding / opening the sidebar glides (motion.css [data-ease]); dragging its edge follows the pointer as before.
+  const rail = !!layout.rail
+  const [railSettled, setRailSettled] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!ready || railSettled === rail) return
+    const h = setTimeout(() => setRailSettled(rail), EASE_MS)
+    return () => clearTimeout(h)
+  }, [ready, rail, railSettled])
   const leftWas = useRef(layout.sidebar)
   const tabs = useStore((s) => s.tabs)
   const active = useStore((s) => s.active)
@@ -54,6 +65,8 @@ export function App() {
   const settingsOpen = useStore((s) => s.settingsOpen)
   const theme = getTheme(themeId)
   const tab = tabs.find((t) => t.root === active) ?? null
+  // The diff in the middle; just closed, it fades over the graph that is back.
+  const wide = useLinger(tab?.diff && (wideDiff || tab.diff.req.kind === 'range') ? tab.diff : undefined, active ?? '')
   // The 3-way merge view takes the graph and the detail columns (M4a).
   const merging = useConflict((s) => (active ? !!s.merge[active] : false))
   // 「여기서부터 다시 정리」 (M4b) takes the same place.
@@ -125,7 +138,7 @@ export function App() {
       else if (a.type === 'open') void s().pickAndOpen()
       else if (a.type === 'open-path') void s().open(a.path)
       else if (a.type === 'close-tab') s().close()
-      else if (a.type === 'reload') void s().reload()
+      else if (a.type === 'reload') void s().refresh()
       else if (a.type === 'theme') s().setTheme(a.id)
       else if (a.type === 'tab') s().activateIndex(a.index)
       else if (a.type === 'new-tab') s().newTab()
@@ -223,6 +236,7 @@ export function App() {
           <OpenBand />
           <div
             className={dragging ? 'body dropping' : 'body'}
+            data-ease={railSettled !== null && railSettled !== rail ? '' : undefined}
             style={{ gridTemplateColumns: `${left}px auto minmax(0,1fr) auto ${layout.detail}px` }}
           >
             <Sidebar tab={tab} laneCount={theme.L.length} />
@@ -248,13 +262,19 @@ export function App() {
               <div className="center fail">
                 <p className="badmsg">{tab.error}</p>
               </div>
-            ) : tab.diff && (wideDiff || tab.diff.req.kind === 'range') ? (
+            ) : wide.value && !wide.leaving ? (
               <div className="center dwide">
                 <Band tab={tab} />
-                <DiffView tab={tab} diff={tab.diff} wide />
+                <DiffView tab={tab} diff={wide.value} wide />
               </div>
             ) : (
-              <CommitList tab={tab} theme={theme} />
+              <CommitList tab={tab} theme={theme}>
+                {wide.value && (
+                  <div className="dleave" inert>
+                    <DiffView tab={tab} diff={wide.value} wide />
+                  </div>
+                )}
+              </CommitList>
             )}
             {!cover && <Splitter label={t('pane.detail')} value={layout.detail} {...DETAIL} sign={-1} onChange={(v) => setLayout({ detail: v })} />}
             {!cover && <Detail tab={tab} laneCount={theme.L.length} />}

@@ -1,19 +1,22 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { t } from '@shared/i18n'
 import type { Commit, RefList } from '@shared/types'
 import type { LayoutRow } from '../graph/layout'
-import { colorVar, dotPrims, graphWidth, isCut, rowPrims, type DotPrim } from '../graph/render'
+import { colorVar, dotPrims, graphWidth, isCut, laneX, rowPrims, starPath, type DotPrim } from '../graph/render'
 import type { GraphMarks, GraphTokens, Theme } from '../theme/types'
 import { resolveLook } from '../theme'
 import { chipsFor, shortDate, shortHash, type Chip } from '../format'
 import { branchMenu, checkoutRow, commitMenu, switchToRef } from '../menus'
 import { ancestorMask } from '../rows'
+import { flightPath, foresee, type Foresee, type Point } from '../sky'
 import { colWidths, dragCol, faceOnly, template, type ColId } from '../cols'
 import { useStore, WIP, type Tab } from '../store'
 import { Band } from './Band'
 import { Chips, type ChipHandlers } from './Chips'
 import { Face } from './Face'
+import { Flight } from './Flight'
+import { Icon } from './Icon'
 import { Toast } from './Toast'
 import { useDrag } from './Splitter'
 
@@ -21,6 +24,8 @@ import { useDrag } from './Splitter'
 const AUTO_MAX_LANES = 10
 /** Load the next page when this many rows remain below the viewport. */
 const PREFETCH_ROWS = 60
+/** motion.css: the polestar has landed and its trail is gone by then. */
+const FLIGHT_MS = 900
 
 function Dots({ dots }: { dots: DotPrim[] }) {
   return dots.map((d, i) =>
@@ -42,7 +47,9 @@ const GraphCell = memo(function GraphCell({
   g,
   laneCount,
   width,
-  marks
+  marks,
+  born,
+  soon
 }: {
   row: LayoutRow
   commit: Commit
@@ -52,6 +59,10 @@ const GraphCell = memo(function GraphCell({
   laneCount: number
   width: number
   marks: GraphMarks
+  /** Just came from a remote: a spark over the dot */
+  born: boolean
+  /** The polestar would be here (foresee) */
+  soon: boolean
 }) {
   const tag = commit.refs.some((r) => r.kind === 'tag')
   const flags = { merge: commit.parents.length > 1, head: isHead, wip: isWip, stash: !!commit.stash, tag }
@@ -66,7 +77,11 @@ const GraphCell = memo(function GraphCell({
       {p.paths.map((x, i) => (
         <path key={i} d={x.d} stroke={x.color} className={x.dashed ? 'edge dashed' : 'edge'} />
       ))}
-      <Dots dots={p.dots} />
+      <g className="dots">
+        <Dots dots={p.dots} />
+      </g>
+      {born && <path className="spark" d={starPath(laneX(g, row.col), g.rh / 2, g.dot * 3, 0.2)} fill={colorVar(row.color, laneCount)} />}
+      {soon && <path className="soonstar" d={starPath(laneX(g, row.col), g.rh / 2, g.dot + g.headGap + 0.5, 0.26)} />}
     </svg>
       {cut && own && (
         <svg className="gpin" width={2 * r} height={g.rh} aria-hidden="true">
@@ -78,7 +93,7 @@ const GraphCell = memo(function GraphCell({
   )
 })
 
-export function CommitList({ tab, theme }: { tab: Tab; theme: Theme }) {
+export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; children?: ReactNode }) {
   const g = theme.g
   // The marks object must keep its identity across renders (memo'd rows).
   const marks = useMemo(() => resolveLook(theme).marks, [theme])
@@ -144,6 +159,41 @@ export function CommitList({ tab, theme }: { tab: Tab; theme: Theme }) {
       hover: () => undefined
     }
   }, [tab.root])
+  // 「누르면 이렇게」 (12-16): Commit · Push · Pull under the pointer, shown faintly on the rows it would touch.
+  const hint = useStore((s) => s.hint)
+  const plan = useMemo(
+    () => foresee({ refs: tab.refs, status: tab.status, wip: tab.wip, index: tab.index, draft: tab.draft }, hint),
+    [hint, tab.refs, tab.status, tab.wip, tab.index, tab.draft]
+  )
+
+  // 북극성 이동 (12-16): HEAD went to a row that was already here — the star flies there. A commit that is
+  // new in the list has its own birth instead (motion.css .pole).
+  const [flight, setFlight] = useState<{ path: string; left: number; to: string; at: number } | null>(null)
+  const was = useRef<{ root: string; head?: string; star: Point; index: Map<string, number> } | null>(null)
+  useLayoutEffect(() => {
+    const at = headHash === undefined ? undefined : tab.index.get(headHash)
+    const old = was.current
+    if (at === undefined || !tab.rows[at]) {
+      was.current = null
+      return
+    }
+    const col = tab.rows[at].col
+    const r = g.dot + g.headGap + g.lw
+    const star = { x: isCut(g, gw, col) ? gw - r : laneX(g, col), y: at * g.rh + g.rh / 2 }
+    was.current = { root: tab.root, head: headHash, star, index: tab.index }
+    const el = scrollRef.current
+    if (!el || !headHash || old?.root !== tab.root || old.head === headHash || !old.index.has(headHash)) return
+    if (document.documentElement.dataset.motion !== 'on' || marks.head !== 'polestar') return
+    const path = flightPath(old.star, star, { top: el.scrollTop, height: el.clientHeight, row: g.rh, lane: g.lane })
+    const cell = el.querySelector<HTMLElement>('.gwrap')
+    if (path && cell) setFlight({ path, left: (cell.parentElement?.offsetLeft ?? 0) + cell.offsetLeft, to: headHash, at: Date.now() })
+  }, [headHash, tab.root, tab.index, tab.rows, g, gw, marks])
+  useEffect(() => {
+    if (!flight) return
+    const h = setTimeout(() => setFlight(null), FLIGHT_MS)
+    return () => clearTimeout(h)
+  }, [flight])
+
   const selIndex = tab.selected ? (tab.index.get(tab.selected) ?? -1) : -1
 
   // Keep the selected row visible when it changes from outside (sidebar, parents link).
@@ -252,6 +302,10 @@ export function CommitList({ tab, theme }: { tab: Tab; theme: Theme }) {
                 showHash={!!theme.showHash}
                 dim={!!mask && !mask[it.index]}
                 on={handlers}
+                born={tab.arrived?.get(c.hash)}
+                landing={flight?.to === c.hash}
+                soon={plan?.row === c.hash ? plan : undefined}
+                leaves={plan?.from?.row === c.hash ? plan.from : undefined}
                 onFocusRef={(on: boolean) => setFocus(tab.root, on ? c.hash : null)}
                 onSelect={() => void select(tab.root, c.hash)}
                 onOpen={() => {
@@ -265,10 +319,12 @@ export function CommitList({ tab, theme }: { tab: Tab; theme: Theme }) {
               />
             )
           })}
+          {flight && <Flight key={flight.at} path={flight.path} left={flight.left} r={g.dot + g.headGap + 0.5} />}
         </div>
         {tab.loading && tab.list.length > 0 && <div className="more">{t('list.more')}</div>}
       </div>
       <Toast tab={tab} />
+      {children}
     </div>
   )
 }
@@ -291,6 +347,13 @@ const Row = memo(function Row(p: {
   showHash: boolean
   dim: boolean
   on: ChipHandlers
+  /** Came with the last fetch: its turn to light up */
+  born?: number
+  /** The polestar is flying here */
+  landing: boolean
+  /** What this row would get · lose (foresee) */
+  soon?: Foresee
+  leaves?: Foresee['from']
   onFocusRef: (on: boolean) => void
   onSelect: () => void
   onOpen: () => void
@@ -307,7 +370,10 @@ const Row = memo(function Row(p: {
       role="option"
       aria-selected={p.selected}
       data-hash={c.hash}
-      style={{ gridTemplateColumns: p.cols, transform: `translateY(${p.top}px)` }}
+      data-born={p.born}
+      data-landing={p.landing || undefined}
+      data-leaves={p.leaves?.star || undefined}
+      style={{ gridTemplateColumns: p.cols, transform: `translateY(${p.top}px)`, ...(p.born === undefined ? {} : { '--step': p.born }) } as React.CSSProperties}
       onMouseDown={(e) => e.button === 0 && p.onSelect()}
       onDoubleClick={p.onOpen}
       onContextMenu={(e) => {
@@ -317,14 +383,25 @@ const Row = memo(function Row(p: {
       }}
     >
       <div className="refs">
-        <Chips chips={chips} color={laneColor} on={on} />
+        {p.soon?.chip && (
+          <span className={`chip soon ${p.soon.chip.kind === 'head' ? 'head' : 'rm'}`} aria-hidden="true">
+            <Icon name={p.soon.chip.kind === 'head' ? 'check' : 'cloud'} small />
+            <span className="nm">{p.soon.chip.name}</span>
+          </span>
+        )}
+        <Chips chips={chips} color={laneColor} on={on} leaves={p.leaves?.chip} />
       </div>
       <div className={p.fade ? 'gwrap fade' : 'gwrap'}>
-        <GraphCell row={p.row} commit={c} isWip={p.isWip} isHead={p.isHead} g={p.g} laneCount={p.laneCount} width={p.gw} marks={p.marks} />
+        <GraphCell row={p.row} commit={c} isWip={p.isWip} isHead={p.isHead} g={p.g} laneCount={p.laneCount} width={p.gw} marks={p.marks} born={p.born !== undefined} soon={!!p.soon?.star} />
       </div>
       <div className="msg">
         {c.stash && <span className="sth">{t('stash.title')}</span>}
-        <span className="mt">{c.subject}</span>
+        {p.soon?.text && (
+          <span className="mt soon" aria-hidden="true">
+            {p.soon.text}
+          </span>
+        )}
+        {(!p.soon?.text || !!p.soon.rest) && <span className="mt">{p.soon?.rest ? t('list.wip', { n: p.soon.rest }) : c.subject}</span>}
       </div>
       <div className="au" title={c.author && `${c.author} · ${c.email}`}>
         {c.author && <Face author={c.author} email={c.email} lanes={p.laneCount} />}

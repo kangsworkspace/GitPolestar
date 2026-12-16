@@ -19,7 +19,7 @@ export interface ChipHandlers {
   hover?: (c: Chip | null) => void
 }
 
-export function Chips({ chips, color, on }: { chips: Chip[]; color: string; on?: ChipHandlers }) {
+export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: string; on?: ChipHandlers; leaves?: string }) {
   const prs = usePrMap()
   // 충돌 미리 알림 (M4c): a label of a branch that would collide with HEAD gets two leaning stars.
   const active = useStore((s) => s.active)
@@ -95,6 +95,8 @@ export function Chips({ chips, color, on }: { chips: Chip[]; color: string; on?:
     ) : null
   }
   const style = { '--c': color } as CSSProperties
+  // 「누르면 이렇게」 (12-16): the label that would go elsewhere fades (`leaves` = its key).
+  const away = (c: Chip) => (leaves === c.key ? { 'data-leaves': true } : {})
   const h = (c: Chip) =>
     on
       ? {
@@ -124,7 +126,7 @@ export function Chips({ chips, color, on }: { chips: Chip[]; color: string; on?:
           )
         if (c.kind === 'remote')
           return (
-            <span key={c.key} className="chip rm" style={style} title={on ? t('chip.switchTip', { name: c.title }) : c.title} {...h(c)} {...drag(c)} {...dropState(c)}>
+            <span key={c.key} className="chip rm" style={style} title={on ? t('chip.switchTip', { name: c.title }) : c.title} {...h(c)} {...drag(c)} {...dropState(c)} {...away(c)}>
               <Icon name="cloud" small />
               <span className="nm">{c.name}</span>
               {prTag(c)}
@@ -133,7 +135,7 @@ export function Chips({ chips, color, on }: { chips: Chip[]; color: string; on?:
           )
         if (c.head)
           return (
-            <span key={c.key} className="chip head" style={style} title={c.title} {...h(c)} {...drag(c)} {...dropState(c)}>
+            <span key={c.key} className="chip head" style={style} title={c.title} {...h(c)} {...drag(c)} {...dropState(c)} {...away(c)}>
               <Icon name="check" small />
               <span className="nm">{c.name}</span>
               {c.ahead > 0 && <span className="ab">↑{c.ahead}</span>}

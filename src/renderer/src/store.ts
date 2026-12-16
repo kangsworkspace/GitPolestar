@@ -19,6 +19,7 @@ import { redact } from '@shared/redact'
 import { motionFor, type MotionKind } from '@shared/motion'
 import { dustRows, type DustRow } from './dust'
 import { layoutAsync } from './graph/client'
+import { arrivals, type Hint } from './sky'
 import { initialState, maxWidth, type LayoutRow, type LayoutState } from './graph/layout'
 import { compose, hasWip, insertStashes, toInput, WIP, wipCommit } from './rows'
 import { effectiveThemeId, FOLLOW_SYSTEM, resolveThemeId } from './theme'
@@ -29,6 +30,8 @@ import type { OpenFailCode } from '@shared/types'
 export const PAGE = 500
 /** A reload re-reads as many commits as were loaded (so a watcher reload keeps your scroll), up to this. */
 export const RELOAD_CAP = 20_000
+/** motion.css: the last of the new commits has lit up by then. */
+const ARRIVED_MS = 2200
 export { WIP }
 
 /** The band under the toolbar: confirm · input · choices · failure · notice. */
@@ -114,6 +117,8 @@ export interface Tab {
   fx?: { kind: MotionKind; at: number }
   /** Files just thrown away (12-16): their rows turn to star dust where they were — components/Dust.tsx */
   dust?: { rows: DustRow[]; at: number }
+  /** Commits a fetch / pull just brought (12-16): hash → step; they light up one after another */
+  arrived?: Map<string, number>
   diff?: DiffState
 }
 
@@ -128,6 +133,10 @@ interface State {
   preview: string | null
   /** Name of the hovered button, for 「Fetch 에 마우스를 올림」 */
   previewLabel: string | null
+  /** Commit · Push · Pull under the pointer: the graph shows faintly what it would change (sky.ts) */
+  hint: Hint | null
+  /** How many times 새로고침 was pressed: its icon turns once each time */
+  turned: number
   /** A folder that did not open (창 틀 12-15): a band where it was tried, never silence */
   openError: OpenError | null
   /** ⌘⇧T: closed tabs, newest first */
@@ -165,6 +174,8 @@ interface State {
   /** 「git init」 on the band: git init → open */
   initAndOpen(path: string): Promise<boolean>
   reload(root?: string): Promise<void>
+  /** 새로고침 by hand (button · ⌘R · find): reload, and the icon turns */
+  refresh(root?: string): Promise<void>
   refreshStatus(root?: string): Promise<void>
   loadMore(root: string): Promise<void>
   select(root: string, hash: string | null): Promise<void>
@@ -175,6 +186,7 @@ interface State {
   setSystemDark(dark: boolean): void
   setLayout(patch: Partial<Settings['layout']>): void
   setPreview(cmd: string | null, label?: string): void
+  setHint(hint: Hint | null): void
   pushCommand(rec: CommandRecord): void
   setRepoState(root: string, st: RepoState): void
 
@@ -300,6 +312,8 @@ export const useStore = create<State>((set, get) => {
     commands: [],
     preview: null,
     previewLabel: null,
+    hint: null,
+    turned: 0,
     openError: null,
     closedTabs: [],
     historyOpen: false,
@@ -466,8 +480,10 @@ export const useStore = create<State>((set, get) => {
       const c = compose(commits, refList?.stashes ?? [], statusDone ? status : undefined, head)
       const lay = await layoutAll(c.list, c.wip)
       const selected = keepSel && lay.index.has(keepSel) ? keepSel : null
+      const arrived = arrivals(commits, tab(root)?.index ?? new Map(), refList)
       patchTab(root, gen, (t) => ({
         commits,
+        ...(arrived.size ? { arrived } : {}),
         list: c.list,
         wip: c.wip,
         placed: c.placed,
@@ -480,6 +496,7 @@ export const useStore = create<State>((set, get) => {
         detail: selected ? t.detail : undefined,
         focus: null
       }))
+      if (arrived.size) setTimeout(() => patchTab(root, null, (t) => (t.arrived === arrived ? { arrived: undefined } : {})), ARRIVED_MS)
       if (!statusDone) void stP.then(() => applyStatus(root, gen, status)).then(() => get().refreshDiff(root))
       else void get().refreshDiff(root)
       const t = tab(root)
@@ -491,6 +508,11 @@ export const useStore = create<State>((set, get) => {
           void get().select(root, selected)
         }
       }
+    },
+
+    async refresh(root) {
+      set((s) => ({ turned: s.turned + 1 }))
+      await get().reload(root)
     },
 
     async refreshStatus(rootArg) {
@@ -605,6 +627,10 @@ export const useStore = create<State>((set, get) => {
       set({ preview: cmd && redact(cmd), previewLabel: cmd ? (label ?? null) : null })
     },
 
+    setHint(hint) {
+      if (get().hint !== hint) set({ hint })
+    },
+
     pushCommand(rec) {
       set((s) => {
         // A running write is reported again when it ends: replace it in place.
@@ -639,6 +665,7 @@ export const useStore = create<State>((set, get) => {
         return false
       }
       patchTab(root, null, { band: undefined })
+      get().setHint(null)
       // Where the rows are now: by the time git is done the list may already be drawn without them.
       const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : []
       const r = await api().write(root, action)

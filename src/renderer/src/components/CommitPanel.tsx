@@ -2,12 +2,13 @@ import type { WriteAction } from '@shared/commands'
 import type { StatusFile } from '@shared/types'
 import { isUnborn, preview } from '../actions'
 import { useStore, type Tab } from '../store'
-import { DiffView } from './DiffView'
+import { DiffSlot } from './DiffSlot'
+import { Slide } from './Slide'
 import { IdentityFields } from './Account'
 import { useAccount } from '../account'
 import { identityMissing } from '@shared/account'
 import { t } from '@shared/i18n'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Icon } from './Icon'
 import { tx } from './Term'
 
@@ -23,7 +24,9 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   const setDraft = useStore((s) => s.setDraft)
   const setBand = useStore((s) => s.setBand)
   const setPreview = useStore((s) => s.setPreview)
+  const setHint = useStore((s) => s.setHint)
   const toggleDiff = useStore((s) => s.toggleDiff)
+  const pane = useRef<HTMLElement>(null)
   const wide = useStore((s) => !!s.settings.diff?.wide)
   const files = (tab.status?.files ?? []).filter((f) => f.kind !== 'ignored')
   const dreq = tab.diff?.req.kind === 'work' ? tab.diff.req : undefined
@@ -88,6 +91,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
             <li
               key={`${kind}:${f.path}`}
               title={f.from ? `${f.from} → ${f.path}` : f.path}
+              data-file={`${kind}:${f.path}`}
               data-dust={discard ? f.path : undefined}
               className={['op', on && 'on', going && 'going'].filter(Boolean).join(' ')}
               onClick={() => show(f, kind)}
@@ -135,7 +139,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   const unstageAll: WriteAction = { kind: 'unstage-all', unborn }
 
   return (
-    <aside className="detail cpanel" aria-label={t('commit.panel')}>
+    <aside className="detail cpanel" aria-label={t('commit.panel')} ref={pane}>
       {unstaged.length > 0 && (
         <div className="dsec">
           {tx('commit.unstaged')} <span className="n">{unstaged.length}</span>
@@ -154,7 +158,8 @@ export function CommitPanel({ tab }: { tab: Tab }) {
         </div>
       )}
       {list(staged, 's')}
-      {tab.diff && dreq && !wide && <DiffView tab={tab} diff={tab.diff} />}
+      <Slide pane={pane} rows={[...unstaged.map((f) => `u:${f.path}`), ...staged.map((f) => `s:${f.path}`)]} />
+      <DiffSlot tab={tab} diff={dreq && !wide ? tab.diff : undefined} place="work" />
       <div className="dsec">{t('commit.title')}</div>
       <div className="msgbox">
         <div className="mlh">
@@ -194,7 +199,20 @@ export function CommitPanel({ tab }: { tab: Tab }) {
         </div>
       )}
       {(d.amend || staged.length > 0) && !noIdentity && (
-        <button className="btn pri wide" disabled={!can} title="⌘↵" onClick={() => void run(tab.root, commit)} {...hover(can ? commit : null)}>
+        <button
+          className="btn pri wide"
+          disabled={!can}
+          title="⌘↵"
+          onClick={() => void run(tab.root, commit)}
+          onMouseEnter={() => {
+            setPreview(can ? preview(commit) : null)
+            setHint(can ? (d.amend ? 'amend' : 'commit') : null)
+          }}
+          onMouseLeave={() => {
+            setPreview(null)
+            setHint(null)
+          }}
+        >
           {d.amend ? tx('commit.amend') : t('commit.go', { n: staged.length })}
         </button>
       )}

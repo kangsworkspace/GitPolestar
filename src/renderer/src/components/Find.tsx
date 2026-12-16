@@ -39,7 +39,7 @@ function commands(tab: Tab | null): Command[] {
     out.push(
       { id: 'pr', label: t('pr.createAsk'), icon: 'pr', key: '⇧⌘P', enabled: !!tab.refs?.head.branch, run: () => usePr.getState().openForm(tab.root) },
       { id: 'undo', label: t('toolbar.undo'), icon: 'undo', key: '⌘Z', enabled: !!tab.repo?.undo && !tab.repo.undo.off, run: () => !askAbort(tab.root) && s.askUndo(tab.root) },
-      { id: 'reload', label: t('toolbar.reload'), icon: 'reload', key: '⌘R', enabled: true, run: () => void s.reload(tab.root) },
+      { id: 'reload', label: t('toolbar.reload'), icon: 'reload', key: '⌘R', enabled: true, run: () => void s.refresh(tab.root) },
       { id: 'terminal', label: t('common.terminal'), icon: 'terminal', key: '⌥⌘T', enabled: true, run: () => void window.tail.openTerminal(tab.root) },
       { id: 'history', label: t('history.title'), icon: 'clock', key: '⇧⌘L', enabled: true, run: () => s.toggleHistory(true) }
     )

@@ -9,7 +9,7 @@ import { Chips } from './Chips'
 import { CommitPanel } from './CommitPanel'
 import { ConflictPanel } from './ConflictPanel'
 import { useConflict } from '../conflict'
-import { DiffView } from './DiffView'
+import { DiffSlot } from './DiffSlot'
 import { Icon } from './Icon'
 import { WorkStrip } from './WorkStrip'
 import { tx } from './Term'
@@ -102,7 +102,7 @@ function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
             open={tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash ? tab.diff.req.path : undefined}
             onOpen={(f) => toggleDiff(tab.root, { kind: 'commit', hash: v.hash, path: f.path, from: f.from })}
           />
-          {tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash && !wide && <DiffView tab={tab} diff={tab.diff} />}
+          <DiffSlot tab={tab} diff={tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash && !wide ? tab.diff : undefined} place={v.hash} />
         </>
       )}
       {!v && !d?.error && <p className="dim">{t('common.loading')}</p>}
@@ -213,7 +213,7 @@ function StashDetail(props: { tab: Tab; hash: string; stashRef: string; subject:
       ) : (
         <p className="dim">{t('common.loading')}</p>
       )}
-      {d && !wide && <DiffView tab={tab} diff={d} />}
+      <DiffSlot tab={tab} diff={wide ? undefined : d} place={hash} />
     </aside>
   )
 }

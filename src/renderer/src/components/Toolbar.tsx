@@ -165,7 +165,10 @@ export function runTool(tab: Tab, op: ToolOp): void {
 
 export function Toolbar({ tab }: { tab: Tab }) {
   const setPreview = useStore((s) => s.setPreview)
-  const reload = useStore((s) => s.reload)
+  const refresh = useStore((s) => s.refresh)
+  const setHint = useStore((s) => s.setHint)
+  const turned = useStore((s) => s.turned)
+  const turnedAtStart = useRef(turned)
   const askUndo = useStore((s) => s.askUndo)
   const rules = useStore((s) => s.settings.repos?.[tab.root])
   // The button in Push's place reads it (publishLabel).
@@ -219,7 +222,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
   ])
   const runSlot = (s: ToolSlot) => {
     if (s === 'pr') usePr.getState().openForm(tab.root)
-    else if (s === 'reload') void reload(tab.root)
+    else if (s === 'reload') void refresh(tab.root)
     else if (s === 'terminal') void window.tail.openTerminal(tab.root)
     else runTool(tab, s)
   }
@@ -235,6 +238,8 @@ export function Toolbar({ tab }: { tab: Tab }) {
     const cmd = x.line ?? preview(x.action, x.fallback)
     const tip = x.off ? `${x.label} — ${x.off}` : lock ? `${x.label} — ${lock}` : x.label.endsWith(')') ? `${x.label} · ${x.key}` : `${x.label} (${x.key})`
     const line = x.off ? `${cmd}  · ${x.off}` : lock ? t('toolbar.notRun', { cmd, why: lock }) : cmd
+    // Pull · Push: the graph shows faintly where the labels would go.
+    const hint = (x.op === 'pull' || x.op === 'push') && x.action && !x.off && !lock && !busy ? x.op : null
     const badge = x.op === 'push' && !x.off && st?.ahead ? st.ahead : x.op === 'pop' && !x.off ? (tab.refs?.stashes?.length ?? 0) : 0
     return (
       <button
@@ -243,10 +248,22 @@ export function Toolbar({ tab }: { tab: Tab }) {
         aria-disabled={!!x.off || busy}
         aria-label={x.label}
         title={tip}
-        onMouseEnter={show(line, x.label)}
-        onFocus={show(line, x.label)}
-        onMouseLeave={show(null)}
-        onBlur={show(null)}
+        onMouseEnter={() => {
+          setPreview(line, x.label)
+          setHint(hint)
+        }}
+        onFocus={(e) => {
+          setPreview(line, x.label)
+          if (e.currentTarget.matches(':focus-visible')) setHint(hint)
+        }}
+        onMouseLeave={() => {
+          setPreview(null)
+          setHint(null)
+        }}
+        onBlur={() => {
+          setPreview(null)
+          setHint(null)
+        }}
         onClick={() => runTool(tab, x.op)}
       >
         <Icon name={x.icon} />
@@ -296,9 +313,9 @@ export function Toolbar({ tab }: { tab: Tab }) {
           title={t('toolbar.reload.tip')}
           onMouseEnter={show('git log --all --topo-order · git status · git for-each-ref · git stash list', t('toolbar.reload'))}
           onMouseLeave={show(null)}
-          onClick={() => void reload(tab.root)}
+          onClick={() => void refresh(tab.root)}
         >
-          <Icon name="reload" />
+          <Icon key={turned} name="reload" className={turned !== turnedAtStart.current ? 'turn' : undefined} />
           <span className="tl">{term(t('toolbar.reload'), true)}</span>
         </button>
       </span>}
