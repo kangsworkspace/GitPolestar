@@ -2,6 +2,7 @@
 // Pure functions (tested in test/rows.test.ts).
 import { t } from '@shared/i18n'
 import type { Commit, StashEntry, WorkStatus } from '@shared/types'
+import { stashTitle } from '@shared/stash'
 import type { LayoutInput } from './graph/layout'
 
 export const WIP = 'WIP'
@@ -31,7 +32,7 @@ export function stashCommit(s: StashEntry): Commit {
     email: '',
     time: s.time,
     refs: [],
-    subject: s.message || s.ref,
+    subject: stashTitle(s),
     stash: s.ref
   }
 }
@@ -39,9 +40,10 @@ export function stashCommit(s: StashEntry): Commit {
 /**
  * Put each stash right above the commit it was made on (a stash has no children, so this keeps
  * the topological order). `placed` collects stashes already shown, so a later page doesn't add
- * them twice. Stashes whose base isn't in `commits` wait for a later page.
+ * them twice. Stashes whose base isn't in `commits` wait for a later page; on the last one (`end`)
+ * those left were made on a commit no branch has any more (amended · deleted): they stand alone, by date.
  */
-export function insertStashes(commits: readonly Commit[], stashes: readonly StashEntry[], placed: Set<string>): Commit[] {
+export function insertStashes(commits: readonly Commit[], stashes: readonly StashEntry[], placed: Set<string>, end = false): Commit[] {
   if (!stashes.length) return commits.slice()
   const byBase = new Map<string, StashEntry[]>()
   for (const s of stashes) {
@@ -51,8 +53,18 @@ export function insertStashes(commits: readonly Commit[], stashes: readonly Stas
     else byBase.set(s.base, [s])
   }
   if (!byBase.size) return commits.slice()
+  const known = new Set(end ? commits.map((c) => c.hash) : [])
+  const alone = end ? [...byBase].flatMap(([base, s]) => (known.has(base) ? [] : s)).sort((a, b) => b.time - a.time) : []
   const out: Commit[] = []
+  const putAlone = (before: number) => {
+    while (alone.length && alone[0].time >= before) {
+      const s = alone.shift()!
+      out.push({ ...stashCommit(s), parents: [] })
+      placed.add(s.hash)
+    }
+  }
   for (const c of commits) {
+    putAlone(c.time)
     const here = byBase.get(c.hash)
     if (here) {
       for (const s of here) {
@@ -62,18 +74,24 @@ export function insertStashes(commits: readonly Commit[], stashes: readonly Stas
     }
     out.push(c)
   }
+  putAlone(-Infinity)
   return out
 }
+
+/** Stashes the graph shows (「그래프에서 숨기기」). */
+export const shownStashes = (stashes: readonly StashEntry[] | undefined, hidden: readonly string[] | undefined): StashEntry[] =>
+  (stashes ?? []).filter((s) => !hidden?.includes(s.hash))
 
 /** Full display list for a fresh read. */
 export function compose(
   commits: readonly Commit[],
   stashes: readonly StashEntry[],
   status: WorkStatus | undefined,
-  head: string | undefined
+  head: string | undefined,
+  end = false
 ): { list: Commit[]; wip: boolean; placed: Set<string> } {
   const placed = new Set<string>()
-  const body = insertStashes(commits, stashes, placed)
+  const body = insertStashes(commits, stashes, placed, end)
   const wip = hasWip(status)
   return { list: wip ? [wipCommit(head, status!), ...body] : body, wip, placed }
 }

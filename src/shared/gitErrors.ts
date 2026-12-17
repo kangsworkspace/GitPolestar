@@ -57,7 +57,7 @@ const RULES: [FailKind, RegExp][] = [
   ['behind', /\[rejected\][^\n]*\((fetch first|non-fast-forward)\)|Updates were rejected because the (remote contains work|tip of your current branch is behind)/],
   ['remote-rejected', /\[remote rejected\]|pre-receive hook declined/],
   ['diverged', /Not possible to fast-forward|Diverging branches can't be fast-forwarded|have diverged/i],
-  ['dirty', /would be overwritten by|Please commit your changes or stash them|cannot (pull|rebase) with (rebase|unstaged changes)|You have unstaged changes/i],
+  ['dirty', /would be overwritten by|could not restore untracked files from stash|Please commit your changes or stash them|cannot (pull|rebase) with (rebase|unstaged changes)|You have unstaged changes/i],
   ['conflict', /^CONFLICT \(|Automatic merge failed|could not apply|Merge conflict in|resolve all conflicts|unmerged files|you need to resolve your current index first/im],
   ['not-merged', /is not fully merged/],
   ['exists', /already exists/],
@@ -82,6 +82,8 @@ export function classifyFailure(stderr: string, stdout = '', kind?: WriteKind): 
   // A local commit that fails without any of the known messages almost always means a hook
   // (pre-commit / commit-msg exit non-zero; git itself prints nothing).
   if (k === 'other' && kind === 'commit') k = 'hook'
+  // Pulling a branch that is not checked out: git says 「rejected」, but nothing was pushed.
+  if (k === 'behind' && kind === 'pull-into') k = 'diverged'
   return { kind: k, ...failWords(k) }
 }
 

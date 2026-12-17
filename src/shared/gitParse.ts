@@ -1,10 +1,14 @@
 // Pure parsers for git's machine-readable output. No Node imports — tested directly.
+import { logRefs } from './graphView'
 import type {
+  BlameLine,
   BranchRef,
   ChangedFile,
   Commit,
   CommitDetail,
   DiffReq,
+  FileRev,
+  GraphView,
   Ref,
   RefKind,
   RefList,
@@ -21,15 +25,15 @@ export const LOG_FORMAT = ['%H', '%P', '%an', '%ae', '%at', '%D', '%s'].join('%x
 
 /** Arguments for one page of the graph. `--exclude` must come before `--all`. */
 export function logArgs(skip: number, limit: number): string[] {
-  return [...logBaseArgs(), '-n', String(limit), '--skip', String(skip)]
+  return [...logBaseArgs(), ...logRefs(undefined), '-n', String(limit), '--skip', String(skip)]
 }
 
 /**
  * The whole graph as one stream (M2): no `-n`, read and paused page by page. git sorts the
  * topology once instead of once per page. Stashes are left out and added as their own rows.
  */
-export function logStreamArgs(skip: number): string[] {
-  return [...logBaseArgs(), ...(skip > 0 ? ['--skip', String(skip)] : [])]
+export function logStreamArgs(skip: number, view?: GraphView): string[] {
+  return [...logBaseArgs(), ...(skip > 0 ? ['--skip', String(skip)] : []), ...logRefs(view), '--']
 }
 
 function logBaseArgs(): string[] {
@@ -37,8 +41,6 @@ function logBaseArgs(): string[] {
     '-c',
     'log.showSignature=false',
     'log',
-    '--exclude=refs/stash',
-    '--all',
     '--topo-order',
     '--decorate=full',
     '--no-color',
@@ -72,7 +74,8 @@ export function parseStashList(stdout: string): StashEntry[] {
       ref,
       time: Number(at) || 0,
       message: m ? m[2] : gs,
-      branch: m && m[1] !== '(no branch)' ? m[1] : undefined
+      branch: m && m[1] !== '(no branch)' ? m[1] : undefined,
+      raw: gs
     })
   }
   return out
@@ -104,7 +107,8 @@ export const REF_FORMAT = [
   '%(*objectname)',
   '%(upstream:short)',
   '%(upstream:track)',
-  '%(upstream:remotename)'
+  '%(upstream:remotename)',
+  '%(symref)'
 ].join('%1f')
 
 export const REFS_ARGS = [
@@ -281,11 +285,18 @@ function splitN(s: string, sep: string, n: number): string[] {
 
 export function parseRefs(stdout: string, headLine: string, headHash: string): RefList {
   const refs: BranchRef[] = []
+  const defaults: Record<string, string> = {}
   for (const line of stdout.split('\n')) {
     if (!line) continue
-    const [full, obj, peeled, upstream, track, upRemote] = line.split(FS)
+    const [full, obj, peeled, upstream, track, upRemote, symref] = line.split(FS)
     const { name, kind } = shortRefName(full)
-    if (kind === 'remote' && name.endsWith('/HEAD')) continue
+    if (kind === 'remote' && name.endsWith('/HEAD')) {
+      // origin/HEAD → refs/remotes/origin/develop
+      const remote = name.slice(0, -5)
+      const to = `refs/remotes/${remote}/`
+      if (symref?.startsWith(to)) defaults[remote] = symref.slice(to.length)
+      continue
+    }
     refs.push({
       full,
       name,
@@ -299,7 +310,8 @@ export function parseRefs(stdout: string, headLine: string, headHash: string): R
   const branch = headLine.trim().startsWith('refs/heads/') ? headLine.trim().slice(11) : undefined
   return {
     head: { detached: !branch, branch, hash: headHash.trim() || undefined },
-    refs
+    refs,
+    ...(Object.keys(defaults).length ? { defaults } : {})
   }
 }
 
@@ -331,9 +343,10 @@ export function diffArgs(req: DiffReq): string[] {
   const c = ['-c', 'core.quotePath=false', '-c', 'diff.noprefix=false']
   if (req.kind === 'commit') {
     // `show` handles the root commit and merges (first parent) with one form.
-    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...DIFF_FLAGS, req.hash, '--', ...(req.from ? [req.from] : []), req.path]
+    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...DIFF_FLAGS, req.at ?? req.hash, '--', ...(req.from ? [req.from] : []), req.path]
   }
   if (req.kind === 'range') return [...c, 'diff', '-M', ...DIFF_FLAGS, `${req.base}...${req.tip}`, '--', req.path]
+  if (req.kind === 'against') return [...c, 'diff', '-M', ...DIFF_FLAGS, req.hash, '--', ...(req.from ? [req.from] : []), req.path]
   if (req.untracked) return [...c, 'diff', '--no-index', ...DIFF_FLAGS, '--', '/dev/null', req.path]
   if (req.staged) return [...c, 'diff', '--cached', '-M', ...DIFF_FLAGS, '--', ...(req.from ? [req.from] : []), req.path]
   return [...c, 'diff', ...DIFF_FLAGS, '--', req.path]
@@ -361,6 +374,68 @@ export function parseNumstatZ(s: string): { path: string; from?: string; adds?: 
       if (path === undefined) break
       out.push({ path, from, ...base })
     } else out.push({ path: m[3], ...base })
+  }
+  return out
+}
+
+/** 「작업 폴더와 비교」: files that differ between a commit and the working tree (untracked ones are not in either). */
+export function compareArgs(hash: string, how: '--name-status' | '--numstat'): string[] {
+  return ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', how, '-z', '-M', hash, '--']
+}
+
+/** 「파일 기록」: the commits that changed one file, through its renames, newest first. */
+export function fileLogArgs(path: string, limit: number, rev?: string): string[] {
+  return [
+    '-c', 'log.showSignature=false', '-c', 'core.quotePath=false',
+    'log', '--follow', '-M', '--name-status', '-z', '--no-color', `-n${limit}`,
+    `--format=${['%x1e%H', '%an', '%ae', '%at', '%s', ''].join('%x1f')}`,
+    ...(rev ? [rev] : []), '--', path
+  ]
+}
+
+export function parseFileLog(stdout: string): FileRev[] {
+  const out: FileRev[] = []
+  for (const rec of stdout.split(RS)) {
+    const f = rec.split(FS)
+    if (f.length < 6 || !f[0]) continue
+    // After the fields: 「\0\n」 and the file this commit changed (under its name back then).
+    const file = parseNameStatusZ(f.slice(5).join(FS).replace(/^[\0\n]+/, ''))[0]
+    if (!file) continue
+    out.push({ hash: f[0], author: f[1], email: f[2], time: Number(f[3]) || 0, subject: f[4], status: file.status, path: file.path, ...(file.from ? { from: file.from } : {}) })
+  }
+  return out
+}
+
+/** 「줄마다 누가」: who wrote each line. Without `rev`: the file as it is on disk. */
+export function blameArgs(path: string, rev?: string): string[] {
+  return ['-c', 'core.quotePath=false', 'blame', '--porcelain', ...(rev ? [rev] : []), '--', path]
+}
+
+/** `git blame --porcelain`: a commit's details come only with its first line. All zeros = not committed yet. */
+export function parseBlame(stdout: string): BlameLine[] {
+  const seen = new Map<string, { author: string; email: string; time: number; subject: string }>()
+  const out: BlameLine[] = []
+  let cur: { hash: string; line: number } | null = null
+  for (const l of stdout.split('\n')) {
+    if (l.startsWith('\t')) {
+      if (!cur) continue
+      const c = seen.get(cur.hash)!
+      out.push({ hash: /^0+$/.test(cur.hash) ? null : cur.hash, line: cur.line, text: l.slice(1), ...c })
+      cur = null
+      continue
+    }
+    const h = /^([0-9a-f]{40,64}) \d+ (\d+)/.exec(l)
+    if (h && !cur) {
+      cur = { hash: h[1], line: Number(h[2]) }
+      if (!seen.has(h[1])) seen.set(h[1], { author: '', email: '', time: 0, subject: '' })
+      continue
+    }
+    if (!cur) continue
+    const c = seen.get(cur.hash)!
+    if (l.startsWith('author ')) c.author = l.slice(7)
+    else if (l.startsWith('author-mail ')) c.email = l.slice(12).replace(/^<|>$/g, '')
+    else if (l.startsWith('author-time ')) c.time = Number(l.slice(12)) || 0
+    else if (l.startsWith('summary ')) c.subject = l.slice(8)
   }
   return out
 }

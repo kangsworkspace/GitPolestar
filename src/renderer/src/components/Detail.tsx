@@ -1,9 +1,15 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import { t } from '@shared/i18n'
-import type { ChangedFile } from '@shared/types'
+import type { ChangedFile, StashEntry } from '@shared/types'
 import { colorVar } from '../graph/render'
 import { chipsFor, firstLine, fullDate, shortHash } from '../format'
-import { stashMenu } from '../menus'
+import { branchMenu, stashMenu } from '../menus'
+import { commitFileMenu } from '../menuFiles'
+import { fileKeys } from '../keys'
+import { applyFileAction } from '../stash'
+import { stashTitle } from '@shared/stash'
+import { preview } from '../actions'
+import { Compare } from './Compare'
 import { useStore, WIP, type Tab } from '../store'
 import { Chips } from './Chips'
 import { CommitPanel } from './CommitPanel'
@@ -42,7 +48,11 @@ function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const d = tab.detail?.hash === sel ? tab.detail : undefined
   const v = d?.value
 
-  if (commit?.stash) return <StashDetail tab={tab} hash={sel} stashRef={commit.stash} subject={commit.subject} files={v?.files} wide={wide} />
+  if (tab.compare?.hash === sel) return <Compare tab={tab} compare={tab.compare} wide={wide} />
+
+  // From the list of stashes, not the row: one can be hidden from the graph, or lie far down in it.
+  const stash = tab.refs?.stashes?.find((s) => s.hash === sel)
+  if (stash) return <StashDetail tab={tab} stash={stash} files={v?.files} error={d?.error} wide={wide} />
 
   return (
     <aside className="detail" aria-live="polite">
@@ -101,6 +111,7 @@ function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
             files={v.files}
             open={tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash ? tab.diff.req.path : undefined}
             onOpen={(f) => toggleDiff(tab.root, { kind: 'commit', hash: v.hash, path: f.path, from: f.from })}
+            onMenu={(f) => commitFileMenu(tab, v.hash, f)}
           />
           <DiffSlot tab={tab} diff={tab.diff?.req.kind === 'commit' && tab.diff.req.hash === v.hash && !wide ? tab.diff : undefined} place={v.hash} />
         </>
@@ -115,12 +126,12 @@ function DetailChips({ refs, tab, color }: { refs: Tab['list'][number]['refs']; 
   if (!chips.length) return null
   return (
     <div className="drefs">
-      <Chips chips={chips} color={color} />
+      <Chips chips={chips} color={color} on={{ menu: (c) => branchMenu(tab, { kind: c.kind, name: c.name }) }} />
     </div>
   )
 }
 
-function Totals({ files }: { files: ChangedFile[] }) {
+export function Totals({ files }: { files: ChangedFile[] }) {
   const a = files.reduce((n, f) => n + (f.adds ?? 0), 0)
   const d = files.reduce((n, f) => n + (f.dels ?? 0), 0)
   if (!a && !d) return null
@@ -131,7 +142,7 @@ function Totals({ files }: { files: ChangedFile[] }) {
   )
 }
 
-function FileList({ files, open, onOpen }: { files: ChangedFile[]; open?: string; onOpen?: (f: ChangedFile) => void }) {
+export function FileList({ files, open, onOpen, onMenu, extra }: { files: ChangedFile[]; open?: string; onOpen?: (f: ChangedFile) => void; onMenu?: (f: ChangedFile) => void; extra?: (f: ChangedFile) => ReactNode }) {
   if (!files.length) return <p className="dim">{t('detail.noFiles')}</p>
   return (
     <ul className="fl">
@@ -141,6 +152,14 @@ function FileList({ files, open, onOpen }: { files: ChangedFile[]; open?: string
           title={f.from ? `${f.from} → ${f.path}` : f.path}
           className={[onOpen && 'op', open === f.path && 'on'].filter(Boolean).join(' ')}
           onClick={onOpen ? () => onOpen(f) : undefined}
+          onContextMenu={
+            onMenu &&
+            ((e) => {
+              e.preventDefault()
+              onMenu(f)
+            })
+          }
+          {...(onOpen ? fileKeys(() => onOpen(f)) : {})}
         >
           <b className={`stl ${f.status}`}>{f.status}</b>
           <span className="pth">
@@ -155,61 +174,79 @@ function FileList({ files, open, onOpen }: { files: ChangedFile[]; open?: string
               {f.adds > 0 && <span className="ad">+{f.adds}</span>} {f.dels ? <span className="de">−{f.dels}</span> : null}
             </span>
           ) : null}
+          {extra?.(f)}
         </li>
       ))}
     </ul>
   )
 }
 
-function StashDetail(props: { tab: Tab; hash: string; stashRef: string; subject: string; files?: ChangedFile[]; wide: boolean }) {
-  const { tab, hash, stashRef, subject, files, wide } = props
+function StashDetail({ tab, stash, files, error, wide }: { tab: Tab; stash: StashEntry; files?: ChangedFile[]; error?: string; wide: boolean }) {
   const run = useStore((s) => s.run)
   const toggleDiff = useStore((s) => s.toggleDiff)
+  const setPreview = useStore((s) => s.setPreview)
+  const { hash, ref } = stash
+  const busy = !!tab.repo?.running
   const d = tab.diff?.req.kind === 'commit' && tab.diff.req.hash === hash ? tab.diff : undefined
-  const e = tab.refs?.stashes?.find((x) => x.ref === stashRef)
   return (
     <aside className="detail" aria-live="polite">
       <div className="cph">
         <span className="sth">{t('stash.title')}</span>
-        <b>{subject}</b>
+        <b>{stashTitle(stash)}</b>
       </div>
       <dl className="kv">
         <dt>{t('common.name')}</dt>
-        <dd className="mono">{stashRef}</dd>
-        {e?.branch && (
+        <dd className="mono">{ref}</dd>
+        {stash.branch && (
           <>
             <dt>{t('detail.branch')}</dt>
-            <dd>{e.branch}</dd>
+            <dd>{stash.branch}</dd>
           </>
         )}
-        {e && (
-          <>
-            <dt>{t('detail.created')}</dt>
-            <dd>{fullDate(e.time)}</dd>
-          </>
-        )}
+        <dt>{t('detail.created')}</dt>
+        <dd>{fullDate(stash.time)}</dd>
       </dl>
       <div className="acts">
-        <button className="btn sm pri" onClick={() => void run(tab.root, { kind: 'stash-pop', ref: stashRef })}>
+        <button className="btn sm pri" disabled={busy} onClick={() => void run(tab.root, { kind: 'stash-pop', ref, hash })}>
           <Icon name="pop" small />
           {tx('stash.pop')}
         </button>
-        <button className="btn sm" onClick={() => void run(tab.root, { kind: 'stash-apply', ref: stashRef })}>
+        <button className="btn sm" disabled={busy} onClick={() => void run(tab.root, { kind: 'stash-apply', ref, hash })}>
           {tx('stash.apply')}
         </button>
-        <button className="btn sm ghost" onClick={() => stashMenu(tab, stashRef)}>
+        <button className="btn sm ghost" aria-haspopup="menu" onClick={() => stashMenu(tab, ref)}>
           {t('detail.more')}
         </button>
       </div>
       <div className="dsec">
-        <span title={t('detail.stashTip')}>{t('common.changedFiles')}</span> <span className="n">{files?.length ?? '…'}</span>
+        {t('common.changedFiles')} <span className="n">{files?.length ?? '…'}</span>
+        {files && <Totals files={files} />}
       </div>
       {files ? (
         <FileList
           files={files}
           open={d?.req.path}
-          onOpen={(f) => toggleDiff(tab.root, { kind: 'commit', hash, path: f.path, from: f.from })}
+          onOpen={(f) => toggleDiff(tab.root, { kind: 'commit', hash, path: f.path, from: f.from, at: f.at })}
+          onMenu={(f) => commitFileMenu(tab, hash, f, true)}
+          extra={(f) => (
+            <button
+              className="sbtn"
+              aria-label={t('stash.applyFile', { path: f.path })}
+              title={t('stash.menu.file')}
+              disabled={busy}
+              onClick={(e) => {
+                e.stopPropagation()
+                void run(tab.root, applyFileAction(hash, f))
+              }}
+              onMouseEnter={() => setPreview(preview(applyFileAction(hash, f)), t('stash.menu.file'))}
+              onMouseLeave={() => setPreview(null)}
+            >
+              <Icon name="pop" small />
+            </button>
+          )}
         />
+      ) : error ? (
+        <p className="derr">{error}</p>
       ) : (
         <p className="dim">{t('common.loading')}</p>
       )}

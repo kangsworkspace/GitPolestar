@@ -8,6 +8,8 @@ import type { MenuAction } from '../shared/types'
 import { trayFrames } from './tray'
 import { smokeAccount } from './smokeAccount'
 import { smokeFrame } from './smokeFrame'
+import { smokeMenus } from './smokeMenus'
+import { smokePr } from './smokePr'
 import { smokeReadme } from './smokeReadme'
 
 // Dev-only visual check. Never used in normal runs.
@@ -37,9 +39,11 @@ import { smokeReadme } from './smokeReadme'
 //                                 push 거절 갈래 (강제 push) · 설정 › 일반 · 메뉴 막대 그림
 //   TAIL_SMOKE_FRAME=1            창 틀 (12-15, scripts/smoke-frame.sh): 탭 막대 · 새 탭 · 열기 실패 띠 · 상태 막대 · 단축키 ·
 //                                 첫 저장소 · 확대 · 많은 탭, at 1440 · 1100 · 900 (./smokeFrame.ts)
+//   TAIL_SMOKE_MENUS=1            우클릭 (12-16, scripts/smoke-menus.sh): what the menus open (./smokeMenus.ts)
 //   TAIL_SMOKE_ACCOUNT=1          계정 (12-14, scripts/smoke-account.sh, with TAIL_SMOKE_WELCOME=1): 시작 화면 ·
 //                                 gh 설치 · code · 프로필 · 첫 저장소 · 복제 · 설정 › 계정 · commit panel name ·
 //                                 email · PR 「GitHub 로그인」 · push auth band HTTPS / SSH · ⌘K (./smokeAccount.ts)
+//   TAIL_SMOKE_PR=1               PR (12-16, scripts/smoke-pr.sh, fake gh): 목록 · 만들기 · 보기 · 병합 (./smokePr.ts)
 //   TAIL_SMOKE_README=<scene>     one picture for README (scripts/readme-images.sh, ./smokeReadme.ts)
 // Opens the repo in a throwaway profile, screenshots, and quits.
 
@@ -283,7 +287,9 @@ export async function runSmoke(win: BrowserWindow, send: (a: MenuAction) => void
   if (repo && process.env.TAIL_SMOKE_M5) await smokeM5(win, themes, send, store, shot)
   if (process.env.TAIL_SMOKE_ACCOUNT) await smokeAccount(smokeOut, themes, send, js, shot)
   if (process.env.TAIL_SMOKE_README) await smokeReadme(process.env.TAIL_SMOKE_README, win, js, store, shot)
+  if (repo && process.env.TAIL_SMOKE_PR) await smokePr(win, themes, send, js, shot)
   if (repo && process.env.TAIL_SMOKE_FRAME) await smokeFrame(win, themes, send, js, shot)
+  if (repo && process.env.TAIL_SMOKE_MENUS) await smokeMenus(win, themes, send, js, shot)
 
   if (process.env.TAIL_SMOKE_SETTINGS) {
     // 설정 sheet (⌘,) — 테마 section, once per theme.

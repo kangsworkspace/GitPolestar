@@ -1,13 +1,14 @@
 import type { CSSProperties, DragEvent, MouseEvent } from 'react'
 import type { Chip } from '../format'
 import { Icon } from './Icon'
-import { usePrMap } from '../pr'
+import { usePr, usePrMap } from '../pr'
+import { PrDot, prTip } from './PrMarks'
 import { ClashMark } from './Motion'
 import { useStore } from '../store'
 import { useClashMap } from '../predict'
 import { t } from '@shared/i18n'
 import { clashTitle } from '@shared/predict'
-import { canDrop, clashFor, useDrop } from '../drop'
+import { canDrop, canLand, clashFor, useDrop } from '../drop'
 
 const DRAG_TYPE = 'application/x-gitpolestar-ref'
 
@@ -32,7 +33,7 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
   useDrop((s) => s.clash)
   if (!chips.length) return null
   const drag = (c: Chip) => {
-    if (!on || c.kind === 'tag' || !active) return {}
+    if (!on?.dbl || c.kind === 'tag' || !active) return {}
     return {
       draggable: true,
       onDragStart: (e: DragEvent) => {
@@ -42,12 +43,12 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
       },
       onDragEnd: () => useDrop.getState().end(),
       onDragEnter: (e: DragEvent) => {
-        if (!canDrop(ref(c))) return
+        if (!canLand(ref(c))) return
         e.preventDefault()
         useDrop.getState().enter(c.key, ref(c))
       },
       onDragOver: (e: DragEvent) => {
-        if (!canDrop(ref(c))) return
+        if (!canLand(ref(c))) return
         e.preventDefault()
         e.dataTransfer.dropEffect = 'move'
         if (useDrop.getState().over !== c.key) useDrop.getState().enter(c.key, ref(c))
@@ -84,13 +85,25 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
     const it = clashes.get(c.name)
     return it ? <ClashMark title={clashTitle(headName, it)} /> : null
   }
-  // The open PR of a branch (M4b): 「#42」 on its label — local, HEAD, or remote (origin/x → x).
+  // The open PR of a branch (M4b): 「#42」 on its label — local, HEAD, or remote (origin/x → x) —
+  // with a dot for how it stands. Pressing it opens the PR.
   const prOf = (c: Chip) => (c.kind === 'tag' || c.kind === 'head' ? undefined : prs.get(c.kind === 'remote' ? c.name.replace(/^[^/]+\//, '') : c.name))
   const prTag = (c: Chip) => {
     const p = prOf(c)
     return p ? (
-      <span className="prn" title={`#${p.number} ${p.title} → ${p.base}`}>
+      <span
+        className="prn"
+        role="button"
+        aria-label={t('pr.menu.view', { n: p.number })}
+        title={prTip(p)}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (active) usePr.getState().openView(active, p.number)
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
         #{p.number}
+        <PrDot pr={p} />
       </span>
     ) : null
   }
@@ -126,7 +139,7 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
           )
         if (c.kind === 'remote')
           return (
-            <span key={c.key} className="chip rm" style={style} title={on ? t('chip.switchTip', { name: c.title }) : c.title} {...h(c)} {...drag(c)} {...dropState(c)} {...away(c)}>
+            <span key={c.key} className="chip rm" style={style} title={on?.dbl ? t('chip.switchTip', { name: c.title }) : c.title} {...h(c)} {...drag(c)} {...dropState(c)} {...away(c)}>
               <Icon name="cloud" small />
               <span className="nm">{c.name}</span>
               {prTag(c)}
@@ -150,7 +163,7 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
             key={c.key}
             className="chip br"
             style={style}
-            title={on && c.kind === 'local' ? t('chip.switchTip', { name: c.title }) : c.title}
+            title={on?.dbl && c.kind === 'local' ? t('chip.switchTip', { name: c.title }) : c.title}
             {...h(c)}
             {...drag(c)}
             {...dropState(c)}

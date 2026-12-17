@@ -9,6 +9,7 @@ import { Dust } from './components/Dust'
 import { Detail } from './components/Detail'
 import { DiffView } from './components/DiffView'
 import { HistoryPanel } from './components/HistoryPanel'
+import { FilePast } from './components/FilePast'
 import { Empty, OpenBand } from './components/Empty'
 import { ShortcutSheet, useShortcuts } from './components/Shortcuts'
 import { SettingsSheet } from './components/Settings'
@@ -23,14 +24,17 @@ import { askAbort, useConflict } from './conflict'
 import { useRebase } from './rebase'
 import { RebaseView } from './components/RebaseView'
 import { PrSheet } from './components/PrSheet'
+import { PrView } from './components/PrView'
 import { PublishSheet } from './components/PublishSheet'
-import { usePr } from './pr'
+import { openCurrent, usePr } from './pr'
 import { dragSidebar, RAIL, SIDEBAR } from './rail'
 import { usePublish } from './publish'
 import { FindBox, useFind } from './components/Find'
 import { DropMenu } from './components/DropMenu'
 import { useAttention } from './attention'
 import { useLinger } from './linger'
+import { installMenus } from './menuKit'
+import { blankMenu } from './menuPlaces'
 import { useAccount } from './account'
 import { CloneSheet, Welcome } from './components/Welcome'
 
@@ -71,7 +75,9 @@ export function App() {
   const merging = useConflict((s) => (active ? !!s.merge[active] : false))
   // 「여기서부터 다시 정리」 (M4b) takes the same place.
   const rebasing = useRebase((s) => (active ? !!s.edits[active] : false))
-  const cover = merging || rebasing
+  // So does a PR.
+  const prView = usePr((s) => (active ? !!s.views[active] : false))
+  const cover = merging || rebasing || prView
   const prOpen = usePr((s) => (active ? !!s.forms[active] : false))
   const publishOpen = usePublish((s) => (active ? !!s.forms[active] : false))
   const findOpen = useFind((s) => s.open)
@@ -155,7 +161,7 @@ export function App() {
       } else if (a.type === 'settings-sync') void window.tail.getSettings().then((st) => useStore.setState((x) => ({ settings: { ...x.settings, autoFetchMinutes: st.autoFetchMinutes } })))
       else if (a.type === 'pr') {
         const t = cur()
-        if (t?.refs?.head.branch) usePr.getState().openForm(t.root)
+        if (t) openCurrent(t.root)
       }
       else if (a.type === 'undo') {
         // ⌘Z in a text field undoes typing; elsewhere it is the app's Undo.
@@ -175,7 +181,9 @@ export function App() {
       if (!t) return
       if (s().historyOpen) s().toggleHistory(false)
       else if (!t.band && useConflict.getState().merge[t.root]) useConflict.getState().closeMerge(t.root)
+      else if (!t.band && t.file) s().openFile(t.root, undefined)
       else if (!t.band && t.diff) s().closeDiff(t.root)
+      else if (!t.band && t.compare) void s().compareWith(t.root, undefined)
     }
     window.addEventListener('keydown', esc)
     return () => {
@@ -186,6 +194,16 @@ export function App() {
       window.removeEventListener('keydown', esc)
     }
   }, [init])
+
+  // Right click (12-16): the menu key, text fields, and the empty places of an open repository.
+  useEffect(
+    () =>
+      installMenus((el) => {
+        const t = useStore.getState().tabs.find((x) => x.root === useStore.getState().active)
+        if (t && el.closest('.body')) blankMenu(t)
+      }),
+    []
+  )
 
   // Drop a folder anywhere in the window.
   useEffect(() => {
@@ -258,9 +276,18 @@ export function App() {
               <div className="center mergewrap">
                 <RebaseView tab={tab} />
               </div>
+            ) : prView ? (
+              <div className="center mergewrap">
+                <PrView tab={tab} />
+              </div>
             ) : tab.error && !tab.list.length ? (
               <div className="center fail">
                 <p className="badmsg">{tab.error}</p>
+              </div>
+            ) : tab.file ? (
+              <div className="center dwide">
+                <Band tab={tab} />
+                <FilePast key={tab.file.path + (tab.file.rev ?? '')} tab={tab} file={tab.file} />
               </div>
             ) : wide.value && !wide.leaving ? (
               <div className="center dwide">

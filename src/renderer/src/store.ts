@@ -1,15 +1,19 @@
 import { create } from 'zustand'
 import { commandFor, type WriteAction } from '@shared/commands'
 import { changeKeys, lineKey, type FileDiff } from '@shared/diff'
+import { prune } from '@shared/graphView'
 import type {
+  ChangedFile,
   CommandRecord,
   Commit,
   CommitDetail,
   DiffReq,
+  GraphView,
   RefList,
   RepoRules,
   RepoState,
   Settings,
+  StashEntry,
   WorkStatus,
   WriteResult
 } from '@shared/types'
@@ -21,7 +25,7 @@ import { dustRows, type DustRow } from './dust'
 import { layoutAsync } from './graph/client'
 import { arrivals, type Hint } from './sky'
 import { initialState, maxWidth, type LayoutRow, type LayoutState } from './graph/layout'
-import { compose, hasWip, insertStashes, toInput, WIP, wipCommit } from './rows'
+import { compose, hasWip, insertStashes, shownStashes, toInput, WIP, wipCommit } from './rows'
 import { effectiveThemeId, FOLLOW_SYSTEM, resolveThemeId } from './theme'
 import { afterClose, cycleTab, moveTab, nextZoom, pushClosed } from '@shared/frame'
 import { getLang, setLang, t, type Lang } from '@shared/i18n'
@@ -38,7 +42,11 @@ export { WIP }
 export type Band =
   | { k: 'confirm'; text: string; action: WriteAction; ok: string; then?: WriteAction[]; severe?: boolean }
   | { k: 'undo' }
-  | { k: 'input'; what: 'branch' | 'rename' | 'stash'; value: string; start?: string; from?: string }
+  | { k: 'input'; what: 'branch' | 'rename' | 'tag'; value: string; start?: string; from?: string }
+  /** Stash (components/StashBand.tsx): a message · a new message · a branch from it · kept after a conflict */
+  | { k: 'stash'; value: string }
+  | { k: 'stash-rename' | 'stash-branch'; stash: StashEntry }
+  | { k: 'stash-left'; ref: string; hash: string }
   | { k: 'switch-dirty'; action: WriteAction; target: string; files: number }
   | { k: 'diverged'; result: WriteResult }
   | { k: 'fail'; action?: WriteAction; result: WriteResult; open?: boolean; fetched?: boolean }
@@ -59,9 +67,16 @@ export interface DiffState {
   anchor?: string
 }
 
+/** A file's history · who wrote each line, in the middle (우클릭, 12-16). `rev` = as of that commit. */
+export interface FileView {
+  path: string
+  mode: 'log' | 'blame'
+  rev?: string
+}
+
 export const diffKey = (r: DiffReq) =>
-  r.kind === 'commit'
-    ? `c:${r.hash}:${r.path}`
+  r.kind === 'commit' || r.kind === 'against'
+    ? `${r.kind[0]}:${r.hash}:${r.path}`
     : r.kind === 'range'
       ? `r:${r.base}:${r.tip}:${r.path}`
       : `w:${r.staged ? 's' : r.untracked ? 'n' : 'u'}:${r.path}`
@@ -120,6 +135,9 @@ export interface Tab {
   /** Commits a fetch / pull just brought (12-16): hash → step; they light up one after another */
   arrived?: Map<string, number>
   diff?: DiffState
+  file?: FileView
+  /** 「지금 작업과 비교」: the selected commit against the files on disk, in the right pane */
+  compare?: { hash: string; files?: ChangedFile[]; error?: string }
 }
 
 interface State {
@@ -173,7 +191,8 @@ interface State {
   setOpenError(e: OpenError | null): void
   /** 「git init」 on the band: git init → open */
   initAndOpen(path: string): Promise<boolean>
-  reload(root?: string): Promise<void>
+  /** `quiet`: what is new in the list did not come from a remote (숨기기 · 보기) */
+  reload(root?: string, quiet?: boolean): Promise<void>
   /** 새로고침 by hand (button · ⌘R · find): reload, and the icon turns */
   refresh(root?: string): Promise<void>
   refreshStatus(root?: string): Promise<void>
@@ -207,10 +226,17 @@ interface State {
   /** A file in a list: opens its diff, and the same file again closes it (결정 12-16) */
   toggleDiff(root: string, req: DiffReq): void
   refreshDiff(root: string): Promise<void>
+  openFile(root: string, file: FileView | undefined): void
+  /** 「지금 작업과 비교」: go to the commit, then compare. undefined = back to the commit */
+  compareWith(root: string, hash: string | undefined): Promise<void>
+  /** 숨기기 · 이것만 보기: what the graph of this repository draws */
+  setGraphView(root: string, view: GraphView | undefined): Promise<void>
   /** Pick lines: one (toggle), a range from the last click (shift), or a whole hunk / nothing */
   pickLines(root: string, how: { toggle?: string; range?: string; set?: string[] }): void
   setDiffView(patch: Partial<NonNullable<Settings['diff']>>): void
   toggleGroup(key: string): void
+  /** Leave stashes out of the graph, or show them again (they stay in the sidebar) */
+  hideStashes(root: string, hashes: string[], hide: boolean): void
   /** 설정 › 저장소 (M4b): rules of one repository, saved in the app's settings file */
   setRepoRules(root: string, patch: Partial<RepoRules>): void
   /** Toolbar Undo · ⌘Z: ask first (band) */
@@ -266,6 +292,11 @@ export const useStore = create<State>((set, get) => {
     }))
 
   const tab = (root: string) => get().tabs.find((t) => t.root === root)
+  const viewOf = (root: string) => get().settings.graphView?.[root]
+  /** What 작업 중 hangs on: HEAD, unless 「이것만 보기」 leaves it out (else its line runs to the bottom). */
+  const drawnHead = (t: Tab) => (viewOf(t.root)?.only && !t.index.has(t.refs?.head.hash ?? '') ? undefined : t.refs?.head.hash)
+  /** None while only some branches are shown; else all but those hidden one by one. */
+  const stashesIn = (root: string, refs: RefList | undefined) => (viewOf(root)?.only ? [] : shownStashes(refs?.stashes, get().settings.hiddenStashes?.[root]))
 
   // Open tabs and their order survive a restart (settings file). activeTab '' = the 새 탭 screen.
   const persistTabs = () => {
@@ -287,12 +318,13 @@ export const useStore = create<State>((set, get) => {
     if (want === t.wip) {
       patchTab(root, gen, (t2) => ({
         status,
-        list: t2.wip && status ? [wipCommit(t2.refs?.head.hash, status), ...t2.list.slice(1)] : t2.list
+        ...(t2.selected === WIP && !want ? { selected: t2.list[0]?.hash ?? null } : {}),
+        list: t2.wip && status ? [wipCommit(drawnHead(t2), status), ...t2.list.slice(1)] : t2.list
       }))
       return
     }
     const body = t.wip ? t.list.slice(1) : t.list
-    const list = want ? [wipCommit(t.refs?.head.hash, status!), ...body] : body
+    const list = want ? [wipCommit(drawnHead(t), status!), ...body] : body
     const lay = await layoutAll(list, want)
     patchTab(root, gen, (t2) => ({
       status,
@@ -449,14 +481,14 @@ export const useStore = create<State>((set, get) => {
       if (t) get().activate(t.root)
     },
 
-    async reload(rootArg) {
+    async reload(rootArg, quiet) {
       const root = rootArg ?? get().active
       if (!root || !tab(root)) return
       const cur = tab(root)!
       const gen = cur.gen + 1
-      const keepSel = cur.selected
       // Keep what was loaded, so a reload from the watcher doesn't throw away your scroll.
       const want = Math.min(RELOAD_CAP, Math.max(PAGE, Math.ceil(cur.commits.length / PAGE) * PAGE))
+      const view = viewOf(root)
       patchTab(root, null, { gen, loading: true, error: undefined })
 
       // The graph doesn't wait for `git status` (0.7 s on a big repository): if status is late,
@@ -469,18 +501,26 @@ export const useStore = create<State>((set, get) => {
           status = r.ok ? r.value : undefined
           statusDone = true
         })
-      const [refs, page] = await Promise.all([api().refs(root), api().log(root, 0, want)])
+      const [refs, page] = await Promise.all([api().refs(root), api().log(root, 0, want, view)])
       if (!page.ok) {
         patchTab(root, gen, { loading: false, error: page.error })
         return
       }
       const refList = refs.ok ? refs.value : undefined
-      const head = refList?.head.hash
+      // Something hidden or shown alone was deleted meanwhile: forget it, and read again without it.
+      const kept = refList ? prune(view, refList) : view
+      if (kept !== view && viewOf(root) === view) return get().setGraphView(root, kept)
       const commits = page.value.commits
-      const c = compose(commits, refList?.stashes ?? [], statusDone ? status : undefined, head)
+      // As drawnHead, for the commits just read.
+      const head = view?.only && !commits.some((x) => x.hash === refList?.head.hash) ? undefined : refList?.head.hash
+      const c = compose(commits, stashesIn(root, refList), statusDone ? status : undefined, head, page.value.end)
       const lay = await layoutAll(c.list, c.wip)
-      const selected = keepSel && lay.index.has(keepSel) ? keepSel : null
-      const arrived = arrivals(commits, tab(root)?.index ?? new Map(), refList)
+      // What is selected now, not when the reading began: a click meanwhile counts.
+      const keepSel = tab(root)?.selected
+      // Also kept: the uncommitted row while `git status` is still on its way, a stash the graph doesn't show.
+      const stays = !!keepSel && (lay.index.has(keepSel) || (keepSel === WIP && !statusDone) || !!refList?.stashes?.some((s) => s.hash === keepSel))
+      const selected = stays ? keepSel! : null
+      const arrived = quiet ? new Map<string, number>() : arrivals(commits, tab(root)?.index ?? new Map(), refList)
       patchTab(root, gen, (t) => ({
         commits,
         ...(arrived.size ? { arrived } : {}),
@@ -504,8 +544,12 @@ export const useStore = create<State>((set, get) => {
         if (!selected && t.list.length) void get().select(root, t.list[0].hash)
         // The detail of the selected commit may be stale (amend, new refs): read it again.
         else if (selected && selected !== WIP) {
-          patchTab(root, gen, { detail: undefined })
-          void get().select(root, selected)
+          // What is shown stays until the answer: blanking it would drop the focus out of the file list.
+          if (t.detail?.hash !== selected || !t.detail.value) void get().select(root, selected)
+          else
+            void api()
+              .show(root, selected)
+              .then((r) => patchTab(root, gen, (t2) => (t2.selected === selected ? { detail: r.ok ? { hash: selected, value: r.value } : { hash: selected, error: r.error } } : {})))
         }
       }
     },
@@ -529,7 +573,7 @@ export const useStore = create<State>((set, get) => {
       if (!t || t.loading || t.end) return
       const gen = t.gen
       patchTab(root, gen, { loading: true })
-      const page = await api().log(root, t.commits.length, PAGE)
+      const page = await api().log(root, t.commits.length, PAGE, viewOf(root))
       if (!page.ok) {
         patchTab(root, gen, { loading: false, error: page.error })
         return
@@ -537,7 +581,7 @@ export const useStore = create<State>((set, get) => {
       const cur = tab(root)
       if (!cur || cur.gen !== gen) return
       const placed = new Set(cur.placed)
-      const chunk = insertStashes(page.value.commits, cur.refs?.stashes ?? [], placed)
+      const chunk = insertStashes(page.value.commits, stashesIn(root, cur.refs), placed, page.value.end)
       const out = await layoutAsync(chunk.map((c) => toInput(c, false)), cur.layout)
       patchTab(root, gen, (t2) => {
         const base = t2.list.length
@@ -563,8 +607,8 @@ export const useStore = create<State>((set, get) => {
       if (!t) return
       // A diff belongs to what was selected: the commit's file, or (WIP) an uncommitted file.
       const d = t.diff
-      const keep = d && (d.req.kind === 'commit' ? d.req.hash === hash : hash === WIP)
-      patchTab(root, null, { selected: hash, ...(keep ? {} : { diff: undefined }) })
+      const keep = d && (d.req.kind === 'commit' || d.req.kind === 'against' ? d.req.hash === hash : hash === WIP)
+      patchTab(root, null, { selected: hash, ...(keep ? {} : { diff: undefined }), ...(t.compare && t.compare.hash !== hash ? { compare: undefined } : {}) })
       if (!hash || hash === WIP) {
         patchTab(root, null, { detail: undefined })
         return
@@ -579,6 +623,8 @@ export const useStore = create<State>((set, get) => {
     },
 
     async reveal(root, hash) {
+      // Over the graph: out of the way, the commit is down there.
+      if (tab(root)?.file) patchTab(root, null, { file: undefined })
       // Load pages until the commit appears (capped), then select it.
       let loads = 0
       for (let spins = 0; spins < 400 && loads < 40; spins++) {
@@ -588,7 +634,12 @@ export const useStore = create<State>((set, get) => {
           await get().select(root, hash)
           return true
         }
-        if (t.end && !t.loading) return false
+        if (t.end && !t.loading) {
+          // Not drawn because of 숨기기 · 이것만 보기: asked for by name, so it is shown again.
+          if (!viewOf(root)) return false
+          await get().setGraphView(root, undefined)
+          continue
+        }
         if (t.loading) {
           await new Promise((r) => setTimeout(r, 50))
           continue
@@ -645,7 +696,8 @@ export const useStore = create<State>((set, get) => {
     },
 
     setRepoState(root, st) {
-      patchTab(root, null, { repo: st })
+      const left = st.stashLeft
+      patchTab(root, null, { repo: st, ...(left ? { band: { k: 'stash-left', ...left } } : {}) })
     },
 
     async run(root, action, opt = {}) {
@@ -670,6 +722,8 @@ export const useStore = create<State>((set, get) => {
       const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : []
       const r = await api().write(root, action)
       if (!r.ok) {
+        // The file had something to lose that `git status` here did not show: ask again, saying so.
+        if (action.kind === 'restore-file' && !action.dirty && r.failure?.kind === 'dirty') return get().run(root, { ...action, dirty: true })
         const band: Band =
           action.kind === 'pull' && r.failure?.kind === 'diverged' ? { k: 'diverged', result: r } : { k: 'fail', action, result: r }
         patchTab(root, null, { band })
@@ -682,6 +736,8 @@ export const useStore = create<State>((set, get) => {
         patchTab(root, null, { toast: { title: t('toast.done', { what: `${verb[0].toUpperCase()}${verb.slice(1)}` }), sub: where ?? spec.label, at: Date.now(), fx: fx ?? undefined } })
       } else if (fx) patchTab(root, null, { fx: { kind: fx, at: Date.now() } })
       if (rows.length) patchTab(root, null, { dust: { rows, at: Date.now() } })
+      // What came out of a stash is uncommitted work: show it.
+      if (/^stash-(pop|apply|branch|file)$/.test(action.kind)) void get().select(root, WIP)
       if (action.kind === 'commit') patchTab(root, null, { draft: { summary: '', body: '', amend: false } })
       for (const next of opt.then ?? []) {
         if (!(await get().run(root, next, { confirmed: true }))) return false
@@ -747,8 +803,13 @@ export const useStore = create<State>((set, get) => {
     },
 
     async refreshDiff(root) {
+      const c = tab(root)?.compare
+      if (c) {
+        const r = await api().compare(root, c.hash)
+        patchTab(root, null, (t) => (t.compare?.hash === c.hash ? { compare: r.ok ? { hash: c.hash, files: r.value } : { hash: c.hash, error: r.error } } : {}))
+      }
       const d = tab(root)?.diff
-      if (!d || d.req.kind !== 'work') return
+      if (!d || (d.req.kind !== 'work' && d.req.kind !== 'against')) return
       const req = d.req
       const key = diffKey(req)
       // The file may have moved between the lists (all staged now): follow it.
@@ -780,6 +841,29 @@ export const useStore = create<State>((set, get) => {
           }
         }
       })
+    },
+
+    openFile(root, file) {
+      patchTab(root, null, { file })
+    },
+
+    async compareWith(root, hash) {
+      if (!hash) {
+        patchTab(root, null, (t) => ({ compare: undefined, ...(t.diff?.req.kind === 'against' ? { diff: undefined } : {}) }))
+        return
+      }
+      if (!(await get().reveal(root, hash))) return
+      patchTab(root, null, { compare: { hash }, diff: undefined })
+      await get().refreshDiff(root)
+    },
+
+    async setGraphView(root, view) {
+      const graphView = { ...(get().settings.graphView ?? {}) }
+      if (view) graphView[root] = view
+      else delete graphView[root]
+      set((s) => ({ settings: { ...s.settings, graphView } }))
+      void api().setSettings({ graphView })
+      await get().reload(root, true)
     },
 
     pickLines(root, how) {
@@ -828,6 +912,19 @@ export const useStore = create<State>((set, get) => {
       const collapsed = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]
       set((s) => ({ settings: { ...s.settings, collapsed } }))
       void api().setSettings({ collapsed })
+    },
+
+    hideStashes(root, hashes, hide) {
+      const all = get().settings.hiddenStashes ?? {}
+      const there = new Set((tab(root)?.refs?.stashes ?? []).map((s) => s.hash))
+      // Stashes that are gone leave the list too.
+      const rest = (all[root] ?? []).filter((h) => there.has(h) && !hashes.includes(h))
+      const { [root]: _, ...others } = all
+      const next = hide ? [...rest, ...hashes] : rest
+      const hiddenStashes = next.length ? { ...others, [root]: next } : others
+      set((s) => ({ settings: { ...s.settings, hiddenStashes } }))
+      void api().setSettings({ hiddenStashes })
+      void get().reload(root)
     },
 
     askUndo(root) {

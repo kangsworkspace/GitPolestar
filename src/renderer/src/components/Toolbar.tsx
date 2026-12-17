@@ -2,21 +2,24 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { WriteAction } from '@shared/commands'
 import { blockedBy, preview, pushAction } from '../actions'
 import { suggestName } from '@shared/publish'
-import { hasWip } from '../rows'
+import { askStashMessage, defaultName, stashAction, stashItems, stashNow, stashOff, stashWorkItems } from '../stash'
+import { stashParts, stashTitle } from '@shared/stash'
 import { useStore, WIP, type Tab } from '../store'
 import { Icon, type IconName } from './Icon'
 import { abortAction, askAbort, useConflict } from '../conflict'
 import { opWord, type ConflictState } from '@shared/conflict'
 import { shortHome } from '@shared/home'
 import { t } from '@shared/i18n'
-import { usePr } from '../pr'
+import { openCurrent, usePr } from '../pr'
+import { prTip } from './PrMarks'
 import { useAccount } from '../account'
 import { canPublish, publishLabel, startPublish } from '../publish'
+import { popup } from '../menuKit'
 import { switchToRef } from '../menus'
 import { hiddenSlots, moreItems, nextHidden, type MoreEntry, type ToolSlot } from '../toolbarFit'
 import { term } from './Term'
 
-export type ToolOp = 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'pop'
+export type ToolOp = 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'stash-message' | 'pop'
 
 interface Tool {
   op: ToolOp
@@ -33,6 +36,8 @@ interface Tool {
   line?: string
   /** Why it is off */
   off?: string
+  /** What it is about, for the tooltip (Pop: the stash it takes out) */
+  about?: string
 }
 
 
@@ -45,6 +50,7 @@ export function tools(tab: Tab): Tool[] {
   const stashes = tab.refs?.stashes ?? []
   const start = branchStart(tab)
   const branch = head?.branch ?? 'HEAD'
+  const noStash = stashOff(tab)
   return [
     {
       op: 'fetch',
@@ -103,9 +109,10 @@ export function tools(tab: Tab): Tool[] {
       icon: 'stash',
       key: '⌥⌘S',
       accel: 'Alt+CmdOrCtrl+S',
-      action: null,
-      fallback: ['stash', 'push', '-u', '-m', t('commit.stashMessage', { branch })],
-      off: hasWip(st) ? undefined : t('common.noChanges')
+      action: noStash ? null : stashAction(tab),
+      fallback: ['stash', 'push', '-u'],
+      about: noStash ? undefined : tab.draft.amend ? defaultName(tab) : tab.draft.summary.trim() || defaultName(tab),
+      off: noStash
     },
     {
       op: 'pop',
@@ -113,9 +120,10 @@ export function tools(tab: Tab): Tool[] {
       icon: 'pop',
       key: '⌥⌘P',
       accel: 'Alt+CmdOrCtrl+P',
-      action: stashes.length ? { kind: 'stash-pop' } : null,
+      action: stashes[0] ? { kind: 'stash-pop', ref: stashes[0].ref, hash: stashes[0].hash } : null,
       fallback: ['stash', 'pop'],
-      off: stashes.length ? undefined : t('toolbar.noStash')
+      about: stashes[0] && stashTitle(stashes[0]),
+      off: !stashes.length ? t('toolbar.noStash') : stashParts(st).unmerged ? t('undo.off.conflict') : undefined
     }
   ]
 }
@@ -149,18 +157,25 @@ function branchStart(tab: Tab): string | undefined {
 /** Toolbar button / menu shortcut → run, or open the band that asks for input. */
 export function runTool(tab: Tab, op: ToolOp): void {
   const s = useStore.getState()
-  const tool = tools(tab).find((x) => x.op === op)!
+  const tool = tools(tab).find((x) => x.op === (op === 'stash-message' ? 'stash' : op))!
   if (tool.off || tab.repo?.running) return
   if (op === 'push' && canPublish(tab)) return startPublish(tab.root)
   if (op === 'branch') {
     s.setBand(tab.root, { k: 'input', what: 'branch', value: '', start: branchStart(tab) })
     return
   }
-  if (op === 'stash') {
-    s.setBand(tab.root, { k: 'input', what: 'stash', value: t('commit.stashMessage', { branch: tab.refs?.head.branch ?? 'HEAD' }) })
-    return
-  }
+  if (op === 'stash') return stashNow(tab)
+  if (op === 'stash-message') return askStashMessage(tab)
   if (tool.action) void s.run(tab.root, tool.action)
+}
+
+/** Right click: Stash — with a message, staged only · Pop — every stash, each with what can be done to it. */
+async function toolMenu(tab: Tab, op: ToolOp): Promise<void> {
+  if (op === 'stash') return popup(stashWorkItems(tab))
+  const list = tab.refs?.stashes ?? []
+  if (op !== 'pop' || !list.length) return
+  if (list.length === 1) return popup(stashItems(tab, list[0].ref))
+  return popup(list.slice(0, 30).map((s) => ({ id: s.ref, label: `${s.ref} · ${stashTitle(s)}`, run: () => void popup(stashItems(tab, s.ref)) })))
 }
 
 export function Toolbar({ tab }: { tab: Tab }) {
@@ -206,6 +221,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     return () => ro.disconnect()
   }, [])
   const prOff = prOffReason(tab)
+  const mine = usePr((x) => x.repos[tab.root]?.byBranch.get(head?.branch ?? ''))
   // Groups: remote · local · view. The skin decides separators vs pill groups (html[data-tool]).
   const groups: ToolOp[][] = [
     ['fetch', 'pull', 'push'],
@@ -216,12 +232,12 @@ export function Toolbar({ tab }: { tab: Tab }) {
       const x = all.find((y) => y.op === op)!
       return { slot: op as ToolSlot, label: x.label, accel: x.accel, enabled: !x.off && !busy }
     }),
-    { slot: 'pr', label: t('pr.createAsk'), accel: 'Shift+CmdOrCtrl+P', enabled: !prOff },
+    { slot: 'pr', label: mine ? t('pr.menu.view', { n: mine.number }) : t('pr.createAsk'), accel: 'Shift+CmdOrCtrl+P', enabled: !prOff },
     { slot: 'reload', label: t('toolbar.reload'), accel: 'CmdOrCtrl+R', enabled: true },
     { slot: 'terminal', label: t('common.terminal'), accel: 'Alt+CmdOrCtrl+T', enabled: true }
   ])
   const runSlot = (s: ToolSlot) => {
-    if (s === 'pr') usePr.getState().openForm(tab.root)
+    if (s === 'pr') openCurrent(tab.root)
     else if (s === 'reload') void refresh(tab.root)
     else if (s === 'terminal') void window.tail.openTerminal(tab.root)
     else runTool(tab, s)
@@ -236,7 +252,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     const act = x.action ?? (x.line ? ({ kind: 'push', remote: 'origin', branch: head?.branch ?? 'HEAD', setUpstream: true } as const) : null)
     const lock = blockedBy(act, rules)
     const cmd = x.line ?? preview(x.action, x.fallback)
-    const tip = x.off ? `${x.label} — ${x.off}` : lock ? `${x.label} — ${lock}` : x.label.endsWith(')') ? `${x.label} · ${x.key}` : `${x.label} (${x.key})`
+    const tip = x.off ? `${x.label} — ${x.off}` : lock ? `${x.label} — ${lock}` : `${x.label.endsWith(')') ? `${x.label} · ${x.key}` : `${x.label} (${x.key})`}${x.about ? `\n${x.about}` : ''}`
     const line = x.off ? `${cmd}  · ${x.off}` : lock ? t('toolbar.notRun', { cmd, why: lock }) : cmd
     // Pull · Push: the graph shows faintly where the labels would go.
     const hint = (x.op === 'pull' || x.op === 'push') && x.action && !x.off && !lock && !busy ? x.op : null
@@ -265,6 +281,10 @@ export function Toolbar({ tab }: { tab: Tab }) {
           setHint(null)
         }}
         onClick={() => runTool(tab, x.op)}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          void toolMenu(tab, x.op)
+        }}
       >
         <Icon name={x.icon} />
         <span className="tl">{term(x.label, true)}</span>
@@ -381,19 +401,15 @@ async function branchMenu(tab: Tab): Promise<void> {
 }
 
 function prOffReason(tab: Tab): string | undefined {
-  const r = usePr.getState().repos[tab.root]
-  const head = tab.refs?.head.branch
-  const mine = head ? r?.byBranch.get(head) : undefined
-  return !head ? t('common.detached') : !(tab.refs?.remotes ?? []).length ? t('common.noRemote') : mine ? t('toolbar.hasPr', { n: mine.number }) : undefined
+  return !tab.refs?.head.branch ? t('common.detached') : !(tab.refs?.remotes ?? []).length ? t('common.noRemote') : undefined
 }
 
-/** 「PR」 (M4b): 「PR 만들기…」 for the current branch, or its PR number when there is one. */
+/** 「PR」 (M4b): the current branch's PR when there is one (its number is on the button), else 「PR 만들기…」. */
 function PrButton({ tab, show }: { tab: Tab; show: (c: string | null, label?: string) => () => void }) {
-  const r = usePr((s) => s.repos[tab.root])
   const head = tab.refs?.head.branch
-  const mine = head ? r?.byBranch.get(head) : undefined
-  const off = !head ? t('common.detached') : !(tab.refs?.remotes ?? []).length ? t('common.noRemote') : mine ? t('toolbar.hasPr', { n: mine.number }) : undefined
-  const line = off ? `gh pr create  · ${off}` : `gh pr create --base <base> --head ${head}`
+  const mine = usePr((s) => (head ? s.repos[tab.root]?.byBranch.get(head) : undefined))
+  const off = prOffReason(tab)
+  const line = off ? `gh pr create  · ${off}` : mine ? `gh pr view ${mine.number}` : `gh pr create --base <base> --head ${head}`
   return (
     <span className="tgrp">
       <span className="tsep" />
@@ -401,10 +417,10 @@ function PrButton({ tab, show }: { tab: Tab; show: (c: string | null, label?: st
         className={['tb', off && 'off'].filter(Boolean).join(' ')}
         aria-disabled={!!off}
         aria-label={t('toolbar.pr')}
-        title={off ? t('pr.create.tip', { what: off }) : t('toolbar.pr.tip')}
+        title={off ? t('pr.create.tip', { what: off }) : mine ? prTip(mine) : t('toolbar.pr.tip')}
         onMouseEnter={show(line, t('toolbar.pr'))}
         onMouseLeave={show(null)}
-        onClick={() => !off && usePr.getState().openForm(tab.root)}
+        onClick={() => !off && openCurrent(tab.root)}
       >
         <Icon name="pr" />
         <span className="tl">{t('toolbar.pr')}</span>

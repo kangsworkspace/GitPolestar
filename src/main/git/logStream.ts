@@ -9,7 +9,8 @@
 import { StringDecoder } from 'node:string_decoder'
 import type { ChildProcess } from 'node:child_process'
 import { isUnbornError, logStreamArgs, parseLog, splitRecords } from '../../shared/gitParse'
-import type { Commit, LogPage, Result } from '../../shared/types'
+import { dropHidden } from '../../shared/graphView'
+import type { Commit, GraphView, LogPage, Result } from '../../shared/types'
 import { killTree, newCommandId, report, spawnGit } from './runGit'
 
 export interface StreamOptions {
@@ -40,10 +41,11 @@ class LogStream {
   constructor(
     readonly repo: string,
     skip: number,
-    private opts: StreamOptions
+    private opts: StreamOptions,
+    readonly view?: GraphView
   ) {
     this.pos = skip
-    this.args = logStreamArgs(skip)
+    this.args = logStreamArgs(skip, view)
     this.child = spawnGit(repo, this.args)
     this.child.stdout!.on('data', (b: Buffer) => this.onData(this.decoder.write(b)))
     this.child.stderr!.on('data', (b: Buffer) => (this.stderr += b.toString('utf8')))
@@ -95,7 +97,7 @@ class LogStream {
       this.reportOnce(this.exitCode)
       return { ok: false, error: this.stderr.trim() || 'git log failed' }
     }
-    const commits = this.ready.splice(0, n)
+    const commits = dropHidden(this.ready.splice(0, n), this.view)
     this.reportOnce(0)
     this.pos += commits.length
     // Read ahead the next page while the user looks at this one.
@@ -148,9 +150,9 @@ export class LogReader {
 
   constructor(private opts: StreamOptions = {}) {}
 
-  page(repo: string, skip: number, limit: number): Promise<Result<LogPage>> {
+  page(repo: string, skip: number, limit: number, view?: GraphView): Promise<Result<LogPage>> {
     const prev = this.chain.get(repo) ?? Promise.resolve()
-    const next = prev.then(() => this.pageNow(repo, skip, limit))
+    const next = prev.then(() => this.pageNow(repo, skip, limit, view))
     this.chain.set(
       repo,
       next.catch(() => undefined)
@@ -158,11 +160,11 @@ export class LogReader {
     return next
   }
 
-  private async pageNow(repo: string, skip: number, limit: number): Promise<Result<LogPage>> {
+  private async pageNow(repo: string, skip: number, limit: number, view?: GraphView): Promise<Result<LogPage>> {
     let s = this.streams.get(repo)
-    if (!s || s.closed || s.pos !== skip) {
+    if (!s || s.closed || s.pos !== skip || JSON.stringify(s.view) !== JSON.stringify(view)) {
       s?.close()
-      s = new LogStream(repo, skip, this.opts)
+      s = new LogStream(repo, skip, this.opts, view)
       this.spawned++
       this.streams.set(repo, s)
     }

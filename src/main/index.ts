@@ -4,23 +4,25 @@ import { join } from 'node:path'
 import type { WriteAction } from '../shared/commands'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import type { CommandRecord, DiffReq, MenuAction, MenuItem, Settings, ThemeMenuItem } from '../shared/types'
+import type { CommandRecord, DiffReq, GraphView, MenuAction, MenuItem, Settings, ThemeMenuItem } from '../shared/types'
 import { APP_AUTHOR, APP_NAME } from '../shared/brand'
 import { firstPaintBg } from '../shared/windowBg'
 import { History } from './git/history'
 import { Hub } from './git/hub'
-import { checkRepos, readCommit, readDiff, readRefs, readStatus, resolveRepo } from './git/repo'
+import { checkRepos, readBlame, readCommit, readCompare, readDiff, readFileLog, readRefs, readStatus, resolveRepo } from './git/repo'
 import { gitBinary, onCommand, runGit, setGitPath } from './git/runGit'
 import { addRecent, loadSettings, saveSettings } from './settings'
 import { migrateOldSettings } from './migrate'
 import { prepareSmokeProfile, runSmoke } from './smoke'
 import { readRebasePlan } from './git/rebase'
 import { createPr, listPrs } from './gh'
+import { actPr, readPr, readPrChoices, readPrDiff, readPrRules } from './prView'
 import { accountState, cancelLogin, cloneRepo, initHere, initRepo, installGh, login, logout, readIdentity, remoteUrl, repoList, writeIdentity } from './account'
 import { connect, publish, publishInfo } from './publish'
 import { predict } from './git/predict'
-import type { PrDraft } from '../shared/pr'
+import type { PrAct, PrDraft } from '../shared/pr'
 import type { PublishDraft } from '../shared/publish'
+import { menuTemplate } from './popup'
 import { insideRepo, openInEditor, pickEditor } from './editor'
 import { writeWorkFile } from './git/conflict'
 import { hasMarkers } from '../shared/conflict'
@@ -270,6 +272,7 @@ async function buildMenu(): Promise<void> {
         { type: 'separator' },
         { label: t('menu.newBranch'), accelerator: 'CmdOrCtrl+B', click: () => send({ type: 'git', op: 'branch' }) },
         { label: t('menu.stash'), accelerator: 'Alt+CmdOrCtrl+S', click: () => send({ type: 'git', op: 'stash' }) },
+        { label: t('stash.menu.message'), accelerator: 'Shift+Alt+CmdOrCtrl+S', click: () => send({ type: 'git', op: 'stash-message' }) },
         { label: t('menu.pop'), accelerator: 'Alt+CmdOrCtrl+P', click: () => send({ type: 'git', op: 'pop' }) },
         { type: 'separator' },
         { label: t('menu.newPr'), accelerator: 'Shift+CmdOrCtrl+P', click: () => send({ type: 'pr' }) },
@@ -350,7 +353,7 @@ function registerIpc(): void {
     }
     return r
   })
-  ipcMain.handle('git:log', (_e, repo: string, skip: number, limit: number) => hub.log.page(repo, skip, limit))
+  ipcMain.handle('git:log', (_e, repo: string, skip: number, limit: number, view?: GraphView) => hub.log.page(repo, skip, limit, view))
   ipcMain.handle('git:write', (_e, repo: string, action: WriteAction) => hub.write(repo, action))
   ipcMain.handle('git:undo', (_e, repo: string) => hub.undo(repo))
   ipcMain.handle('git:diff', (_e, repo: string, req: DiffReq) => readDiff(repo, req))
@@ -359,6 +362,11 @@ function registerIpc(): void {
   ipcMain.handle('git:rebase-plan', (_e, repo: string, from: string) => readRebasePlan(repo, from))
   ipcMain.handle('gh:prs', (_e, repo: string) => listPrs(repo))
   ipcMain.handle('gh:create', (_e, repo: string, d: PrDraft) => createPr(repo, d))
+  ipcMain.handle('gh:view', (_e, repo: string, n: number) => readPr(repo, n))
+  ipcMain.handle('gh:diff', (_e, repo: string, n: number) => readPrDiff(repo, n))
+  ipcMain.handle('gh:act', (_e, repo: string, a: PrAct) => actPr(hub, repo, a))
+  ipcMain.handle('gh:rules', (_e, repo: string) => readPrRules(repo))
+  ipcMain.handle('gh:choices', (_e, repo: string, base: string) => readPrChoices(repo, base))
   ipcMain.handle('git:history', (_e, repo: string, writes: boolean) => history.list(repo, { writes, limit: 500 }))
   ipcMain.on('git:cancel', (_e, repo: string) => hub.cancel(repo))
   ipcMain.handle('repo:watch', async (_e, repo: string) => {
@@ -377,6 +385,12 @@ function registerIpc(): void {
     // Plan: `open -a Terminal <repo>` (choosing iTerm · Warp is a later setting).
     spawn('open', ['-a', 'Terminal', repo], { stdio: 'ignore', detached: true }).unref()
   })
+  // Menu key · Shift+F10 (12-16): the menu opens at the thing it is about, not at the pointer.
+  let keyAt: { x: number; y: number; until: number } | null = null
+  ipcMain.on('ui:menu-at', (e, x: number, y: number) => {
+    const z = e.sender.getZoomFactor()
+    keyAt = Number.isFinite(x) && Number.isFinite(y) ? { x: Math.round(x * z), y: Math.round(y * z), until: Date.now() + 1000 } : null
+  })
   ipcMain.handle('ui:menu', (e, items: MenuItem[]) => {
     const w = BrowserWindow.fromWebContents(e.sender)
     return new Promise<string | null>((resolve) => {
@@ -386,15 +400,11 @@ function registerIpc(): void {
         done = true
         resolve(id)
       }
-      const menu = Menu.buildFromTemplate(
-        items.map((it) =>
-          it.separator
-            ? { type: 'separator' as const }
-            : { label: it.label, enabled: it.enabled !== false, accelerator: it.accel, registerAccelerator: false, click: () => pick(it.id) }
-        )
-      )
+      const menu = Menu.buildFromTemplate(menuTemplate(items, pick))
+      const where = keyAt && Date.now() < keyAt.until ? { x: keyAt.x, y: keyAt.y } : {}
+      keyAt = null
       // `callback` can run before `click`; give the click a moment to win.
-      menu.popup({ window: w ?? undefined, callback: () => setTimeout(() => pick(null), 50) })
+      menu.popup({ window: w ?? undefined, ...where, callback: () => setTimeout(() => pick(null), 50) })
     })
   })
   ipcMain.handle('git:refs', (_e, repo: string) => readRefs(repo))
@@ -514,6 +524,13 @@ function registerIpc(): void {
   ipcMain.handle('git:find', (_e, repo: string, query: string) => findInRepo(repo, query))
   ipcMain.handle('git:files', (_e, repo: string) => listFiles(repo))
   ipcMain.handle('git:last-touch', (_e, repo: string, path: string) => lastTouch(repo, path))
+  ipcMain.handle('git:compare', (_e, repo: string, hash: string) => readCompare(repo, hash))
+  ipcMain.handle('git:file-log', (_e, repo: string, path: string, rev?: string) => readFileLog(repo, path, rev))
+  ipcMain.handle('git:blame', (_e, repo: string, path: string, rev?: string) => readBlame(repo, path, rev))
+  ipcMain.on('repo:reveal-file', (_e, repo: string, path: string) => {
+    const full = typeof repo === 'string' && typeof path === 'string' ? insideRepo(repo, path) : null
+    if (full) shell.showItemInFolder(full)
+  })
   ipcMain.on('ui:attention', (_e, alert: TrayState['alert']) => {
     uiAlert = alert
     tray.update({ alert: trayAlert() })
