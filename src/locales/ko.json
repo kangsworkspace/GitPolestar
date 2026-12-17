@@ -148,6 +148,7 @@
   "cmd.reset.mixed": "변경은 작업 폴더에 남음",
   "cmd.reset.soft": "변경은 담긴 채 남음",
   "cmd.resetMerge.danger": "임시 보관은 남음",
+  "cmd.resetMerge.dangerStaged": "임시 보관은 남음 · 담은 변경은 사라짐",
   "cmd.resolve.label": "해결 · {path}",
   "cmd.resolveDelete.label": "삭제로 해결 · {path}",
   "cmd.restoreFile.danger": "파일 내용이 그때로 바뀜",

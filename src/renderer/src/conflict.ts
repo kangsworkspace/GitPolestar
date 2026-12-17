@@ -238,7 +238,7 @@ export function skipAction(c: ConflictState): WriteAction | null {
 
 export function abortAction(c: ConflictState): WriteAction {
   const op = seqOp(c.op)
-  return op ? { kind: 'seq', op, step: 'abort' } : { kind: 'reset-merge' }
+  return op ? { kind: 'seq', op, step: 'abort' } : { kind: 'reset-merge', ...(c.keep ? { keep: c.keep } : {}) }
 }
 
 /** Undo · ⌘Z · 「그만두기」 while stopped: the red confirm band. */

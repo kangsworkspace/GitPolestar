@@ -1,7 +1,7 @@
 // Stash · Pop: what the buttons do, and the stash items of every right-click menu (menus.ts shows them).
 import type { WriteAction } from '@shared/commands'
 import { t } from '@shared/i18n'
-import { filesName, nextName, stashParts, stashTitle } from '@shared/stash'
+import { filesName, needsAside, nextName, stashParts, stashTitle } from '@shared/stash'
 import type { ChangedFile, StashEntry, StatusFile } from '@shared/types'
 import { SEP, type Entry } from './menuKit'
 import { useStore, type Tab } from './store'
@@ -59,8 +59,7 @@ export function stashWorkItems(tab: Tab): Entry[] {
 /** Only these files: staged or not, new ones too. Files staged besides them stay staged. */
 export function stashFilesAction(tab: Tab, files: StatusFile[]): WriteAction {
   const paths = [...new Set(files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])))]
-  const others = (tab.status?.files ?? []).some((f) => !paths.includes(f.path) && f.kind !== 'untracked' && f.kind !== 'ignored' && f.x !== '.')
-  return { kind: 'stash-push', message: filesName([...new Set(files.map((f) => f.path))]), paths, ...(others ? { aside: true } : {}) }
+  return { kind: 'stash-push', message: filesName([...new Set(files.map((f) => f.path))]), paths, ...(needsAside(tab.status, paths) ? { aside: true } : {}) }
 }
 
 /** Files picked in the commit panel. */

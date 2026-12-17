@@ -722,6 +722,8 @@ export const useStore = create<State>((set, get) => {
       const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : []
       const r = await api().write(root, action)
       if (!r.ok) {
+        // The file had something to lose that `git status` here did not show: ask again, saying so.
+        if (action.kind === 'restore-file' && !action.dirty && r.failure?.kind === 'dirty') return get().run(root, { ...action, dirty: true })
         const band: Band =
           action.kind === 'pull' && r.failure?.kind === 'diverged' ? { k: 'diverged', result: r } : { k: 'fail', action, result: r }
         patchTab(root, null, { band })

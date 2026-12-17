@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Hub } from '../src/main/git/hub'
-import { readCommit, readDiff, readRefs } from '../src/main/git/repo'
-import { commandLines, type WriteAction } from '../src/shared/commands'
+import { readCommit, readDiff, readRefs, readStatus } from '../src/main/git/repo'
+import { commandFor, commandLines, type WriteAction } from '../src/shared/commands'
 import { formatCommand } from '../src/shared/gitParse'
-import { filesName, nextName, pushedDown, renamed, stashParts, stashTitle } from '../src/shared/stash'
+import { filesName, needsAside, nextName, pushedDown, renamed, stashParts, stashTitle } from '../src/shared/stash'
 import type { RepoState, StashEntry } from '../src/shared/types'
 import { cleanup, commit, git, repo, write } from './helpers/repo'
 
@@ -123,6 +123,24 @@ describe('stash some of it', () => {
     expect((await hub.write(r, { kind: 'stash-push', message: '', tracked: true })).ok).toBe(true)
     expect(status(r)).toEqual(['?? new.ts'])
     expect((await stashes(r)).map(stashTitle)).toEqual([expect.stringMatching(/^WIP on main: [0-9a-f]{7,} b1$/), expect.stringMatching(/^On main: |^WIP on main/)])
+  })
+
+  it('a staged rename · deletion: git alone would stash it, fail, and leave the files', async () => {
+    const r = three()
+    const { hub } = hubFor()
+    git(r, 'mv', 'a.ts', 'c.ts')
+    git(r, 'rm', '-q', 'b.ts')
+    const st = async () => { const x = await readStatus(r); return x.ok ? x.value : undefined }
+    const push = async (paths: string[]): Promise<WriteAction> => ({ kind: 'stash-push', message: 'x', paths, ...(needsAside(await st(), paths) ? { aside: true } : {}) })
+    expect((await hub.write(r, await push(['c.ts', 'a.ts']))).ok).toBe(true)
+    expect(status(r)).toEqual(['D  b.ts'])
+    expect((await hub.write(r, await push(['b.ts']))).ok).toBe(true)
+    expect(status(r)).toEqual([])
+    expect(await stashes(r)).toHaveLength(2)
+    // Nothing staged but the file itself: no need for it.
+    write(r, 'a.ts', 'x\n')
+    git(r, 'add', 'a.ts')
+    expect([needsAside(await st(), ['a.ts']), needsAside(await st(), ['b.ts'])]).toEqual([false, true])
   })
 
   it('a failure in the middle puts the staged state back', async () => {
@@ -314,6 +332,61 @@ describe('pop', () => {
     await hub.conflict(r)
     expect(left()).toEqual([{ ref: 'stash@{0}', hash }])
     expect(await stashes(r)).toHaveLength(1)
+  })
+
+  it('given up: what was staged before the pop is staged again, unstaged work stays', async () => {
+    const r = three()
+    const { hub } = hubFor()
+    write(r, 'a.ts', 'stashed\n')
+    await hub.write(r, { kind: 'stash-push', message: 'x' })
+    write(r, 'a.ts', 'committed\n')
+    git(r, 'commit', '-q', '-am', 'a2')
+    const head = git(r, 'rev-parse', 'HEAD')
+    write(r, 'b.ts', 'staged\n')
+    write(r, 'n.ts', 'new\n')
+    git(r, 'add', 'b.ts', 'n.ts')
+    write(r, 'n.ts', 'new\nmore\n')
+    write(r, 'README.md', 'unstaged\n')
+    const before = [status(r), git(r, 'diff'), git(r, 'diff', '--cached')]
+    for (const kind of ['stash-pop', 'stash-apply'] as const) {
+      expect((await hub.write(r, { kind, ref: 'stash@{0}' })).failure?.kind).toBe('conflict')
+      const keep = (await hub.conflict(r))?.keep
+      expect(keep?.head).toBe(head.trim())
+      expect((await hub.write(r, { kind: 'reset-merge', keep })).ok).toBe(true)
+      expect([status(r), git(r, 'diff'), git(r, 'diff', '--cached')]).toEqual(before)
+      expect(git(r, 'rev-parse', 'HEAD')).toBe(head)
+      expect(git(r, 'branch', '--show-current').trim()).toBe('main')
+      expect(await hub.conflict(r)).toBeNull()
+      expect(await stashes(r)).toHaveLength(1)
+    }
+    // HEAD moved in a terminal while it was stopped: never pull the branch back.
+    expect((await hub.write(r, { kind: 'stash-pop', ref: 'stash@{0}' })).ok).toBe(false)
+    const keep = (await hub.conflict(r))!.keep
+    const next = git(r, 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'outside').trim()
+    git(r, 'update-ref', 'HEAD', next)
+    expect((await hub.write(r, { kind: 'reset-merge', keep })).ok).toBe(false)
+    expect((await hub.conflict(r))!.keep).toBeUndefined()
+    expect(git(r, 'rev-parse', 'HEAD').trim()).toBe(next)
+    // Not known to the app (popped in a terminal): the question says the staged changes go.
+    expect(commandFor({ kind: 'reset-merge' }).danger).toContain('담은 변경은 사라짐')
+  })
+
+  it('an ignored file in the way: trying again never takes another stash instead', async () => {
+    const r = three()
+    const { hub } = hubFor()
+    write(r, 'a.ts', 'other\n')
+    await hub.write(r, { kind: 'stash-push', message: 'other' })
+    write(r, 'n.log', 'stashed\n')
+    await hub.write(r, { kind: 'stash-push', message: 'mine' })
+    write(r, '.git/info/exclude', 'n.log\n')
+    write(r, 'n.log', 'local\n')
+    const top = (await stashes(r))[0]
+    expect((await hub.write(r, { kind: 'stash-pop', ref: top.ref, hash: top.hash })).failure?.kind).toBe('dirty')
+    // 「임시 보관 후 다시」: there is nothing to stash, so nothing moved down.
+    expect((await hub.write(r, { kind: 'stash-push', message: 'aside' })).notice).toBeTruthy()
+    expect((await hub.write(r, { kind: 'stash-pop', ref: pushedDown(top.ref), hash: top.hash })).failure?.kind).toBe('dirty')
+    expect((await stashes(r)).map(stashTitle)).toEqual(['mine', 'other'])
+    expect(read(r, 'n.log')).toBe('local\n')
   })
 
   it('given up, or only applied: nothing to say', async () => {

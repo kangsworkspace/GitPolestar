@@ -1,7 +1,7 @@
 // The stash writes that take more than one git command, and finding a stash again by its hash.
-import { writeFile } from 'node:fs/promises'
+import { lstat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { commandFor, type WriteAction } from '../../shared/commands'
+import { commandFor, literal, type WriteAction } from '../../shared/commands'
 import { parseStashList, STASH_ARGS } from '../../shared/gitParse'
 import { storeLine } from '../../shared/stash'
 import { t } from '../../shared/i18n'
@@ -31,8 +31,28 @@ export async function locate(root: string, a: WriteAction): Promise<WriteAction 
   return found ? { ...a, ref: found.ref } : null
 }
 
+/** What is staged now, as a tree, or undefined when nothing is. A pop that is given up puts it back. */
+export async function stagedTree(root: string): Promise<string | undefined> {
+  if ((await runGit(root, ['diff', '--cached', '--quiet', 'HEAD', '--'], { quiet: true })).code !== 1) return undefined
+  const r = await runGit(root, ['write-tree'], { quiet: true })
+  return r.code === 0 ? r.stdout.trim() : undefined
+}
+
+/**
+ * Would writing this file lose something no commit has? Changes of its own — or a file git does not follow
+ * (an ignored one is in no status, so the window cannot know).
+ */
+export async function hasOwnContent(root: string, path: string): Promise<boolean> {
+  if (!(await lstat(join(root, path)).catch(() => null))) return false
+  const [st, known] = await Promise.all([
+    runGit(root, ['status', '--porcelain', '--untracked-files=all', '--', literal(path)], { quiet: true }),
+    runGit(root, ['ls-files', '--', literal(path)], { quiet: true })
+  ])
+  return st.code !== 0 || !!st.stdout.trim() || !known.stdout.trim()
+}
+
 export const isStashSteps = (a: WriteAction): boolean =>
-  a.kind === 'stash-rename' || a.kind === 'stash-file' || (a.kind === 'stash-push' && !!a.aside)
+  a.kind === 'stash-rename' || a.kind === 'stash-file' || (a.kind === 'stash-push' && !!a.aside) || (a.kind === 'reset-merge' && !!a.keep)
 
 /**
  * Run one of them (the same commands commandFor shows). Returns the command that failed, or the main
@@ -61,6 +81,22 @@ export async function runStashSteps(root: string, a: WriteAction, exec: Exec, di
       return last
     }
     return last
+  }
+
+  if (a.kind === 'reset-merge') {
+    const { pre = [], more = [] } = commandFor(a)
+    // HEAD moved since (a terminal): this would pull the branch back. Stop; nothing was touched.
+    const at = await runGit(root, ['rev-parse', '--verify', 'HEAD'], { quiet: true })
+    if (at.stdout.trim() !== a.keep?.head) return { ...at, code: 1, stderr: t('undo.off.headMoved', { now: at.stdout.slice(0, 7) }) }
+    // Nobody sees this commit, so it needs no name of the user's (there may be none).
+    const who = { NAME: 'stash', EMAIL: 'stash@localhost' }
+    const env = Object.fromEntries(Object.entries(who).flatMap(([k, v]) => [[`GIT_AUTHOR_${k}`, v], [`GIT_COMMITTER_${k}`, v]]))
+    const made = await runGit(root, pre[0], { write: true, env })
+    if (made.code !== 0) return made
+    const r = await exec(['reset', '--merge', made.stdout.trim()])
+    if (r.code !== 0) return r
+    const b = await exec(more[0])
+    return b.code === 0 ? r : b
   }
 
   // Some files while others are staged: git would stash those too (and they collide when it is popped

@@ -33,6 +33,8 @@ export interface ConflictState {
   key: string
   /** stash: the stash it came from, if the app knows */
   stashRef?: string
+  /** stash: what was staged before it, to put back on 「그만두기」 */
+  keep?: { head: string; tree: string }
   /** --skip exists for this op */
   canSkip: boolean
   /** --continue exists for this op (stash: no — resolving is the end) */

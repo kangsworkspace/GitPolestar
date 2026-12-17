@@ -56,7 +56,8 @@ export type WriteAction =
   | { kind: 'rebase'; onto: string; branch?: string }
   | { kind: 'seq'; op: SeqOp; step: 'continue' | 'skip' | 'abort'; message?: string; what?: string }
   /** stash pop / apply left conflicts: back to HEAD, the stash stays in the list */
-  | { kind: 'reset-merge' }
+  /** `keep`: what was staged before the pop (a tree on that HEAD) — it comes back; plain `--merge` would drop it */
+  | { kind: 'reset-merge'; keep?: { head: string; tree: string } }
   /** A whole file from one side (stage 2 = --ours, 3 = --theirs) */
   | { kind: 'checkout-side'; path: string; flag: '--ours' | '--theirs'; who: string }
   /** The merge view's result: written to the file, then `git add` */
@@ -244,14 +245,14 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     }
     case 'stage':
       needPaths(a.paths)
-      return { args: ['add', '-A', '--', ...a.paths], label: t('cmd.stage.label', { n: a.paths.length }), remote: false }
+      return { args: ['add', '-A', '--', ...a.paths.map(literal)], label: t('cmd.stage.label', { n: a.paths.length }), remote: false }
     case 'stage-all':
       return { args: ['add', '-A'], label: t('cmd.stageAll.label'), remote: false }
     case 'unstage':
       needPaths(a.paths)
       return a.unborn
-        ? { args: ['rm', '--cached', '-r', '-q', '--', ...a.paths], label: t('cmd.unstage.label', { n: a.paths.length }), remote: false }
-        : { args: ['restore', '--staged', '--', ...a.paths], label: t('cmd.unstage.label', { n: a.paths.length }), remote: false }
+        ? { args: ['rm', '--cached', '-r', '-q', '--', ...a.paths.map(literal)], label: t('cmd.unstage.label', { n: a.paths.length }), remote: false }
+        : { args: ['restore', '--staged', '--', ...a.paths.map(literal)], label: t('cmd.unstage.label', { n: a.paths.length }), remote: false }
     case 'unstage-all':
       return a.unborn
         ? { args: ['rm', '--cached', '-r', '-q', '--', '.'], label: t('cmd.unstageAll.label'), remote: false }
@@ -281,7 +282,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'discard':
       needPaths(a.paths)
       return {
-        args: ['restore', '--worktree', '--', ...a.paths],
+        args: ['restore', '--worktree', '--', ...a.paths.map(literal)],
         label: t('cmd.discard.files', { n: a.paths.length }),
         remote: false,
         severe: true,
@@ -290,7 +291,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'clean':
       needPaths(a.paths)
       return {
-        args: ['clean', '-f', '-q', '--', ...a.paths],
+        args: ['clean', '-f', '-q', '--', ...a.paths.map(literal)],
         label: t('cmd.clean.label', { n: a.paths.length }),
         remote: false,
         severe: true,
@@ -370,27 +371,30 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       }
     }
     case 'reset-merge':
+      if (a.keep) [a.keep.head, a.keep.tree].forEach(needHash)
       return {
-        args: ['reset', '--merge'],
+        // With `keep`: back to a commit that holds the staged work, then only HEAD goes where it was.
+        ...(a.keep ? { pre: [['commit-tree', a.keep.tree, '-p', a.keep.head, '-m', 'staged']], more: [['reset', '--soft', a.keep.head]] } : {}),
+        args: ['reset', '--merge', ...(a.keep ? [treeFile()] : [])],
         label: t('cmd.abort.label'),
         remote: false,
         severe: true,
-        danger: t('cmd.resetMerge.danger')
+        danger: t(a.keep ? 'cmd.resetMerge.danger' : 'cmd.resetMerge.dangerStaged')
       }
     case 'checkout-side':
       needPaths([a.path])
       return {
-        args: ['checkout', a.flag, '--', a.path],
+        args: ['checkout', a.flag, '--', literal(a.path)],
         label: t('cmd.takeSide.label', { who: a.who, path: a.path }),
         remote: false,
         danger: t('cmd.takeSide.danger')
       }
     case 'resolve-save':
       needPaths([a.path])
-      return { args: ['add', '--', a.path], label: t('cmd.resolve.label', { path: a.path }), remote: false }
+      return { args: ['add', '--', literal(a.path)], label: t('cmd.resolve.label', { path: a.path }), remote: false }
     case 'resolve-delete':
       needPaths([a.path])
-      return { args: ['rm', '-q', '--', a.path], label: t('cmd.resolveDelete.label', { path: a.path }), remote: false }
+      return { args: ['rm', '-q', '--', literal(a.path)], label: t('cmd.resolveDelete.label', { path: a.path }), remote: false }
     case 'rebase-i': {
       if (a.base !== null) needHash(a.base)
       const p = todoProblem(a.items)
@@ -456,7 +460,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needPaths([a.path])
       needPattern(a.pattern)
       return {
-        args: ['rm', '--cached', '-q', '--', a.path],
+        args: ['rm', '--cached', '-q', '--', literal(a.path)],
         label: t('cmd.untrack.label', { path: a.path }),
         remote: false,
         danger: t('cmd.untrack.danger', { pattern: a.pattern })
@@ -465,7 +469,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needPaths([a.path])
       needHash(a.hash)
       return {
-        args: ['restore', `--source=${a.hash}`, '--worktree', '--', a.path],
+        args: ['restore', `--source=${a.hash}`, '--worktree', '--', literal(a.path)],
         label: t('cmd.restoreFile.label', { path: a.path, hash: a.hash.slice(0, 7) }),
         remote: false,
         severe: a.dirty,
@@ -527,7 +531,7 @@ function needStash(ref: string): void {
 }
 
 /** A path as a pathspec that means that file only (`[id].ts` is a pattern to git). */
-function literal(p: string): string {
+export function literal(p: string): string {
   return /[*?[\\]/.test(p) || p.startsWith(':') ? `:(literal)${p}` : p
 }
 

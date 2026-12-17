@@ -29,6 +29,14 @@ export function nextName(head: { branch?: string; hash?: string } | undefined, s
   return `WIP on ${head?.branch ?? '(no branch)'}: ${[head?.hash?.slice(0, 7), subject].filter(Boolean).join(' ')}`
 }
 
+/**
+ * Must the staged state step aside while these files are stashed? When others are staged (git would take
+ * them too), and for a staged rename · deletion: git no longer knows the old name, stashes, then fails.
+ */
+export function needsAside(st: WorkStatus | undefined, paths: string[]): boolean {
+  return (st?.files ?? []).some((f) => f.kind !== 'untracked' && f.kind !== 'ignored' && f.x !== '.' && (!paths.includes(f.path) || !!f.from || f.x === 'D'))
+}
+
 export interface StashParts {
   files: number
   untracked: number

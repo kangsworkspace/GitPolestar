@@ -12,7 +12,7 @@ import { Queues } from './queue'
 import { newCommandId, report, runGit } from './runGit'
 import { RepoWatcher, type WatchOptions } from './watch'
 import { isNeutral, readAfter, readBefore, readHead, stillValid, undoFor, undoView, type HeadState, type UndoSlot } from './undo'
-import { isStashSteps, locate, readStashes, runStashSteps } from './stash'
+import { hasOwnContent, isStashSteps, locate, readStashes, runStashSteps, stagedTree } from './stash'
 import { messageFile, readConflictState, readMergeDoc, writeWorkFile } from './conflict'
 import { addIgnore } from './ignore'
 import { buildTodo, rewords, shQuote } from '../../shared/rebase'
@@ -60,6 +60,8 @@ interface Session {
   /** That pop's stash: git keeps it on a conflict, so it is offered for dropping once they are resolved */
   popped?: string
   stashLeft?: RepoState['stashLeft']
+  /** A stash pop / apply stopped on conflicts: what was staged before it */
+  keep?: ConflictState['keep']
   /** An app operation stopped on conflicts: HEAD before it, to undo it once it is finished */
   pending?: { before: HeadState; label: string }
   /** Last fetch (app or automatic) or when the tab opened — auto-fetch counts from here */
@@ -208,6 +210,7 @@ export class Hub {
       const stash = !!s.stashHint
       s.stashHint = undefined
       s.popped = undefined
+      s.keep = undefined
       s.pending = undefined
       // Resolved, not given up in a terminal: then nothing of the stash would be in the folder.
       if (popped && (await runGit(root, ['diff', '--quiet', 'HEAD'], { quiet: true })).code === 1) {
@@ -221,7 +224,9 @@ export class Hub {
       s.undo = conflictUndo()
       this.emitState(root)
     }
-    return c
+    // HEAD moved meanwhile: what was staged belongs to the old one.
+    if (s.keep && c && !c.key.startsWith(`stash:${s.keep.head}:`)) s.keep = undefined
+    return c && s.keep ? { ...c, keep: s.keep } : c
   }
 
   /** The 3-way document of one conflicted file. */
@@ -313,6 +318,10 @@ export class Hub {
         action = there
         spec = commandFor(action)
       }
+      if (action.kind === 'restore-file' && !action.dirty && (await hasOwnContent(root, action.path))) {
+        // Asked as if nothing were lost: the window asks again, with the strong warning.
+        return { ok: false, args: spec.args, code: null, ms: 0, stdout: '', stderr: '', failure: { kind: 'dirty', title: t('cmd.restoreFile.dirty') } }
+      }
       const abort = new AbortController()
       s.abort = abort
       s.slow = false
@@ -325,6 +334,7 @@ export class Hub {
       const track = !opt.undoing && !isNeutral(action)
       try {
         const before = track ? await readBefore(root, action) : null
+        const staged = action.kind === 'stash-pop' || action.kind === 'stash-apply' ? await stagedTree(root) : undefined
         if (action.kind === 'commit' && args.includes('-F')) {
           dir = await mkdtemp(join(tmpdir(), 'tail-msg-'))
           const file = join(dir, 'COMMIT_EDITMSG')
@@ -423,7 +433,7 @@ export class Hub {
             s.undoFrom = { slot: next, again: () => undoFor(action, before, after) }
           }
         }
-        if (!opt.undoing) await this.afterConflictWrite(root, action, res, before)
+        if (!opt.undoing) await this.afterConflictWrite(root, action, res, before, staged)
         return res
       } finally {
         if (dir) await rm(dir, { recursive: true, force: true })
@@ -448,7 +458,7 @@ export class Hub {
    * stopped, Undo is 「그만두기」. When --continue finishes the operation, Undo goes back to that HEAD
    * with `reset --keep` (for a merge started in a terminal: ORIG_HEAD, which git set to the same).
    */
-  private async afterConflictWrite(root: string, action: WriteAction, res: WriteResult, before: HeadState | null): Promise<void> {
+  private async afterConflictWrite(root: string, action: WriteAction, res: WriteResult, before: HeadState | null, staged?: string): Promise<void> {
     const s = this.session(root)
     if (!STOPPERS.has(action.kind) && action.kind !== 'reset-merge') return
     // The rebase todo / messages are needed only while a rebase is under way.
@@ -457,6 +467,7 @@ export class Hub {
       // A rebase -i also stops without a conflict (an `exec` amend refused by a hook): same stop.
       const stopped = res.failure?.kind === 'conflict' || (action.kind === 'rebase-i' && !!(await readConflictState(root)))
       if (!stopped) return
+      if (action.kind === 'stash-pop' || action.kind === 'stash-apply') s.keep = staged && before?.head ? { head: before.head, tree: staged } : undefined
       if (action.kind === 'stash-pop') {
         s.stashHint = action.ref ?? 'stash@{0}'
         s.popped = (await readStashes(root)).find((x) => x.ref === s.stashHint)?.hash
@@ -475,6 +486,7 @@ export class Hub {
       s.pending = undefined
       s.stashHint = undefined
       s.popped = undefined
+      s.keep = undefined
       s.undo = { off: t('undo.off.aborted') }
       return
     }

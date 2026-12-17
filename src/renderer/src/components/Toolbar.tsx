@@ -120,7 +120,7 @@ export function tools(tab: Tab): Tool[] {
       icon: 'pop',
       key: '⌥⌘P',
       accel: 'Alt+CmdOrCtrl+P',
-      action: stashes.length ? { kind: 'stash-pop' } : null,
+      action: stashes[0] ? { kind: 'stash-pop', ref: stashes[0].ref, hash: stashes[0].hash } : null,
       fallback: ['stash', 'pop'],
       about: stashes[0] && stashTitle(stashes[0]),
       off: !stashes.length ? t('toolbar.noStash') : stashParts(st).unmerged ? t('undo.off.conflict') : undefined

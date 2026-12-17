@@ -148,6 +148,7 @@
   "cmd.reset.mixed": "Changes stay in the working tree",
   "cmd.reset.soft": "Changes stay staged",
   "cmd.resetMerge.danger": "The stash is kept",
+  "cmd.resetMerge.dangerStaged": "The stash is kept · staged changes will be lost",
   "cmd.resolve.label": "resolve · {path}",
   "cmd.resolveDelete.label": "resolve by deleting · {path}",
   "cmd.restoreFile.danger": "The file goes back to what it was then",
