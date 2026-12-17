@@ -55,7 +55,7 @@ describe('the frame', () => {
 
 const ref = (full: string, upstream?: string) => {
   const kind = full.startsWith('refs/heads/') ? 'local' : full.startsWith('refs/remotes/') ? 'remote' : 'tag'
-  return { full, name: full.replace(/^refs\/(heads|remotes|tags)\//, ''), kind, target: 'x', upstream } as RefList['refs'][number]
+  return { full, name: full.replace(/^refs\/(heads|remotes|tags)\//, ''), kind, target: 'x', upstream, upstreamRemote: upstream && 'origin' } as RefList['refs'][number]
 }
 const list: RefList = {
   head: { detached: false, branch: 'main', hash: 'x' },
@@ -67,6 +67,11 @@ describe('숨기기 · 이것만 보기', () => {
     expect(withTwin(list.refs, 'refs/heads/a')).toEqual(['refs/heads/a', 'refs/remotes/origin/a'])
     expect(withTwin(list.refs, 'refs/heads/b')).toEqual(['refs/heads/b'])
     expect(withTwin(list.refs, 'refs/tags/v1')).toEqual(['refs/tags/v1'])
+  })
+
+  it('login following origin/feature/login is not the twin of origin/login', () => {
+    const refs = [ref('refs/heads/login', 'origin/feature/login'), ref('refs/remotes/origin/feature/login'), ref('refs/remotes/origin/login')]
+    expect(withTwin(refs, 'refs/heads/login')).toEqual(['refs/heads/login'])
   })
 
   it('hiding and showing; nothing hidden = no setting at all', () => {

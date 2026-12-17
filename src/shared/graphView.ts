@@ -32,7 +32,7 @@ export function dropHidden(commits: Commit[], v: GraphView | undefined): Commit[
 /** A local branch and the remote one it follows under the same name are one label: they go together. */
 export function withTwin(refs: readonly BranchRef[], full: string): string[] {
   const r = refs.find((x) => x.full === full)
-  if (r?.kind !== 'local' || !r.upstream || !r.upstream.endsWith(`/${r.name}`)) return [full]
+  if (r?.kind !== 'local' || !r.upstream || r.upstream !== `${r.upstreamRemote}/${r.name}`) return [full]
   const up = refs.find((x) => x.kind === 'remote' && x.name === r.upstream)
   return up ? [full, up.full] : [full]
 }
