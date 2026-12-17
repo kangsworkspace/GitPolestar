@@ -51,6 +51,8 @@ const LOGIN_PART = /\bhttps?:\/\/[^\s/@]+@/gi
 const PHONE = /(?<![\d.])(\+82[ -]?)?0?1[016789][- .]\d{3,4}[- .]\d{4}(?!\d)|(?<![\d.\w])01[016789]\d{7,8}(?![\d\w])/
 const HOME = /\/(?:Users|home)\/(?!Shared\b|you\b|me\b|runner\b|name\b)[A-Za-z0-9._-]+/
 const HOST = /\b[\w-]*(MacBook|iMac|Mac-?mini|Mac-?Studio)[\w-]*\.local\b|\b[\w-]+-Mac(Book)?\b/i
+/** The file name electron-updater asks for: not a Mac's name. */
+const UPDATE_FILE = /\blatest-ma[c]\.yml\b/g
 
 const entropy = (s) => {
   const n = {}
@@ -81,7 +83,7 @@ export function scanLine(line, words, file = '') {
   if ((line.replace(LOGIN_PART, '').match(EMAIL) ?? []).some((m) => !EMAIL_OK.test(m))) out.push('email')
   if (PHONE.test(line)) out.push('phone')
   if (HOME.test(line)) out.push('home-path')
-  if (HOST.test(line)) out.push('host-name')
+  if (HOST.test(line.replace(UPDATE_FILE, ''))) out.push('host-name')
   const text = (file === 'README.md' ? line.replace(REPO_URL, '') : line).normalize('NFC')
   if (words.some((w) => w.test(text))) out.push('forbidden-word')
   return [...new Set(out)]
