@@ -9,9 +9,9 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build && electron-builder --mac --dir",
+    "build": "electron-vite build && electron-builder --config scripts/builder-config.cjs --mac --dir",
     "build:js": "electron-vite build",
-    "dist": "electron-vite build && electron-builder --mac dmg",
+    "dist": "electron-vite build && electron-builder --config scripts/builder-config.cjs --mac dmg",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc -p tsconfig.test.json",
     "test": "vitest run",

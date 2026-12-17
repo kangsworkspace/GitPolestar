@@ -10,15 +10,27 @@ files:
 extraResources:
   - from: build/tray
     to: tray
+  # The Korean line of the 「control Terminal」 prompt (English: extendInfo below).
+  - from: build/info/ko.lproj
+    to: ko.lproj
 asar: true
 mac:
   target: dir
   category: public.app-category.developer-tools
-  # Ad-hoc signature: no Apple Developer account yet, so no Developer ID and no notarization.
+  # Default = ad-hoc signature. scripts/builder-config.cjs turns on Developer ID + hardened runtime
+  # + notarization when CSC_NAME is set (release: scripts/release.sh).
   # `identity: null` left the bundle seal broken, and a downloaded copy was refused as "damaged".
   identity: "-"
   # An ad-hoc app has no Team ID: with the hardened runtime on, it could not load Electron Framework.
   hardenedRuntime: false
+  # Without this, APPLE_* left in the shell would send an ad-hoc app to Apple.
+  notarize: false
+  # allow-jit = V8 · apple-events = a terminal editor opened with osascript (src/main/editor.ts).
+  # Helpers get allow-jit only. The electron-builder template is looser: both files are named here.
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.inherit.plist
+  extendInfo:
+    NSAppleEventsUsageDescription: Open your editor in Terminal
   darkModeSupport: true
   icon: build/icon.icns
 dmg:

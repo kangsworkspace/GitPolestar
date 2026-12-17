@@ -9,7 +9,8 @@ npm run dev          # 개발 창
 npm test             # Vitest — out/ 이 있으면 Playwright 로 앱도 돌린다 (TAIL_E2E=0 이면 건너뜀)
 npm run typecheck
 npm run build        # release/mac-arm64/GitPolestar.app (임시 서명)
-npm run dist         # .dmg
+npm run dist         # .dmg (임시 서명)
+scripts/release.sh   # .dmg — Developer ID 서명 · 공증 (아래 「서명 · 공증」)
 npm run check:public # 공개하면 안 되는 것이 들어갔는지
 ```
 
@@ -120,6 +121,23 @@ git 이 2.38 보다 낮으면 「양쪽이 같은 파일을 고쳤나」로 대�
 - 문구를 값으로 견주지 않는다. 갈래는 `kind` · `code` 같은 표식으로 나눈다.
 - 고른 문구를 한꺼번에 넣기: `node scripts/apply-copy.mjs <picked.json>` (`{ "키": "문구" }`). 시험이나 문서가 옛 문구를 쓰고 있으면 목록으로 알려 준다.
 - 영어 화면에 한국어가 남았는지: `TAIL_LANG=en scripts/smoke.sh <폴더>` → `hangul.txt` 가 비어 있어야 한다.
+
+## 서명 · 공증
+
+`CSC_NAME` 이 없으면 `npm run build` · `dist` 는 임시 서명이고 Apple 에 아무것도 보내지 않는다. 있으면 `scripts/builder-config.cjs` 가 Developer ID · hardened runtime · 공증으로 바꾼다.
+
+내보낼 때는 `scripts/release.sh` 한 줄 — 앱 서명 · 공증 · 공증표 → `.dmg` 서명 · 공증 · 공증표 → `codesign` · `spctl` 확인. `--check` 는 인증서와 공증 로그인만 본다(빌드 · 전송 없음).
+
+값은 환경 변수나 저장소 밖 `~/.config/gitpolestar/release.env`(권한 600, `이름=값`)에서 읽는다.
+
+| 이름 | 뜻 |
+|---|---|
+| `CSC_NAME` | 키체인의 Developer ID Application 인증서 — 이름 · 팀 ID · SHA-1 중 하나 |
+| `APPLE_KEYCHAIN_PROFILE` | 공증 로그인 ① `xcrun notarytool store-credentials` 로 저장한 이름 |
+| `APPLE_API_KEY` · `APPLE_API_KEY_ID` · `APPLE_API_ISSUER` | ② App Store Connect API 키(`.p8` 파일 경로) |
+| `APPLE_ID` · `APPLE_APP_SPECIFIC_PASSWORD` · `APPLE_TEAM_ID` | ③ Apple ID + 앱 암호 |
+
+①②③ 중 하나만. entitlements 는 둘뿐이다 — `allow-jit`(V8)과, 앱 본체에만 `automation.apple-events`(터미널 편집기를 `osascript` 로 연다. 빠지면 hardened runtime 에서 묻지도 않고 거절된다).
 
 ## 움직임
 
