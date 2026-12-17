@@ -156,6 +156,8 @@ export interface RefList {
   refs: BranchRef[]
   /** `git remote` names */
   remotes?: string[]
+  /** Remote → its default branch, where git knows it (origin/HEAD) */
+  defaults?: Record<string, string>
   stashes?: StashEntry[]
 }
 

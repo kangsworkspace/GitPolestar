@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { blocks, inlines } from '../src/shared/md'
 import { formatCommand } from '../src/shared/gitParse'
 import {
-  allChecks, filterPrs, headName, parseChecks, parsePrList, parsePrRules, parsePrView, prActArgs, prByBranch, prCreateArgs, prNumber, prPair, prTone, templatePaths, unpushed
+  allChecks, dropRemote, filterPrs, headName, parseChecks, parsePrList, parsePrRules, parsePrView, prActArgs, prByBranch, prCreateArgs, prNumber, prPair, prTone, suggestBase, templatePaths, unpushed
 } from '../src/shared/pr'
 import { actPr, readPr, readPrChoices, readPrDiff, readPrRules } from '../src/main/prView'
 import { createPr } from '../src/main/gh'
@@ -17,6 +17,30 @@ import { fakeGh, type FakeGh } from './helpers/fakeGh'
 const pr = (x: object) => ({ number: 1, title: 'a', headRefName: 'x', baseRefName: 'main', url: 'u', ...x })
 const one = (x: object) => parsePrList(JSON.stringify([pr(x)]))[0]
 const draft = { title: 'a', body: 'b', base: 'main', head: 'x', draft: false }
+
+describe('which base · which remote', () => {
+  const r = (name: string, target = 'x') => ({ kind: 'remote', name, target })
+
+  it('the default branch of the repository comes before a branch that is called main', () => {
+    const refs = { remotes: ['origin'], refs: [r('origin/main'), r('origin/develop'), r('origin/feature/a')] }
+    expect(suggestBase({ ...refs, defaults: { origin: 'develop' } }, 'feature/a')).toBe('develop')
+    expect(suggestBase(refs, 'feature/a')).toBe('main')
+    // Not into itself, and not into one that is gone.
+    expect(suggestBase({ ...refs, defaults: { origin: 'develop' } }, 'develop')).toBe('main')
+    expect(suggestBase({ ...refs, defaults: { origin: 'old' } }, 'feature/a')).toBe('main')
+    // A fork beside the repository: gh makes the PR in upstream.
+    expect(suggestBase({ remotes: ['origin', 'upstream'], refs: [...refs.refs, r('upstream/develop')], defaults: { origin: 'main', upstream: 'develop' } }, 'feature/a')).toBe('develop')
+    expect(suggestBase(undefined, 'a')).toBe('')
+  })
+
+  it('a merged branch is deleted only where the PR is; not sure = not offered', () => {
+    const p = { head: 'fix', headOid: 'new' }
+    expect(dropRemote({ remotes: ['origin'], refs: [r('origin/fix', 'old')] }, p)).toBe('origin')
+    expect(dropRemote({ remotes: ['origin', 'upstream'], refs: [r('origin/fix', 'old'), r('upstream/fix', 'new')] }, p)).toBe('upstream')
+    expect(dropRemote({ remotes: ['origin', 'upstream'], refs: [r('origin/fix', 'new'), r('upstream/fix', 'new')] }, p)).toBeUndefined()
+    expect(dropRemote({ remotes: ['origin'], refs: [r('origin/feature/fix')] }, p)).toBeUndefined()
+  })
+})
 
 describe('reading the list', () => {
   it('checks: the later run of the same name counts; failed beats running beats passed', () => {

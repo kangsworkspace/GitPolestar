@@ -471,6 +471,22 @@ export function bareName(remotes: string[], name: string): string {
   return r ? name.slice(r.length + 1) : name
 }
 
+type Refs = { remotes?: string[]; defaults?: Record<string, string>; refs: { kind: string; name: string; target: string }[] }
+
+/** Base branch to suggest: the default branch of the remote gh looks at first, else main · master · develop. */
+export function suggestBase(refs: Refs | undefined, head: string): string {
+  const names = (refs?.refs ?? []).filter((r) => r.kind === 'remote').map((r) => bareName(refs?.remotes ?? [], r.name)).filter((n) => n !== 'HEAD' && n !== head)
+  const own = ['upstream', 'github', 'origin', ...(refs?.remotes ?? [])].map((r) => refs?.defaults?.[r]).find((x) => !!x)
+  return [own, 'main', 'master', 'develop'].find((n) => !!n && names.includes(n)) ?? names[0] ?? ''
+}
+
+/** The remote a merged PR's branch is deleted from. On several (a fork beside it): only the one that has the PR's commit. */
+export function dropRemote(refs: Refs | undefined, p: { head: string; headOid?: string }): string | undefined {
+  const on = (refs?.remotes ?? []).flatMap((r) => (refs?.refs ?? []).filter((x) => x.kind === 'remote' && x.name === `${r}/${p.head}`).map((x) => ({ r, at: x.target })))
+  const sure = on.length > 1 ? on.filter((x) => x.at === p.headOid) : on
+  return sure.length === 1 ? sure[0].r : undefined
+}
+
 /** A label dropped on another: a PR from the one to the other. The target must be on the remote. */
 export function prPair(src: { kind: string; name: string }, dst: { kind: string; name: string }, refs: { remotes?: string[]; refs: { kind: string; name: string }[] } | undefined): PrPair | null {
   const ok = (k: string) => k === 'local' || k === 'remote'

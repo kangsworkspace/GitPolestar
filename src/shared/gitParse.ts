@@ -107,7 +107,8 @@ export const REF_FORMAT = [
   '%(*objectname)',
   '%(upstream:short)',
   '%(upstream:track)',
-  '%(upstream:remotename)'
+  '%(upstream:remotename)',
+  '%(symref)'
 ].join('%1f')
 
 export const REFS_ARGS = [
@@ -284,11 +285,18 @@ function splitN(s: string, sep: string, n: number): string[] {
 
 export function parseRefs(stdout: string, headLine: string, headHash: string): RefList {
   const refs: BranchRef[] = []
+  const defaults: Record<string, string> = {}
   for (const line of stdout.split('\n')) {
     if (!line) continue
-    const [full, obj, peeled, upstream, track, upRemote] = line.split(FS)
+    const [full, obj, peeled, upstream, track, upRemote, symref] = line.split(FS)
     const { name, kind } = shortRefName(full)
-    if (kind === 'remote' && name.endsWith('/HEAD')) continue
+    if (kind === 'remote' && name.endsWith('/HEAD')) {
+      // origin/HEAD → refs/remotes/origin/develop
+      const remote = name.slice(0, -5)
+      const to = `refs/remotes/${remote}/`
+      if (symref?.startsWith(to)) defaults[remote] = symref.slice(to.length)
+      continue
+    }
     refs.push({
       full,
       name,
@@ -302,7 +310,8 @@ export function parseRefs(stdout: string, headLine: string, headHash: string): R
   const branch = headLine.trim().startsWith('refs/heads/') ? headLine.trim().slice(11) : undefined
   return {
     head: { detached: !branch, branch, hash: headHash.trim() || undefined },
-    refs
+    refs,
+    ...(Object.keys(defaults).length ? { defaults } : {})
   }
 }
 

@@ -6,7 +6,7 @@ import type { WriteAction } from '@shared/commands'
 import type { FileDiff } from '@shared/diff'
 import { t } from '@shared/i18n'
 import {
-  bareName, prByBranch, prNumber, unpushed, type GhState, type MergeHow, type PrAct, type PrChoices, type PrDetail, type PrDraft, type PrFilter,
+  bareName, dropRemote, prByBranch, prNumber, suggestBase, unpushed, type GhState, type MergeHow, type PrAct, type PrChoices, type PrDetail, type PrDraft, type PrFilter,
   type PrPair, type PrRules, type PullRequest
 } from '@shared/pr'
 import { pushRemote } from './actions'
@@ -284,8 +284,8 @@ export function remoteOf(tab: Tab | undefined, branch: string): string | undefin
 }
 
 /** 「원격 브랜치 지우기」 after a merge: not for a fork's branch, nor one that is not on a remote here. */
-export function dropAction(tab: Tab | undefined, p: PullRequest): WriteAction | null {
-  const remote = p.fork ? undefined : remoteOf(tab, p.head)
+export function dropAction(tab: Tab | undefined, p: PullRequest & { headOid?: string }): WriteAction | null {
+  const remote = p.fork ? undefined : dropRemote(tab?.refs, p)
   return remote ? { kind: 'push-delete', remote, branch: p.head } : null
 }
 
@@ -298,11 +298,9 @@ export function openCurrent(root: string): void {
   else usePr.getState().openForm(root)
 }
 
-/** Base branch to suggest: the branch it was made from is unknown, so the remote's main · master · develop. */
+/** Base branch to suggest: the branch it was made from is unknown, so the remote's default one. */
 export function defaultBase(root: string, head: string): string {
-  const refs = tabOf(root)?.refs
-  const names = (refs?.refs ?? []).filter((r) => r.kind === 'remote').map((r) => bareName(refs?.remotes ?? [], r.name)).filter((n) => n !== 'HEAD' && n !== head)
-  return ['main', 'master', 'develop'].find((n) => names.includes(n)) ?? names[0] ?? ''
+  return suggestBase(tabOf(root)?.refs, head)
 }
 
 /** PR of a branch name in the active tab (graph labels). Remote names lose their remote part. */
