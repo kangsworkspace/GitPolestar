@@ -247,6 +247,8 @@ export interface Settings {
   editor?: string
   /** 설정 › 일반 › 언어. Unset = the Mac's language */
   lang?: import('./i18n').Lang
+  /** 설정 › 일반 › 자동 업데이트. Unset = on */
+  autoUpdate?: boolean
   /** 확대 (⌘+ ⌘- ⌘0, 창 틀 12-15). Unset = 100% */
   zoom?: number
   /** 시작 화면 (12-14): finished or skipped. Unset = show it on the next start */
@@ -451,6 +453,11 @@ export interface TailApi {
   /** Finder: show the folder */
   reveal(path: string): void
   appVersion(): Promise<string>
+  update(): Promise<import('./update').UpdateState>
+  onUpdate(cb: (s: import('./update').UpdateState) => void): () => void
+  checkUpdate(): void
+  /** Quit, install the downloaded version, start again */
+  restartUpdate(): void
   /** 「GitPolestar 정보」 */
   about(): void
   /** The 단축키 sheet, made from the menu bar */

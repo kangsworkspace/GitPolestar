@@ -763,6 +763,10 @@ html[data-fx~='scan'] .app::after { content: ''; position: absolute; inset: 0; p
 .rsnote { font-size: var(--fs-xs); color: var(--mute); }
 .rsnote.er { color: var(--err); }
 
+/* 자동 업데이트 */
+.tbar .btn.upd { -webkit-app-region: no-drag; margin-right: var(--sp-2); }
+.rsupd { display: flex; align-items: center; gap: var(--sp-4); }
+
 /* 계정 (12-14): avatar · login code · gh 설치 · git name · email · 시작 화면 · 복제. Tokens only. */
 .av { flex: none; display: inline-grid; place-items: center; width: var(--h-control); height: var(--h-control); border-radius: 50%; overflow: hidden; background: var(--p3); color: var(--ink); border: var(--bw) solid var(--line); }
 .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
