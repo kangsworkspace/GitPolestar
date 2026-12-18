@@ -195,6 +195,9 @@ export interface PoleColors {
   rim: string
   /** The four short rays between the points */
   ray: string
+  /** 바뀐 파일 띠: the same blue as a strip, and what is written on it (4.5:1 or more) */
+  band: string
+  bandI: string
 }
 
 /**

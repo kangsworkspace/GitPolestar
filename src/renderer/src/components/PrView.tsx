@@ -11,6 +11,7 @@ import { checkoutPr, isHere } from '../prMenu'
 import { useStore, type Tab } from '../store'
 import { Band } from './Band'
 import { DiffView } from './DiffView'
+import { FilePath } from './FilePath'
 import { Icon } from './Icon'
 import { Md } from './Md'
 import { CheckMark } from './PrMarks'
@@ -372,15 +373,11 @@ function Files({ tab, v }: { tab: Tab; v: PrOpen }) {
       <ul className="fl">
         {v.files.map((x) => {
           const p = diffPath(x)
-          const cut = p.lastIndexOf('/') + 1
           return (
             <li key={p} className={p === path ? 'op on' : 'op'} title={p}>
               <button className="pvf" aria-current={p === path} onClick={() => st().setView(tab.root, { path: p })}>
                 <b className={`stl ${x.status}`}>{x.status}</b>
-                <span className="pth">
-                  {p.slice(0, cut)}
-                  <b>{p.slice(cut)}</b>
-                </span>
+                <FilePath path={p} />
                 <span className="fn mono">
                   {x.adds > 0 && <span className="ad">+{x.adds}</span>} {x.dels > 0 && <span className="de">−{x.dels}</span>}
                 </span>

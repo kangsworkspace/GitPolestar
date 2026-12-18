@@ -390,8 +390,15 @@ html[data-chip='dot'] .chip.tg { color: var(--warn); }
 .av { --c: var(--l1); width: calc(var(--icon) + var(--sp-1)); height: calc(var(--icon) + var(--sp-1)); border-radius: 50%; background: var(--c); color: var(--bg); font: 700 var(--fs-xs) / 1 var(--sans); font-style: normal; display: grid; place-items: center; flex: none; }
 .dsec { margin-top: var(--sp-2); padding-top: var(--sp-6); border-top: var(--bw) solid var(--line); letter-spacing: 0.02em; font-weight: 650; }
 .fl { font: var(--fs-sm) / 1.35 var(--sans); }
-.fl li { gap: var(--sp-4); padding: 0 var(--sp-4); }
-.fl .pth b { color: var(--ink); font-weight: 600; }
+.fl li { gap: var(--sp-4); padding: 0 var(--sp-4); min-height: calc(var(--h-file) + var(--sp-1)); }
+.fl li + li { margin-top: var(--sp-1); }
+.fl .pth b { color: var(--ink); font-weight: 700; }
+/* A path that gives way from the middle: the folders are cut at their end (…/), and when even a few letters of them
+   do not fit beside the name they go to a second line, which is not shown. The name is cut only when it is alone. */
+.fl .fp { display: flex; flex-wrap: wrap-reverse; align-content: flex-end; min-width: 0; height: 1.35em; overflow: hidden; white-space: pre; text-overflow: clip; }
+.fl .fp .pd { flex: 1 1 5ch; max-width: max-content; display: flex; }
+.fl .fp .pdt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fl .fp b { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .stl { width: calc(var(--icon) + var(--bw)); height: calc(var(--icon) + var(--bw)); display: grid; place-items: center; border-radius: var(--r-sm); font: 700 calc(var(--fs-xs) - var(--bw)) var(--mono); background: color-mix(in srgb, var(--ink2) 12%, transparent); }
 .stl.M, .stl.T { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 .stl.A, .stl.N, .stl.C { background: color-mix(in srgb, var(--ok) 16%, transparent); }
@@ -940,10 +947,10 @@ html[data-motion='on'] .wlin { animation: drop 0.25s ease-out; }
 /* ---------- 바뀐 파일 띠 · 접힌 왼쪽 영역 (12-16) ---------- */
 .rpane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .rpane > .detail { flex: 1 1 0; min-height: 0; }
-.wstrip { position: relative; flex: none; display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: calc(var(--h-control) + var(--sp-4)); padding: 0 var(--sp-8); border: 0; background: var(--acc); color: var(--accI); font: 650 var(--fs) var(--sans); text-align: left; white-space: nowrap; overflow: hidden; }
+.wstrip { position: relative; flex: none; display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: calc(var(--h-control) + var(--sp-4)); padding: 0 var(--sp-8); border: 0; background: var(--pole-band); color: var(--pole-bandI); font: 650 var(--fs) var(--sans); text-align: left; white-space: nowrap; overflow: hidden; }
 button.wstrip { cursor: pointer; }
-button.wstrip:hover { background: color-mix(in srgb, var(--acc) 88%, var(--ink)); }
-button.wstrip:focus-visible { outline: var(--bar) solid var(--accI); outline-offset: calc(var(--bar) * -2); }
+button.wstrip:hover { background: color-mix(in srgb, var(--pole-band) 88%, var(--ink)); }
+button.wstrip:focus-visible { outline: var(--bar) solid var(--pole-bandI); outline-offset: calc(var(--bar) * -2); }
 .wstrip > .ic, .wstrip > b, .wstrip .kinds { position: relative; }
 .wstrip .lead { fill: currentColor; }
 .wstrip .kinds { margin-left: auto; display: flex; gap: var(--sp-5); font: 650 var(--fs-xs) var(--mono); }

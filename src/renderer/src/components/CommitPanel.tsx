@@ -13,6 +13,7 @@ import { t } from '@shared/i18n'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { popup } from '../menuKit'
 import { stashAction, stashFileItems, stashNow, stashOff, stashWorkItems } from '../stash'
+import { FilePath } from './FilePath'
 import { Icon } from './Icon'
 import { tx } from './Term'
 
@@ -121,7 +122,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
               {...fileKeys(() => show(f, kind))}
             >
               <b className={`stl ${l === 'N' ? 'A' : l}`}>{l}</b>
-              <span className="pth">{f.from ? `${f.from} → ${f.path}` : f.path}</span>
+              <FilePath path={f.path} from={f.from} />
               {discard && <span className="specks" aria-hidden="true" />}
               {discard && (
                 <button

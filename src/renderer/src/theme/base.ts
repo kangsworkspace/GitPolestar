@@ -83,6 +83,8 @@ export function resolveLook(t: Theme): ThemeLook {
     halo2: dark ? 'rgba(220, 235, 255, 0.3)' : 'rgba(63, 140, 255, 0.18)',
     rim: dark ? 'rgba(255, 255, 255, 0.85)' : '#ffffff',
     ray: dark ? 'rgba(207, 230, 255, 0.8)' : 'rgba(47, 125, 246, 0.55)',
+    band: dark ? '#5aa9ff' : '#1c5fd6',
+    bandI: dark ? '#06142b' : '#ffffff',
     ...x.pole
   }
   const marks: GraphMarks = { head: 'polestar', tag: 'star', ...x.marks }

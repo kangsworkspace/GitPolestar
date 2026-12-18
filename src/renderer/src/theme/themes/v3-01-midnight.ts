@@ -47,6 +47,8 @@ export default paint({
     halo: 'rgba(220, 235, 255, 0.78)',
     halo2: 'rgba(220, 235, 255, 0.3)',
     rim: 'rgba(255, 255, 255, 0.85)',
-    ray: 'rgba(207, 230, 255, 0.8)'
+    ray: 'rgba(207, 230, 255, 0.8)',
+    band: '#5aa9ff',
+    bandI: '#06142b'
   }
 })
