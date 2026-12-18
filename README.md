@@ -105,7 +105,7 @@ merge · rebase 를 하기 전에 지금 브랜치와 다른 브랜치가 부딪
 
 ## 개인정보
 
-- 서버가 없다. 앱이 바깥과 주고받는 건 `git` · `gh` 가 하는 일과 GitHub 프로필 그림뿐이다(「gh 설치」를 누르면 Homebrew).
+- 서버가 없다. 앱이 바깥과 주고받는 건 `git` · `gh` 가 하는 일과 GitHub 프로필 그림, GitHub Releases 의 새 버전 확인뿐이다(새 버전 확인은 설정에서 끈다. 「gh 설치」를 누르면 Homebrew).
 - GitHub 토큰을 보거나 저장하지 않는다. 로그인은 `gh` 가 맡아 키체인에 둔다.
 - 명령 기록은 켜 있는 동안 메모리에만 있다. 원격 주소에 토큰이 들어 있으면 명령 줄 · 기록 · 실패 띠에서 `***` 로 가린다.
 - 앱이 파일로 남기는 건 설정(`~/Library/Application Support/GitPolestar/settings.json`) — 연 저장소 경로와 고른 값.

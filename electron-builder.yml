@@ -33,7 +33,9 @@ mac:
     NSAppleEventsUsageDescription: Open your editor in Terminal
   darkModeSupport: true
   icon: build/icon.icns
+  artifactName: GitPolestar-${version}-${arch}.${ext}
 dmg:
   title: GitPolestar
   artifactName: GitPolestar-${version}-${arch}.dmg
+  # The .dmg is for the first install only. release.sh signs it after this build, so a hash written here would be wrong.
   writeUpdateInfo: false

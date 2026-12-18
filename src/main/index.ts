@@ -24,6 +24,8 @@ import type { PrAct, PrDraft } from '../shared/pr'
 import type { PublishDraft } from '../shared/publish'
 import { menuTemplate } from './popup'
 import { insideRepo, openInEditor, pickEditor } from './editor'
+import { Updates } from './update'
+import { canUpdate, fakeEngine, loadEngine } from './updateEngine'
 import { writeWorkFile } from './git/conflict'
 import { hasMarkers } from '../shared/conflict'
 import { pushGap } from './git/pushGap'
@@ -66,6 +68,12 @@ const hub = new Hub(
     }
   },
   async (root) => (await loadSettings()).repos?.[root]
+)
+
+/** 자동 업데이트. Flow tests put a stand-in where the network would be. */
+const updates = new Updates(
+  process.env.TAIL_PROFILE_DIR && process.env.TAIL_FAKE_UPDATE ? async () => fakeEngine() : canUpdate() ? loadEngine : null,
+  (s) => win?.webContents.send('update:state', s)
 )
 
 function armAutoFetch(minutes: number): void {
@@ -420,6 +428,7 @@ function registerIpc(): void {
       armAutoFetch(s.autoFetchMinutes)
       void buildMenu()
     }
+    if ('autoUpdate' in patch) updates.setAuto(s.autoUpdate !== false)
     if ('motion' in patch) motionSetting = s.motion
     if ('lang' in patch) applyLang(s.lang)
     if ('recent' in patch) {
@@ -511,6 +520,10 @@ function registerIpc(): void {
     if (typeof path === 'string' && path.startsWith('/')) void shell.openPath(path)
   })
   ipcMain.handle('app:version', () => appVersion())
+  ipcMain.handle('update:get', () => updates.get())
+  ipcMain.on('update:check', () => void updates.check(true))
+  // Not in the middle of a git write: the button is off then too.
+  ipcMain.on('update:restart', () => busyRepos.size === 0 && updates.restart())
   ipcMain.on('app:about', () => app.showAboutPanel())
   ipcMain.handle('app:shortcuts', () => {
     const m = Menu.getApplicationMenu()
@@ -570,12 +583,14 @@ app.whenReady().then(async () => {
     syncTray()
     if (process.env.TAIL_PROFILE_DIR) (globalThis as { __tailTray?: AppTray }).__tailTray = tray
   }
+  updates.start(first.autoUpdate !== false)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow()
   })
 })
 
 app.on('before-quit', () => {
+  updates.stop()
   tray.destroy()
   void hub.closeAll()
 })

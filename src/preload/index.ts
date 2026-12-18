@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { CommandRecord, MenuAction, RepoState, TailApi } from '../shared/types'
 import type { LoginEvent } from '../shared/account'
 import type { Progress } from '../shared/gitErrors'
+import type { UpdateState } from '../shared/update'
 
 const api: TailApi = {
   pickRepo: () => ipcRenderer.invoke('repo:pick'),
@@ -94,6 +95,14 @@ const api: TailApi = {
   initHere: (dir) => ipcRenderer.invoke('repo:init-here', dir),
   reveal: (path) => ipcRenderer.send('repo:reveal', path),
   appVersion: () => ipcRenderer.invoke('app:version'),
+  update: () => ipcRenderer.invoke('update:get'),
+  onUpdate: (cb) => {
+    const h = (_e: unknown, s: UpdateState) => cb(s)
+    ipcRenderer.on('update:state', h)
+    return () => ipcRenderer.removeListener('update:state', h)
+  },
+  checkUpdate: () => ipcRenderer.send('update:check'),
+  restartUpdate: () => ipcRenderer.send('update:restart'),
   about: () => ipcRenderer.send('app:about'),
   shortcuts: () => ipcRenderer.invoke('app:shortcuts'),
   setZoom: (factor) => ipcRenderer.send('ui:zoom', factor),

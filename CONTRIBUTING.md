@@ -9,8 +9,8 @@ npm run dev          # 개발 창
 npm test             # Vitest — out/ 이 있으면 Playwright 로 앱도 돌린다 (TAIL_E2E=0 이면 건너뜀)
 npm run typecheck
 npm run build        # release/mac-arm64/GitPolestar.app (임시 서명)
-npm run dist         # .dmg (임시 서명)
-scripts/release.sh   # .dmg — Developer ID 서명 · 공증 (아래 「서명 · 공증」)
+npm run dist         # .dmg · .zip · latest-mac.yml (임시 서명)
+scripts/release.sh   # 릴리스 — 서명 · 공증 · GitHub 초안 (아래 「릴리스」)
 npm run check:public # 공개하면 안 되는 것이 들어갔는지
 ```
 
@@ -122,11 +122,31 @@ git 이 2.38 보다 낮으면 「양쪽이 같은 파일을 고쳤나」로 대�
 - 고른 문구를 한꺼번에 넣기: `node scripts/apply-copy.mjs <picked.json>` (`{ "키": "문구" }`). 시험이나 문서가 옛 문구를 쓰고 있으면 목록으로 알려 준다.
 - 영어 화면에 한국어가 남았는지: `TAIL_LANG=en scripts/smoke.sh <폴더>` → `hangul.txt` 가 비어 있어야 한다.
 
+## 릴리스
+
+`feature/*` → `develop` → 릴리스할 때만 `main`. `main` 의 커밋 하나가 릴리스 하나다.
+
+1. `develop` 에서 `package.json` 버전을 올리고, `develop` → `main` PR 을 합친다.
+2. `main` 을 받아 그 커밋에 태그 `v<버전>` 을 달고 태그를 올린다.
+3. `main` 에서 `scripts/release.sh` — 서명 · 공증 · 확인 뒤 `.dmg` · `.zip` · `.zip.blockmap` · `latest-mac.yml` 을 **초안**으로 올린다. 시험판은 `--prerelease`.
+4. GitHub 에서 초안을 보고 공개한다. 깔린 앱은 그때부터 새 버전을 본다(시험판은 보지 않는다).
+
+`main` 이 아니거나, 커밋하지 않은 변경이 있거나, `origin/main` · 태그와 어긋나면 서명 전에 멈춘다. 서명만 시험할 때는 `GITPOLESTAR_RELEASE_ALLOW_ANY_BRANCH=1` — 이때는 올리지 않는다. Actions 에는 비밀을 두지 않는다.
+
+## 자동 업데이트
+
+`electron-updater` 가 빌드한 복제본의 `origin` 저장소 릴리스를 본다(`scripts/builder-config.cjs` 가 앱에 적는다). 켜고 15초 뒤와 4시간마다, 끄는 곳은 설정 › 일반.
+
+- `src/shared/update.ts` 상태(순수) · `src/main/update.ts` 언제 볼지 · `src/main/updateEngine.ts` 받기.
+- 단추는 macOS 가 새 앱의 서명을 받아들인 뒤에만 나온다. 스스로 재시작하지 않는다.
+- Developer ID 로 서명한 빌드에서만 켜진다. 실패는 설정 폴더의 `update.log` 에만 남는다.
+- 흐름 시험은 `TAIL_FAKE_UPDATE=1` 로 서버 자리를 대신한다(`TAIL_PROFILE_DIR` 과 같이만).
+
 ## 서명 · 공증
 
 `CSC_NAME` 이 없으면 `npm run build` · `dist` 는 임시 서명이고 Apple 에 아무것도 보내지 않는다. 있으면 `scripts/builder-config.cjs` 가 Developer ID · hardened runtime · 공증으로 바꾼다.
 
-내보낼 때는 `scripts/release.sh` 한 줄 — 앱 서명 · 공증 · 공증표 → `.dmg` 서명 · 공증 · 공증표 → `codesign` · `spctl` 확인. `--check` 는 인증서와 공증 로그인만 본다(빌드 · 전송 없음).
+`scripts/release.sh` 의 순서 — 앱 서명 · 공증 · 공증표 → 업데이트 파일 확인 → `.dmg` 서명 · 공증 · 공증표 → `codesign` · `spctl` 확인 → 초안 올리기. `--check` 는 인증서와 공증 로그인만 본다(빌드 · 전송 없음).
 
 값은 환경 변수나 저장소 밖 `~/.config/gitpolestar/release.env`(권한 600, `이름=값`)에서 읽는다.
 
