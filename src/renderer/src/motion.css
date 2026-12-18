@@ -210,8 +210,8 @@ html[data-motion='on'] .dust svg { animation: dust-fly 0.7s cubic-bezier(0.2, 0.
    fades, and the star that is drawn in the row is born when it lands. Only drawn when motion is on. */
 .flight { position: absolute; top: 0; z-index: 2; pointer-events: none; }
 .flight svg { position: absolute; left: 0; top: 0; overflow: visible; }
-.flight .trail path { fill: none; stroke: var(--acc); stroke-width: var(--lw); stroke-linecap: round; opacity: 0; }
-.flight .fly { fill: var(--acc); offset-rotate: 0deg; offset-anchor: 50% 50%; }
+.flight .trail path { fill: none; stroke: var(--pole-mid); stroke-width: var(--lw); stroke-linecap: round; opacity: 0; }
+.flight .fly { fill: var(--pole-mid); stroke: var(--pole-rim); stroke-width: calc(var(--lw) * 0.5); stroke-linejoin: round; offset-rotate: 0deg; offset-anchor: 50% 50%; }
 html[data-motion='on'] .flight .fly { animation: pole-fly 0.55s cubic-bezier(0.5, 0, 0.25, 1) both; }
 html[data-motion='on'] .flight .trail path { stroke-dasharray: 1; animation: pole-trail 0.8s cubic-bezier(0.5, 0, 0.25, 1) both; }
 html[data-motion='on'] .row[data-landing] .pole { animation-delay: 0.48s; }
@@ -231,7 +231,7 @@ html[data-motion='on'] .row[data-born] .msg, html[data-motion='on'] .row[data-bo
 
 /* 결과 미리보기 (12-16): Commit · Push · Pull under the pointer. Not a motion — it stays while hovered,
    also with 줄이기; only its coming is eased. */
-.gcell .soonstar { fill: var(--acc); fill-opacity: 0.28; stroke: var(--acc); stroke-width: calc(var(--lw) * 0.6); stroke-dasharray: calc(var(--lw) * 1.2) calc(var(--lw) * 0.8); }
+.gcell .soonstar { fill: var(--pole-mid); fill-opacity: 0.28; stroke: var(--pole-mid); stroke-width: calc(var(--lw) * 0.6); stroke-dasharray: calc(var(--lw) * 1.2) calc(var(--lw) * 0.8); }
 .chip.soon.head { background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--accT); }
 .chip.soon { outline: var(--bw) dashed var(--mute); outline-offset: calc(var(--bw) * -1); }
 .chip.soon.head { outline-color: var(--acc); }
