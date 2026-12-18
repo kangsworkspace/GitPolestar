@@ -4,6 +4,7 @@
 
 import { plain, t } from './i18n'
 import { rebaseIArgs, summary, todoProblem, type TodoItem } from './rebase'
+import { STASH_REF, storeLine } from './stash'
 
 export type PullMode = 'ff-only' | 'merge' | 'rebase'
 /** keep = Undo's safe 「hard」: moves HEAD and files, refuses to overwrite local changes. */
@@ -21,10 +22,21 @@ export type WriteAction =
   | { kind: 'switch-detach'; hash: string }
   | { kind: 'branch-delete'; name: string; force: boolean }
   | { kind: 'branch-rename'; from: string; to: string }
-  | { kind: 'stash-push'; message: string }
-  | { kind: 'stash-pop'; ref?: string }
-  | { kind: 'stash-apply'; ref: string }
-  | { kind: 'stash-drop'; ref: string }
+  /**
+   * Everything, or only `paths`. `tracked` leaves new files where they are · `staged` takes what is
+   * staged and nothing else · `aside`: other files are staged, so they step aside meanwhile (git
+   * would put them into the stash too).
+   */
+  | { kind: 'stash-push'; message: string; paths?: string[]; staged?: boolean; tracked?: boolean; aside?: boolean }
+  /** `hash` = which stash is meant: stash@{n} moves when a terminal stashes in between (main/git/stash.ts) */
+  | { kind: 'stash-pop'; ref?: string; hash?: string }
+  | { kind: 'stash-apply'; ref: string; hash?: string }
+  | { kind: 'stash-drop'; ref: string; hash?: string; what?: string }
+  | { kind: 'stash-branch'; name: string; ref: string; hash?: string }
+  /** git can't rename one: it and the ones above are taken off and put back, so their order stays */
+  | { kind: 'stash-rename'; hash: string; message: string; above: { hash: string; message: string }[] }
+  /** One file of a stash; the stash stays. `at` = the commit that has it (ChangedFile.at) */
+  | { kind: 'stash-file'; hash: string; path: string; from?: string; at?: string }
   | { kind: 'stage'; paths: string[] }
   | { kind: 'stage-all' }
   | { kind: 'unstage'; paths: string[]; unborn: boolean }
@@ -44,7 +56,8 @@ export type WriteAction =
   | { kind: 'rebase'; onto: string; branch?: string }
   | { kind: 'seq'; op: SeqOp; step: 'continue' | 'skip' | 'abort'; message?: string; what?: string }
   /** stash pop / apply left conflicts: back to HEAD, the stash stays in the list */
-  | { kind: 'reset-merge' }
+  /** `keep`: what was staged before the pop (a tree on that HEAD) — it comes back; plain `--merge` would drop it */
+  | { kind: 'reset-merge'; keep?: { head: string; tree: string } }
   /** A whole file from one side (stage 2 = --ours, 3 = --theirs) */
   | { kind: 'checkout-side'; path: string; flag: '--ours' | '--theirs'; who: string }
   /** The merge view's result: written to the file, then `git add` */
@@ -52,6 +65,24 @@ export type WriteAction =
   | { kind: 'resolve-delete'; path: string }
   // M4b — interactive rebase: the app writes the todo (GIT_SEQUENCE_EDITOR), no editor opens
   | { kind: 'rebase-i'; base: string | null; branch?: string; items: TodoItem[]; pushed?: number; what?: string }
+  // 우클릭 메뉴 (12-16)
+  /** With a message it is an annotated tag */
+  | { kind: 'tag-create'; name: string; hash: string; message?: string }
+  | { kind: 'tag-delete'; name: string }
+  /** Undo of tag-delete: `hash` is the tag object itself, so an annotated tag comes back whole */
+  | { kind: 'tag-restore'; name: string; hash: string }
+  | { kind: 'tag-push'; remote: string; name: string }
+  | { kind: 'tag-push-delete'; remote: string; name: string }
+  /** Which remote branch a local one follows; null = none */
+  | { kind: 'upstream'; branch: string; to: string | null }
+  /** Pull for a branch that is not checked out: fast-forward only, no file is touched */
+  | { kind: 'pull-into'; remote: string; from: string; branch: string }
+  /** The line goes into the top .gitignore; git then says which line ignores `path` */
+  | { kind: 'ignore'; pattern: string; path: string }
+  /** Same, for a file git already follows: it also leaves the index (the file itself stays) */
+  | { kind: 'untrack'; pattern: string; path: string }
+  /** The file as it was in that commit. `dirty` = it has changes that would be lost */
+  | { kind: 'restore-file'; hash: string; path: string; dirty?: boolean }
 
 export type WriteKind = WriteAction['kind']
 export type SeqOp = 'merge' | 'rebase' | 'cherry-pick' | 'revert'
@@ -61,6 +92,8 @@ const SEQ_OPS: readonly SeqOp[] = ['merge', 'rebase', 'cherry-pick', 'revert']
 export const msgFile = (): string => t('cmd.file.message')
 /** Placeholder for the temporary patch file of a hunk / line stage. */
 export const patchFile = (): string => t('cmd.file.patch')
+/** Placeholder for the staged state a partial stash puts back (`git write-tree` says its hash). */
+export const treeFile = (): string => t('cmd.file.tree')
 
 /** A recorded argv shows the placeholder instead of the app's temp file (message · patch). */
 export function shownArg(a: string): string {
@@ -73,6 +106,9 @@ export const verbOf = (label: string): string => label.split(' · ')[0]
 
 export interface CommandSpec {
   args: string[]
+  /** Commands around `args`, for the few writes that take more than one (main/git/stash.ts runs them) */
+  pre?: string[][]
+  more?: string[][]
   /** Short label for the progress band, e.g. 「push · origin/main」 */
   label: string
   /** Talks to a remote: gets --progress, may hit authentication */
@@ -159,12 +195,18 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needBranch(a.from)
       needBranch(a.to)
       return { args: ['branch', '-m', a.from, a.to], label: t('cmd.rename.label', { from: a.from, to: a.to }), remote: false }
-    case 'stash-push':
+    case 'stash-push': {
+      if (a.paths) needPaths(a.paths)
+      const only = a.paths ? ['--', ...a.paths.map(literal)] : []
       return {
-        args: ['stash', 'push', '-u', ...(a.message.trim() ? ['-m', a.message.trim()] : [])],
-        label: t('cmd.op.stash'),
-        remote: false
+        args: ['stash', 'push', ...(a.staged ? ['--staged'] : a.tracked ? [] : ['-u']), ...(a.message.trim() ? ['-m', a.message.trim()] : []), ...only],
+        label: `${t('cmd.op.stash')}${a.paths ? ` · ${fileWord(a.paths)}` : ''}`,
+        remote: false,
+        ...(a.aside && a.paths
+          ? { pre: [['write-tree'], ['restore', '--staged', '--', ':/']], more: [['read-tree', treeFile()], ['reset', '-q', ...only]] }
+          : {})
       }
+    }
     case 'stash-pop':
       if (a.ref !== undefined) needStash(a.ref)
       return { args: ['stash', 'pop', ...(a.ref ? [a.ref] : [])], label: `${t('cmd.op.pop')}${a.ref ? ` · ${a.ref}` : ''}`, remote: false }
@@ -177,18 +219,40 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
         args: ['stash', 'drop', a.ref],
         label: t('cmd.stashDrop.label', { ref: a.ref }),
         remote: false,
-        danger: t('cmd.stashDrop.danger')
+        danger: a.what || a.ref
       }
+    case 'stash-branch':
+      needBranch(a.name)
+      needStash(a.ref)
+      return { args: ['stash', 'branch', a.name, a.ref], label: t('cmd.branchCreate.label', { name: a.name }), remote: false }
+    case 'stash-rename': {
+      if (!a.message.trim()) throw new Error(t('err.noName'))
+      const all = [...a.above, { hash: a.hash, message: a.message.trim() }]
+      all.forEach((x) => needHash(x.hash))
+      const [args, ...more] = [...all.map(() => ['stash', 'drop', 'stash@{0}']), ...all.reverse().map(storeLine)]
+      return { args, more, label: t('cmd.stashRename.label'), remote: false }
+    }
+    case 'stash-file': {
+      needHash(a.at ?? a.hash)
+      needPaths([a.path])
+      const files = [...(a.from ? [a.from] : []), a.path].map(literal)
+      return {
+        pre: [['show', '--format=', '--binary', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '--diff-merges=first-parent', a.at ?? a.hash, '--', ...files]],
+        args: ['apply', '--whitespace=nowarn', patch],
+        label: `${t('cmd.op.apply')} · ${a.path}`,
+        remote: false
+      }
+    }
     case 'stage':
       needPaths(a.paths)
-      return { args: ['add', '-A', '--', ...a.paths], label: t('cmd.stage.label', { n: a.paths.length }), remote: false }
+      return { args: ['add', '-A', '--', ...a.paths.map(literal)], label: t('cmd.stage.label', { n: a.paths.length }), remote: false }
     case 'stage-all':
       return { args: ['add', '-A'], label: t('cmd.stageAll.label'), remote: false }
     case 'unstage':
       needPaths(a.paths)
       return a.unborn
-        ? { args: ['rm', '--cached', '-r', '-q', '--', ...a.paths], label: t('cmd.unstage.label', { n: a.paths.length }), remote: false }
-        : { args: ['restore', '--staged', '--', ...a.paths], label: t('cmd.unstage.label', { n: a.paths.length }), remote: false }
+        ? { args: ['rm', '--cached', '-r', '-q', '--', ...a.paths.map(literal)], label: t('cmd.unstage.label', { n: a.paths.length }), remote: false }
+        : { args: ['restore', '--staged', '--', ...a.paths.map(literal)], label: t('cmd.unstage.label', { n: a.paths.length }), remote: false }
     case 'unstage-all':
       return a.unborn
         ? { args: ['rm', '--cached', '-r', '-q', '--', '.'], label: t('cmd.unstageAll.label'), remote: false }
@@ -218,7 +282,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'discard':
       needPaths(a.paths)
       return {
-        args: ['restore', '--worktree', '--', ...a.paths],
+        args: ['restore', '--worktree', '--', ...a.paths.map(literal)],
         label: t('cmd.discard.files', { n: a.paths.length }),
         remote: false,
         severe: true,
@@ -227,7 +291,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'clean':
       needPaths(a.paths)
       return {
-        args: ['clean', '-f', '-q', '--', ...a.paths],
+        args: ['clean', '-f', '-q', '--', ...a.paths.map(literal)],
         label: t('cmd.clean.label', { n: a.paths.length }),
         remote: false,
         severe: true,
@@ -268,7 +332,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       return { args: ['branch', a.name, a.hash], label: t('cmd.branchRestore.label', { name: a.name }), remote: false }
     case 'stash-store':
       needHash(a.hash)
-      return { args: ['stash', 'store', '-m', a.message, a.hash], label: t('cmd.stashStore.label'), remote: false }
+      return { args: storeLine(a), label: t('cmd.stashStore.label'), remote: false }
     case 'merge':
       needRef(a.name, t('cmd.what.branch'))
       return {
@@ -307,27 +371,30 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       }
     }
     case 'reset-merge':
+      if (a.keep) [a.keep.head, a.keep.tree].forEach(needHash)
       return {
-        args: ['reset', '--merge'],
+        // With `keep`: back to a commit that holds the staged work, then only HEAD goes where it was.
+        ...(a.keep ? { pre: [['commit-tree', a.keep.tree, '-p', a.keep.head, '-m', 'staged']], more: [['reset', '--soft', a.keep.head]] } : {}),
+        args: ['reset', '--merge', ...(a.keep ? [treeFile()] : [])],
         label: t('cmd.abort.label'),
         remote: false,
         severe: true,
-        danger: t('cmd.resetMerge.danger')
+        danger: t(a.keep ? 'cmd.resetMerge.danger' : 'cmd.resetMerge.dangerStaged')
       }
     case 'checkout-side':
       needPaths([a.path])
       return {
-        args: ['checkout', a.flag, '--', a.path],
+        args: ['checkout', a.flag, '--', literal(a.path)],
         label: t('cmd.takeSide.label', { who: a.who, path: a.path }),
         remote: false,
         danger: t('cmd.takeSide.danger')
       }
     case 'resolve-save':
       needPaths([a.path])
-      return { args: ['add', '--', a.path], label: t('cmd.resolve.label', { path: a.path }), remote: false }
+      return { args: ['add', '--', literal(a.path)], label: t('cmd.resolve.label', { path: a.path }), remote: false }
     case 'resolve-delete':
       needPaths([a.path])
-      return { args: ['rm', '-q', '--', a.path], label: t('cmd.resolveDelete.label', { path: a.path }), remote: false }
+      return { args: ['rm', '-q', '--', literal(a.path)], label: t('cmd.resolveDelete.label', { path: a.path }), remote: false }
     case 'rebase-i': {
       if (a.base !== null) needHash(a.base)
       const p = todoProblem(a.items)
@@ -343,6 +410,71 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
         danger: t('cmd.rebaseI.danger', { n: a.items.length, where, what: summary(a.items), pushed })
       }
     }
+    case 'tag-create': {
+      needTag(a.name)
+      needRev(a.hash)
+      const m = a.message?.trim()
+      return { args: ['tag', ...(m ? ['-a', '-m', m] : []), a.name, a.hash], label: t('cmd.tagCreate.label', { name: a.name }), remote: false }
+    }
+    case 'tag-delete':
+      needTag(a.name)
+      return { args: ['tag', '-d', a.name], label: t('cmd.tagDelete.label', { name: a.name }), remote: false, danger: t('cmd.tagDelete.danger') }
+    case 'tag-restore':
+      needTag(a.name)
+      needHash(a.hash)
+      return { args: ['tag', a.name, a.hash], label: t('cmd.tagRestore.label', { name: a.name }), remote: false }
+    case 'tag-push':
+      needRef(a.remote, t('cmd.what.remote'))
+      needTag(a.name)
+      return { args: ['push', '--progress', a.remote, `refs/tags/${a.name}`], label: `${t('cmd.op.push')} · ${a.remote}/${a.name}`, remote: true, rule: 'push' }
+    case 'tag-push-delete':
+      needRef(a.remote, t('cmd.what.remote'))
+      needTag(a.name)
+      return {
+        args: ['push', '--progress', a.remote, '--delete', `refs/tags/${a.name}`],
+        label: t('cmd.tagPushDelete.label', { remote: a.remote, name: a.name }),
+        remote: true,
+        rule: 'push',
+        danger: t('cmd.tagPushDelete.danger')
+      }
+    case 'upstream':
+      needBranch(a.branch)
+      if (a.to === null) return { args: ['branch', '--unset-upstream', a.branch], label: t('cmd.upstream.off', { name: a.branch }), remote: false }
+      needRef(a.to, t('cmd.what.remoteBranch'))
+      return { args: ['branch', `--set-upstream-to=${a.to}`, a.branch], label: t('cmd.upstream.label', { name: a.branch, to: a.to }), remote: false }
+    case 'pull-into':
+      needRef(a.remote, t('cmd.what.remote'))
+      needBranch(a.from)
+      needBranch(a.branch)
+      // No 「+」: git refuses anything but a fast-forward.
+      return {
+        args: ['fetch', '--progress', a.remote, `refs/heads/${a.from}:refs/heads/${a.branch}`],
+        label: `${t('cmd.op.pull')} · ${a.branch}`,
+        remote: true
+      }
+    case 'ignore':
+      needPaths([a.path])
+      needPattern(a.pattern)
+      return { args: ['check-ignore', '-v', '--', a.path], label: t('cmd.ignore.label', { pattern: a.pattern }), remote: false }
+    case 'untrack':
+      needPaths([a.path])
+      needPattern(a.pattern)
+      return {
+        args: ['rm', '--cached', '-q', '--', literal(a.path)],
+        label: t('cmd.untrack.label', { path: a.path }),
+        remote: false,
+        danger: t('cmd.untrack.danger', { pattern: a.pattern })
+      }
+    case 'restore-file':
+      needPaths([a.path])
+      needHash(a.hash)
+      return {
+        args: ['restore', `--source=${a.hash}`, '--worktree', '--', literal(a.path)],
+        label: t('cmd.restoreFile.label', { path: a.path, hash: a.hash.slice(0, 7) }),
+        remote: false,
+        severe: a.dirty,
+        danger: t(a.dirty ? 'cmd.restoreFile.dirty' : 'cmd.restoreFile.danger')
+      }
   }
 }
 
@@ -373,6 +505,16 @@ function needBranch(name: string): void {
   if (p) throw new Error(t('cmd.err.branchName', { why: p }))
 }
 
+function needTag(name: string): void {
+  const p = branchNameProblem(name)
+  if (p) throw new Error(t('cmd.err.tagName', { why: p }))
+}
+
+/** One line of .gitignore */
+function needPattern(p: string): void {
+  if (!p.trim() || /[\r\n\0]/.test(p)) throw new Error(t('cmd.err.emptyPath'))
+}
+
 /** Anything that becomes a positional argument must not be mistaken for an option. */
 function needRef(v: string, what: string): void {
   if (!v || v.startsWith('-') || /[\s\x00-\x1f]/.test(v)) throw new Error(t('cmd.err.badName', { what }))
@@ -385,7 +527,18 @@ function needRev(v: string): void {
 }
 
 function needStash(ref: string): void {
-  if (!/^stash@\{\d+\}$/.test(ref)) throw new Error(t('cmd.err.badStash'))
+  if (!STASH_REF.test(ref)) throw new Error(t('cmd.err.badStash'))
+}
+
+/** A path as a pathspec that means that file only (`[id].ts` is a pattern to git). */
+export function literal(p: string): string {
+  return /[*?[\\]/.test(p) || p.startsWith(':') ? `:(literal)${p}` : p
+}
+
+/** Every command a write runs, in order — what previews and the Undo band show. */
+export const commandLines = (a: WriteAction): string[][] => {
+  const s = commandFor(a)
+  return [...(s.pre ?? []), s.args, ...(s.more ?? [])]
 }
 
 function needPaths(paths: string[]): void {

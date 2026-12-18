@@ -1,22 +1,20 @@
-// Right-click menus (native, via the main process) and the double-click switch.
+// Right-click menus of commits · branches · tags · stashes, and the double-click switch.
+// The frame (native popup, keys) is menuKit.ts; files are menuFiles.ts; titles and empty places menuPlaces.ts.
 import type { WriteAction } from '@shared/commands'
+import { hide, isHidden, shortOf, show, withTwin } from '@shared/graphView'
 import { t } from '@shared/i18n'
-import type { MenuItem } from '@shared/types'
-import { rowCheckout, switchAction } from './actions'
+import type { BranchRef } from '@shared/types'
+import { blockedBy, pushRemote, rowCheckout, switchAction } from './actions'
+import { wipMenu } from './menuFiles'
+import { copy, popup, SEP, type Entry } from './menuKit'
 import { useStore, WIP, type Tab } from './store'
 import { useConflict } from './conflict'
 import { useRebase } from './rebase'
 import { usePredict } from './predict'
+import { branchPrItems } from './prMenu'
+import { usePr } from './pr'
+import { stashItems } from './stash'
 
-type Entry = MenuItem & { run?: () => void }
-
-async function popup(entries: Entry[]): Promise<void> {
-  const items: MenuItem[] = entries.map(({ id, label, enabled, separator }) => ({ id, label, enabled, separator }))
-  const id = await window.tail.popupMenu(items)
-  entries.find((e) => e.id === id)?.run?.()
-}
-
-const sep = (n: number): Entry => ({ id: `sep${n}`, label: '', separator: true })
 const st = () => useStore.getState()
 
 /** Switch, asking what to do with uncommitted changes first (2판 「전환 — 이름표 두 번 누르기」). */
@@ -99,73 +97,198 @@ function joinItems(tab: Tab, name: string): Entry[] {
   ]
 }
 
-export function branchMenu(tab: Tab, ref: { kind: string; name: string; target?: string }): void {
-  const head = tab.refs?.head.branch
-  const remotes = tab.refs?.remotes ?? []
-  if (ref.kind === 'local') {
-    const isHead = head === ref.name
-    void popup([
-      { id: 'switch', label: isHead ? t('branch.menu.isCurrent') : t('branch.menu.switch', { name: ref.name }), enabled: !isHead, run: () => switchToRef(tab, ref) },
-      {
-        id: 'new',
-        label: t('branch.menu.newHere'),
-        run: () => st().setBand(tab.root, { k: 'input', what: 'branch', value: '', start: ref.name })
-      },
-      sep(1),
-      ...joinItems(tab, ref.name),
-      sep(2),
-      { id: 'rename', label: t('branch.menu.rename'), run: () => st().setBand(tab.root, { k: 'input', what: 'rename', value: ref.name, from: ref.name }) },
-      {
-        id: 'delete',
-        label: isHead ? t('branch.menu.deleteCurrent') : t('branch.menu.delete'),
-        enabled: !isHead,
-        run: () => void st().run(tab.root, { kind: 'branch-delete', name: ref.name, force: false })
-      }
-    ])
-    return
-  }
-  if (ref.kind === 'remote') {
-    const remote = remotes.find((r) => ref.name.startsWith(r + '/'))
-    const branch = remote ? ref.name.slice(remote.length + 1) : ''
-    void popup([
-      { id: 'switch', label: t('branch.menu.track', { name: branch || ref.name }), enabled: !!switchAction(tab, ref), run: () => switchToRef(tab, ref) },
-      {
-        id: 'new',
-        label: t('branch.menu.newHere'),
-        run: () => st().setBand(tab.root, { k: 'input', what: 'branch', value: '', start: ref.name })
-      },
-      sep(1),
-      ...joinItems(tab, ref.name),
-      sep(2),
-      {
-        id: 'delete',
-        label: t('branch.menu.deleteRemote', {  }),
-        enabled: !!remote && !!branch,
-        run: () => remote && void st().run(tab.root, { kind: 'push-delete', remote, branch })
-      }
-    ])
-    return
-  }
-  if (ref.kind === 'tag' && ref.target) commitMenu(tab, ref.target)
+/** 「이것만 보기」 · 「그래프에서 숨기기」: only what is drawn changes. A branch and its remote twin go together. */
+function viewItems(tab: Tab, full: string): Entry[] {
+  const view = st().settings.graphView?.[tab.root]
+  const refs = withTwin(tab.refs?.refs ?? [], full)
+  const set = (v: typeof view) => () => void st().setGraphView(tab.root, v)
+  const hidden = isHidden(view, full)
+  if (view?.only)
+    return [
+      ...(hidden ? [{ label: t('view.onlyToo'), run: set({ only: [...view.only, ...refs] }) }] : []),
+      { label: t('view.all'), run: set(undefined) }
+    ]
+  return [
+    { label: t('view.only'), run: set({ only: refs }) },
+    hidden
+      ? { label: t('view.show'), run: set(show(view, refs)) }
+      : { label: t('view.hide'), enabled: shortOf(full) !== tab.refs?.head.branch || !full.startsWith('refs/heads/'), run: set(hide(view, refs)) }
+  ]
 }
 
+const compareItem = (tab: Tab, hash: string): Entry => ({
+  label: t('commit.menu.compare'),
+  run: () => {
+    // A PR covers the pane it shows in.
+    usePr.getState().closeView(tab.root)
+    void st().compareWith(tab.root, hash)
+  }
+})
+
+/** 내려받기 · 올리기 · 강제 올리기 · 추적할 원격 브랜치, for any local branch. */
+function syncItems(tab: Tab, r: BranchRef): Entry[] {
+  const rules = st().settings.repos?.[tab.root]
+  const isHead = tab.refs?.head.branch === r.name
+  const from = r.upstreamRemote && r.upstream?.startsWith(`${r.upstreamRemote}/`) ? r.upstream.slice(r.upstreamRemote.length + 1) : undefined
+  const remote = pushRemote(tab, r.name)
+  const pull: WriteAction | null = !from ? null : isHead ? { kind: 'pull', mode: 'ff-only' } : { kind: 'pull-into', remote: r.upstreamRemote!, from, branch: r.name }
+  const push: WriteAction | null = remote ? { kind: 'push', remote, branch: r.name, setUpstream: !r.upstream } : null
+  const force: WriteAction | null = remote && r.upstream ? { kind: 'push-force', remote, branch: r.name } : null
+  const item = (label: string, a: WriteAction | null): Entry => ({ label, enabled: !!a && !blockedBy(a, rules), run: () => a && void st().run(tab.root, a) })
+  return [item(t('toolbar.pull'), pull), item(t('toolbar.push'), push), item(t('band.fail.forcePush'), force), upstreamItem(tab, r)]
+}
+
+/** Remote branches to follow: the one of the same name first. */
+const UPSTREAMS = 30
+function upstreamItem(tab: Tab, r: BranchRef): Entry {
+  const to = (name: string | null) => () => void st().run(tab.root, { kind: 'upstream', branch: r.name, to: name })
+  const all = (tab.refs?.refs ?? []).filter((x) => x.kind === 'remote').map((x) => x.name)
+  const rank = (n: string) => (n === r.upstream ? 0 : n.endsWith(`/${r.name}`) ? 1 : 2)
+  const near = all.sort((a, b) => rank(a) - rank(b)).slice(0, UPSTREAMS)
+  return {
+    label: t('branch.menu.upstream'),
+    submenu: [
+      ...near.map((name) => ({ label: name, checked: name === r.upstream, run: name === r.upstream ? undefined : to(name) })),
+      ...(r.upstream ? [SEP, { label: t('branch.menu.untrack'), run: to(null) }] : [])
+    ]
+  }
+}
+
+type RefAt = { kind: string; name: string; target?: string }
+
+function localEntries(tab: Tab, ref: RefAt): Entry[] {
+  const isHead = tab.refs?.head.branch === ref.name
+  const full = `refs/heads/${ref.name}`
+  const r = tab.refs?.refs.find((x) => x.full === full)
+  const twin = r && withTwin(tab.refs!.refs, full).length > 1 && r.upstreamRemote ? r : undefined
+  const rules = st().settings.repos?.[tab.root]
+  const gone: WriteAction | null = twin ? { kind: 'push-delete', remote: twin.upstreamRemote!, branch: ref.name } : null
+  return [
+    { label: isHead ? t('branch.menu.isCurrent') : t('branch.menu.switch', { name: ref.name }), enabled: !isHead, run: () => switchToRef(tab, ref) },
+    newBranchItem(tab, ref.name),
+    SEP,
+    ...(r ? syncItems(tab, r) : []),
+    SEP,
+    ...joinItems(tab, ref.name),
+    ...(r ? [compareItem(tab, r.target)] : []),
+    SEP,
+    ...viewItems(tab, full),
+    SEP,
+    ...branchPrItems(tab, ref),
+    SEP,
+    { label: t('branch.menu.rename'), run: () => st().setBand(tab.root, { k: 'input', what: 'rename', value: ref.name, from: ref.name }) },
+    {
+      label: isHead ? t('branch.menu.deleteCurrent') : t('branch.menu.delete'),
+      enabled: !isHead,
+      run: () => void st().run(tab.root, { kind: 'branch-delete', name: ref.name, force: false })
+    },
+    ...(gone ? [{ label: t('branch.menu.deleteOn', { ref: r!.upstream! }), enabled: !blockedBy(gone, rules), run: () => void st().run(tab.root, gone) }] : []),
+    SEP,
+    copy(t('branch.menu.copyName'), ref.name)
+  ]
+}
+
+function remoteEntries(tab: Tab, ref: RefAt): Entry[] {
+  const remote = tab.refs?.remotes?.find((r) => ref.name.startsWith(r + '/'))
+  const branch = remote ? ref.name.slice(remote.length + 1) : ''
+  const r = tab.refs?.refs.find((x) => x.kind === 'remote' && x.name === ref.name)
+  const gone: WriteAction | null = remote && branch ? { kind: 'push-delete', remote, branch } : null
+  return [
+    { label: t('branch.menu.track', { name: branch || ref.name }), enabled: !!switchAction(tab, ref), run: () => switchToRef(tab, ref) },
+    newBranchItem(tab, ref.name),
+    SEP,
+    ...joinItems(tab, ref.name),
+    ...(r ? [compareItem(tab, r.target)] : []),
+    SEP,
+    ...viewItems(tab, `refs/remotes/${ref.name}`),
+    SEP,
+    ...branchPrItems(tab, ref),
+    SEP,
+    { label: t('branch.menu.deleteRemote'), enabled: !!gone && !blockedBy(gone, st().settings.repos?.[tab.root]), run: () => gone && void st().run(tab.root, gone) },
+    SEP,
+    copy(t('branch.menu.copyName'), ref.name)
+  ]
+}
+
+function tagEntries(tab: Tab, ref: RefAt): Entry[] {
+  const name = ref.name
+  const full = `refs/tags/${name}`
+  const target = ref.target ?? tab.refs?.refs.find((r) => r.full === full)?.target
+  const remotes = tab.refs?.remotes ?? []
+  const rules = st().settings.repos?.[tab.root]
+  const go = (a: WriteAction) => ({ enabled: !blockedBy(a, rules), run: () => void st().run(tab.root, a) })
+  return [
+    {
+      label: t('tag.menu.checkout', { name }),
+      enabled: !!target && !(tab.refs?.head.detached && tab.refs.head.hash === target),
+      run: () => target && switchTo(tab, { kind: 'switch-detach', hash: target }, name)
+    },
+    newBranchItem(tab, name),
+    SEP,
+    ...remotes.map((remote) => ({ label: t('tag.menu.push', { remote }), ...go({ kind: 'tag-push', remote, name }) })),
+    ...(target ? [SEP, compareItem(tab, target)] : []),
+    SEP,
+    ...viewItems(tab, full),
+    SEP,
+    { label: t('branch.menu.delete'), ...go({ kind: 'tag-delete', name }) },
+    ...remotes.map((remote) => ({ label: t('branch.menu.deleteOn', { ref: `${remote}/${name}` }), ...go({ kind: 'tag-push-delete', remote, name }) })),
+    SEP,
+    copy(t('branch.menu.copyName'), name)
+  ]
+}
+
+const newBranchItem = (tab: Tab, start: string): Entry => ({
+  label: t('branch.menu.newHere'),
+  run: () => st().setBand(tab.root, { k: 'input', what: 'branch', value: '', start })
+})
+
+function refEntries(tab: Tab, ref: RefAt): Entry[] {
+  return ref.kind === 'local' ? localEntries(tab, ref) : ref.kind === 'remote' ? remoteEntries(tab, ref) : ref.kind === 'tag' ? tagEntries(tab, ref) : []
+}
+
+/** A branch · tag, on its label or in the sidebar. */
+export function branchMenu(tab: Tab, ref: RefAt): void {
+  // Detached: the label 「HEAD」 stands for its commit.
+  if (ref.kind === 'head') return commitMenu(tab, tab.refs?.head.hash ?? WIP)
+  void popup(refEntries(tab, ref))
+}
+
+/** Labels of one row listed in its commit's menu: with keys alone there is no other way to them. */
+const ROW_REFS = 6
+const KINDS: Record<string, number> = { local: 0, tag: 1, remote: 2 }
+
 export function commitMenu(tab: Tab, hash: string): void {
-  if (hash === WIP) return
+  if (hash === WIP) return wipMenu(tab)
   const idx = tab.index.get(hash)
   const c = idx === undefined ? undefined : tab.list[idx]
   if (c?.stash) {
     stashMenu(tab, c.stash)
     return
   }
+  const named = (c?.refs ?? [])
+    .filter((r) => r.kind in KINDS)
+    .sort((a, b) => KINDS[a.kind] - KINDS[b.kind])
+    .slice(0, ROW_REFS)
   void popup([
     ...standItems(tab, hash),
-    sep(1),
+    { label: t('commit.menu.tag'), run: () => st().setBand(tab.root, { k: 'input', what: 'tag', value: '', start: hash }) },
+    SEP,
     ...historyItems(tab, hash, c?.parents.length ?? 1),
-    sep(4),
     rebaseItem(tab, hash),
-    sep(3),
-    { id: 'copy', label: t('commit.menu.copyHash'), run: () => void navigator.clipboard.writeText(hash) }
+    SEP,
+    compareItem(tab, hash),
+    SEP,
+    ...named.map((r) => ({ label: r.name, submenu: refEntries(tab, { kind: r.kind, name: r.name }) })),
+    SEP,
+    copy(t('commit.menu.copyHash'), hash),
+    { label: t('commit.menu.copyMessage'), run: () => void copyMessage(tab, hash, c?.subject ?? '') }
   ])
+}
+
+/** The whole message (the list only has its first line). */
+async function copyMessage(tab: Tab, hash: string, subject: string): Promise<void> {
+  const r = tab.detail?.hash === hash && tab.detail.value ? { ok: true as const, value: tab.detail.value } : await window.tail.show(tab.root, hash)
+  await navigator.clipboard.writeText(r.ok ? r.value.message : subject)
 }
 
 /**
@@ -195,10 +318,14 @@ function historyItems(tab: Tab, hash: string, parents: number): Entry[] {
   return [
     { id: 'cherry', label: t('commit.menu.cherryPick', { where }), enabled: !h.isHead && !h.unborn, run: go(h.cherry) },
     { id: 'revert', label: t('commit.menu.revert'), enabled: !h.unborn, run: go(h.revert) },
-    sep(2),
-    { id: 'reset-soft', label: t('commit.menu.resetSoft', { where }), enabled: !h.isHead, run: go(h.soft) },
-    { id: 'reset-mixed', label: t('commit.menu.resetMixed', { where }), enabled: !h.isHead, run: go(h.mixed) },
-    { id: 'reset-hard', label: t('commit.menu.resetHard', { where }), enabled: true, run: go(h.hard) }
+    {
+      label: t('commit.menu.reset', { where }),
+      submenu: [
+        { label: t('commit.menu.resetSoft'), enabled: !h.isHead, run: go(h.soft) },
+        { label: t('commit.menu.resetMixed'), enabled: !h.isHead, run: go(h.mixed) },
+        { label: t('commit.menu.resetHard'), run: go(h.hard) }
+      ]
+    }
   ]
 }
 
@@ -215,10 +342,5 @@ function rebaseItem(tab: Tab, hash: string): Entry {
 }
 
 export function stashMenu(tab: Tab, ref: string): void {
-  void popup([
-    { id: 'pop', label: t('stash.menu.pop'), run: () => void st().run(tab.root, { kind: 'stash-pop', ref }) },
-    { id: 'apply', label: t('stash.menu.apply'), run: () => void st().run(tab.root, { kind: 'stash-apply', ref }) },
-    sep(1),
-    { id: 'drop', label: t('stash.menu.drop'), run: () => void st().run(tab.root, { kind: 'stash-drop', ref }) }
-  ])
+  void popup(stashItems(tab, ref))
 }

@@ -1,7 +1,7 @@
 {
   "name": "gitpolestar",
   "productName": "GitPolestar",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "A lightweight git graph app for macOS (system git + gh)",
   "author": "GitPolestar contributors",
   "license": "MIT",
@@ -9,9 +9,9 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build && electron-builder --mac --dir",
+    "build": "electron-vite build && electron-builder --config scripts/builder-config.cjs --mac --dir --publish never",
     "build:js": "electron-vite build",
-    "dist": "electron-vite build && electron-builder --mac dmg",
+    "dist": "electron-vite build && electron-builder --config scripts/builder-config.cjs --mac dmg zip --publish never",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc -p tsconfig.test.json",
     "test": "vitest run",
@@ -27,6 +27,7 @@
     "chokidar": "^6.0.0",
     "electron": "^45.6.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.12",
     "electron-vite": "^6.0.0",
     "playwright-core": "^1.65.2",
     "react": "^19.3.1",

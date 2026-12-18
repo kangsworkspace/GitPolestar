@@ -71,7 +71,7 @@ describe.skipIf(!run)('Electron flow (Playwright)', () => {
     // reset --mixed back to the first commit through the commit menu → confirm band.
     // The window must have read the new commit, or 「reset」 on the old one is still off (it is HEAD).
     await page.getByText('fix: 첫 줄만').first().waitFor({ timeout: 10000 })
-    await pickMenu(app, '되감기 (Reset) — mixed', () => page.getByText('chore: 시작').first().click({ button: 'right' }))
+    await pickMenu(app, 'mixed ·', () => page.getByText('chore: 시작').first().click({ button: 'right' }))
     const confirm = page.getByRole('alertdialog', { name: '확인' })
     await confirm.waitFor({ timeout: 10000 })
     expect(await confirm.textContent()).toContain('git reset --mixed')

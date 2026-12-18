@@ -40,6 +40,8 @@ export interface StashEntry {
   message: string
   /** Branch it was made on, if git recorded one */
   branch?: string
+  /** The whole line of the list: 「On main: msg」, or git's own 「WIP on main: abc1234 subject」 */
+  raw: string
 }
 
 export interface ChangedFile {
@@ -54,16 +56,49 @@ export interface ChangedFile {
   adds?: number
   dels?: number
   binary?: boolean
+  /** A stash keeps new (untracked) files in a commit of their own: read this file's diff there */
+  at?: string
 }
 
 /** Which diff to read (M3). Paths are repository-relative. */
 export type DiffReq =
   /** One file of a commit, against its first parent (root commit: against nothing). */
-  | { kind: 'commit'; hash: string; path: string; from?: string }
+  | { kind: 'commit'; hash: string; path: string; from?: string; /** read here instead (ChangedFile.at) */ at?: string }
   /** Uncommitted: staged = HEAD → index, else index → worktree. untracked = a new file not in the index. */
   | { kind: 'work'; path: string; staged: boolean; untracked?: boolean; from?: string }
   /** What `tip` changed in one file since it split from `base` (`git diff base...tip`) — 충돌 미리 알림 「파일 보기」 (M5). */
   | { kind: 'range'; base: string; tip: string; path: string; label?: string }
+  /** A commit → the file on disk now (「작업 폴더와 비교」, 12-16) */
+  | { kind: 'against'; hash: string; path: string; from?: string }
+
+/** Which branches · tags the graph draws (숨기기 · 이것만 보기, 12-16). Full ref names; `only` wins over `hide`. */
+export interface GraphView {
+  hide?: string[]
+  only?: string[]
+}
+
+/** One commit of a file's history; `path` is the file's name back then. */
+export interface FileRev {
+  hash: string
+  author: string
+  email: string
+  time: number
+  subject: string
+  status: string
+  path: string
+  from?: string
+}
+
+/** One line of a file and the commit it comes from (null = not committed yet). */
+export interface BlameLine {
+  hash: string | null
+  line: number
+  text: string
+  author: string
+  email: string
+  time: number
+  subject: string
+}
 
 export interface DiffResult {
   /** null = no difference (any more) */
@@ -121,6 +156,8 @@ export interface RefList {
   refs: BranchRef[]
   /** `git remote` names */
   remotes?: string[]
+  /** Remote → its default branch, where git knows it (origin/HEAD) */
+  defaults?: Record<string, string>
   stashes?: StashEntry[]
 }
 
@@ -190,10 +227,16 @@ export interface Settings {
   autoFetchMinutes: number
   /** Keyed by repository root */
   repos?: Record<string, RepoRules>
+  /** 숨기기 · 이것만 보기 (12-16), keyed by repository root. Missing = the whole graph */
+  graphView?: Record<string, GraphView>
   /** Diff view: side by side or one column, inside the detail pane or over the graph (M3) */
   diff?: { split: boolean; wide: boolean }
   /** Sidebar groups that are folded: local · remote · tag · stash · pr */
   collapsed?: string[]
+  /** Stashes left out of the graph (their hashes), keyed by repository root */
+  hiddenStashes?: Record<string, string[]>
+  /** PR section: all (missing) · mine · waiting for my review */
+  prFilter?: import('./pr').PrFilter
   /** 별자리 움직임 (M4c): 'on' · 'reduce'. Unset = the Mac's 「동작 줄이기」 decides. */
   motion?: 'on' | 'reduce'
   /** Last bg colour of each theme id shown (M5): the window's first paint before the page loads */
@@ -204,6 +247,8 @@ export interface Settings {
   editor?: string
   /** 설정 › 일반 › 언어. Unset = the Mac's language */
   lang?: import('./i18n').Lang
+  /** 설정 › 일반 › 자동 업데이트. Unset = on */
+  autoUpdate?: boolean
   /** 확대 (⌘+ ⌘- ⌘0, 창 틀 12-15). Unset = 100% */
   zoom?: number
   /** 시작 화면 (12-14): finished or skipped. Unset = show it on the next start */
@@ -249,6 +294,8 @@ export interface RepoState {
   autoFetchError?: string
   /** What Undo would do now (toolbar button · ⌘Z) */
   undo?: UndoView
+  /** Said once: a pop stopped on conflicts, they are resolved now, and git kept the stash */
+  stashLeft?: { ref: string; hash: string }
 }
 
 /** The Undo button as the window sees it (M3). */
@@ -276,6 +323,12 @@ export interface MenuItem {
   label: string
   enabled?: boolean
   separator?: boolean
+  /** Opens to the side (the ids are still unique in the whole menu) */
+  submenu?: MenuItem[]
+  /** Ticked: the choice that holds now */
+  checked?: boolean
+  /** A text field's own command: macOS does it, nothing is returned */
+  role?: 'cut' | 'copy' | 'paste' | 'selectAll'
   /** Shortcut shown on the item (Electron accelerator, e.g. CmdOrCtrl+R) — shown only, the menu bar runs it */
   accel?: string
 }
@@ -284,7 +337,7 @@ export interface MenuItem {
 export interface TailApi {
   pickRepo(): Promise<string | null>
   resolveRepo(path: string): Promise<Result<RepoInfo>>
-  log(repo: string, skip: number, limit: number): Promise<Result<LogPage>>
+  log(repo: string, skip: number, limit: number, view?: GraphView): Promise<Result<LogPage>>
   refs(repo: string): Promise<Result<RefList>>
   show(repo: string, hash: string): Promise<Result<CommitDetail>>
   status(repo: string): Promise<Result<WorkStatus>>
@@ -312,7 +365,17 @@ export interface TailApi {
   /** Open PRs through the logged-in gh (M4b) */
   prs(repo: string): Promise<{ state: import('./pr').GhState; prs: import('./pr').PullRequest[] }>
   /** gh pr create (M4b) */
-  createPr(repo: string, draft: import('./pr').PrDraft): Promise<Result<{ url?: string }>>
+  createPr(repo: string, draft: import('./pr').PrDraft): Promise<Result<import('./pr').PrCreated>>
+  /** One PR: its text, commits, checks, reviews and comments */
+  prView(repo: string, n: number): Promise<Result<import('./pr').PrDetail>>
+  /** Its changed files, each with its diff */
+  prDiff(repo: string, n: number): Promise<Result<import('./diff').FileDiff[]>>
+  /** Merge · close · reopen · ready · comment · review · checkout */
+  prAct(repo: string, act: import('./pr').PrAct): Promise<Result<void>>
+  /** Ways of merging the repository allows (null = could not be read) */
+  prRules(repo: string): Promise<import('./pr').PrRules | null>
+  /** Templates · people · labels for 「PR 만들기」 */
+  prChoices(repo: string, base: string): Promise<import('./pr').PrChoices>
   /** Commands the app ran in this repository this session, newest first (「기록」). */
   history(repo: string, writes: boolean): Promise<CommandRecord[]>
   /** Stop the running write (「중단」). */
@@ -322,8 +385,10 @@ export interface TailApi {
   unwatch(repo: string): Promise<void>
   /** 「터미널에서 열기」 */
   openTerminal(repo: string): Promise<void>
-  /** Native context menu; resolves with the chosen id or null. */
+  /** Native context menu at the pointer; resolves with the chosen id or null. */
   popupMenu(items: MenuItem[]): Promise<string | null>
+  /** The next menu was asked for with a key: it opens here (page coordinates) instead */
+  menuAt(x: number, y: number): void
   onChanged(cb: (repo: string, reason: 'self' | 'external') => void): () => void
   onRepoState(cb: (repo: string, state: RepoState) => void): () => void
   /** 설정 › 일반 (M5): the git and editor the app would use */
@@ -342,6 +407,13 @@ export interface TailApi {
   files(repo: string): Promise<string[]>
   /** The last commit that touched a file */
   lastTouch(repo: string, path: string): Promise<string | null>
+  /** 우클릭 (12-16): files that differ between a commit and the working tree */
+  compare(repo: string, hash: string): Promise<Result<ChangedFile[]>>
+  /** The commits that changed a file, through renames */
+  fileLog(repo: string, path: string, rev?: string): Promise<Result<FileRev[]>>
+  blame(repo: string, path: string, rev?: string): Promise<Result<BlameLine[]>>
+  /** Finder: show the file in its folder */
+  revealFile(repo: string, path: string): void
   /** Menu bar (Tray) dot: stopped on conflicts / a failure on screen */
   setAttention(alert: 'conflict' | 'fail' | null): void
   /** 계정 (12-14): gh here · logged in · who */
@@ -381,6 +453,11 @@ export interface TailApi {
   /** Finder: show the folder */
   reveal(path: string): void
   appVersion(): Promise<string>
+  update(): Promise<import('./update').UpdateState>
+  onUpdate(cb: (s: import('./update').UpdateState) => void): () => void
+  checkUpdate(): void
+  /** Quit, install the downloaded version, start again */
+  restartUpdate(): void
   /** 「GitPolestar 정보」 */
   about(): void
   /** The 단축키 sheet, made from the menu bar */
@@ -409,7 +486,7 @@ export type MenuAction =
   | { type: 'reload' }
   | { type: 'theme'; id: string }
   | { type: 'tab'; index: number }
-  | { type: 'git'; op: 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'pop' }
+  | { type: 'git'; op: 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'stash-message' | 'pop' }
   | { type: 'focus' }
   | { type: 'undo' }
   | { type: 'history' }

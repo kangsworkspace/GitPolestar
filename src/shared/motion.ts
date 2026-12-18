@@ -66,15 +66,13 @@ export const motionInfo = (kind: MotionKind): MotionInfo => ({
 })
 export const motions = (): MotionInfo[] => MOTION_KINDS.map(motionInfo)
 
-/**
- * Which motion a successful write plays (null = none: switch, stage, discard … the graph shows it).
- * 'tag' has no write yet (the app makes no tags) — the drawing is ready for when it does.
- */
+/** Which motion a successful write plays (null = none: switch, stage, discard … the graph shows it). */
 export function motionFor(a: WriteAction): MotionKind | null {
   switch (a.kind) {
     case 'commit':
       return 'commit'
     case 'branch-create':
+    case 'stash-branch':
       return 'branch'
     case 'merge':
       return 'merge'
@@ -87,20 +85,27 @@ export function motionFor(a: WriteAction): MotionKind | null {
       return 'revert'
     case 'reset':
       return 'reset'
+    case 'tag-create':
+      return 'tag'
     case 'push':
+    case 'tag-push':
     case 'push-force':
       return 'push'
     case 'fetch':
       return 'fetch'
     case 'pull':
+    case 'pull-into':
       return 'pull'
     case 'stash-push':
       return 'stash'
     case 'stash-pop':
     case 'stash-apply':
+    case 'stash-file':
       return 'pop'
     case 'branch-delete':
     case 'push-delete':
+    case 'tag-delete':
+    case 'tag-push-delete':
     case 'stash-drop':
       return 'delete'
     case 'seq':

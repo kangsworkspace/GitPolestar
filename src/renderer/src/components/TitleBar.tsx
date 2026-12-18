@@ -4,6 +4,7 @@ import { shortHome } from '@shared/home'
 import { t } from '@shared/i18n'
 import { useStore, type Tab } from '../store'
 import { useAccount } from '../account'
+import { UpdateRestart } from './Update'
 import { Avatar } from './Account'
 import { Icon, Mark } from './Icon'
 
@@ -57,9 +58,11 @@ export function TitleBar() {
       { id: 'others', label: t('tabs.closeOthers'), enabled: tabs.length > 1 },
       { id: 'sep', label: '', separator: true },
       { id: 'finder', label: t('common.finder') },
-      { id: 'terminal', label: t('common.terminal'), accel: 'Alt+CmdOrCtrl+T' }
+      { id: 'terminal', label: t('common.terminal'), accel: 'Alt+CmdOrCtrl+T' },
+      { id: 'path', label: t('file.menu.copyPath') }
     ])
-    if (id === 'close') s().close(x.root)
+    if (id === 'path') void navigator.clipboard.writeText(x.root)
+    else if (id === 'close') s().close(x.root)
     else if (id === 'others') s().closeOthers(x.root)
     else if (id === 'finder') window.tail.reveal(x.root)
     else if (id === 'terminal') void window.tail.openTerminal(x.root)
@@ -165,6 +168,7 @@ export function TitleBar() {
           <span className="tbn">{hidden.length}</span>
         </button>
       )}
+      <UpdateRestart />
       <button className="tbi" aria-label={t('settings.title')} title={t('settings.button')} onClick={() => s().toggleSettings(true)}>
         <Icon name="gear" small />
       </button>

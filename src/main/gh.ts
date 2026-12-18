@@ -6,7 +6,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { t } from '../shared/i18n'
-import { createdUrl, parsePrList, prCreateArgs, prListArgs, type GhState, type PrDraft, type PullRequest } from '../shared/pr'
+import { createdUrl, noChecksAllowed, parsePrList, prCreateArgs, prListArgs, type GhState, type PrCreated, type PrDraft, type PullRequest } from '../shared/pr'
 import { redact } from '../shared/redact'
 import type { Result } from '../shared/types'
 import { killTree, newCommandId, report } from './git/runGit'
@@ -121,14 +121,18 @@ export async function ghState(root: string): Promise<GhState> {
   return { kind: 'ok' }
 }
 
+/** The line of a failed gh run worth showing */
+export const lastLine = (r: GhRun): string => (r.stderr.trim().split('\n').pop() ?? '').trim() || t('err.ghExit', { code: r.code })
+
 const NOT_GITHUB = /none of the git remotes|not a git repository|no git remotes|could not determine/i
 
 export async function listPrs(root: string): Promise<{ state: GhState; prs: PullRequest[] }> {
   const state = await ghState(root)
   if (state.kind !== 'ok') return { state, prs: [] }
-  const r = await runGh(root, prListArgs())
+  let r = await runGh(root, prListArgs())
+  if (r.code !== 0 && noChecksAllowed(r.stderr)) r = await runGh(root, prListArgs(false))
   if (r.code !== 0) {
-    const text = (r.stderr.trim().split('\n').pop() ?? '').trim() || t('err.ghExit', { code: r.code })
+    const text = lastLine(r)
     return { state: NOT_GITHUB.test(r.stderr) ? { kind: 'not-github', text } : { kind: 'error', text }, prs: [] }
   }
   try {
@@ -139,7 +143,7 @@ export async function listPrs(root: string): Promise<{ state: GhState; prs: Pull
 }
 
 /** `gh pr create` — the body through a temp file (shown as <메시지 파일>). */
-export async function createPr(root: string, d: PrDraft): Promise<Result<{ url?: string }>> {
+export async function createPr(root: string, d: PrDraft): Promise<Result<PrCreated>> {
   const state = await ghState(root)
   if (state.kind === 'missing') return { ok: false, error: t('err.noGh') }
   if (state.kind === 'login') return { ok: false, error: t('pr.err.login') }
@@ -148,8 +152,10 @@ export async function createPr(root: string, d: PrDraft): Promise<Result<{ url?:
     const file = join(dir, 'pr-body.md')
     await writeFile(file, d.body)
     const r = await runGh(root, prCreateArgs(d, file), { shown: prCreateArgs(d), timeoutMs: 60_000 })
-    if (r.code !== 0) return { ok: false, error: (r.stderr.trim().split('\n').pop() ?? '').trim() || t('err.ghExit', { code: r.code }) }
-    return { ok: true, value: { url: createdUrl(r.stdout) } }
+    const url = createdUrl(r.stdout)
+    // gh makes the PR first, then asks the reviewers: a URL with an error = made, but not all of it.
+    if (r.code !== 0) return url ? { ok: true, value: { url, warn: lastLine(r) } } : { ok: false, error: lastLine(r) }
+    return { ok: true, value: { url } }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

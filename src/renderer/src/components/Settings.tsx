@@ -7,6 +7,7 @@ import { resolveLook, themeName, themeNote, THEMES, type Theme } from '../theme'
 import { Icon, type IconName } from './Icon'
 import { Motion } from './Motion'
 import { AccountSection } from './Account'
+import { UpdateSettings } from './Update'
 import { motions } from '@shared/motion'
 import type { Probe } from '@shared/types'
 import { term, tx } from './Term'
@@ -104,6 +105,7 @@ function GeneralSection() {
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
       </label>
+      <UpdateSettings />
     </div>
   )
 }

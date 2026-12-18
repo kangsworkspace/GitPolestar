@@ -5,7 +5,8 @@ import { t } from '@shared/i18n'
 import type { FoundCommit } from '@shared/types'
 import { useStore, WIP, type Tab } from '../store'
 import { runTool, tools } from './Toolbar'
-import { usePr } from '../pr'
+import { stashOff } from '../stash'
+import { openCurrent, usePr } from '../pr'
 import { askAbort } from '../conflict'
 import { themeName, THEMES } from '../theme'
 import { Icon, type IconName } from './Icon'
@@ -34,10 +35,11 @@ function commands(tab: Tab | null): Command[] {
   const out: Command[] = []
   if (tab) {
     for (const t of tools(tab)) out.push({ id: t.op, label: t.label, icon: t.icon, key: t.key, enabled: !t.off && !tab.repo?.running, run: () => runTool(tab, t.op) })
+    out.push({ id: 'stash-message', label: t('stash.menu.message'), icon: 'stash', key: '⇧⌥⌘S', enabled: !stashOff(tab) && !tab.repo?.running, run: () => runTool(tab, 'stash-message') })
     // Works without a GitHub login (any address git can push to).
     if (canPublish(tab)) out.push({ id: 'connect', label: t('find.cmd.connect'), icon: 'external', enabled: !!tab.refs?.head.hash && !tab.refs.head.detached && !tab.repo?.running, run: () => usePublish.getState().open(tab.root, 'url') })
     out.push(
-      { id: 'pr', label: t('pr.createAsk'), icon: 'pr', key: '⇧⌘P', enabled: !!tab.refs?.head.branch, run: () => usePr.getState().openForm(tab.root) },
+      { id: 'pr', label: t('pr.createAsk'), icon: 'pr', key: '⇧⌘P', enabled: !!tab.refs?.head.branch, run: () => openCurrent(tab.root) },
       { id: 'undo', label: t('toolbar.undo'), icon: 'undo', key: '⌘Z', enabled: !!tab.repo?.undo && !tab.repo.undo.off, run: () => !askAbort(tab.root) && s.askUndo(tab.root) },
       { id: 'reload', label: t('toolbar.reload'), icon: 'reload', key: '⌘R', enabled: true, run: () => void s.refresh(tab.root) },
       { id: 'terminal', label: t('common.terminal'), icon: 'terminal', key: '⌥⌘T', enabled: true, run: () => void window.tail.openTerminal(tab.root) },
@@ -154,6 +156,7 @@ export function FindBox({ tab }: { tab: Tab | null }) {
       return
     }
     if (!tab) return
+    usePr.getState().closeView(tab.root)
     if (it.kind === 'branch' || it.kind === 'commit') {
       if (it.hash) void s.reveal(tab.root, it.hash)
       return

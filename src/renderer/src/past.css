@@ -1,0 +1,54 @@
+/* 우클릭 (12-16): 숨기기 · 이것만 보기, and one file over time (파일 기록 · 줄별 기록). Tokens only. */
+
+/* what the graph leaves out: one quiet line over it, and an eye beside the name */
+.vbar { display: flex; align-items: center; gap: var(--sp-4); flex: none; min-height: var(--h-head); padding: 0 var(--sp-6); border-bottom: var(--bw) solid var(--line); background: var(--p1); color: var(--ink2); font-size: var(--fs-xs); }
+.vbar .sp { flex: 1; }
+.vbar .vnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.vbar .lnk { flex: none; font-size: var(--fs-xs); }
+.si.off .nm, .si.off > .ic, .si.off .lc { opacity: var(--off); }
+.si .veye { margin-left: auto; display: flex; flex: none; border-radius: var(--r-sm); color: var(--mute); }
+.si .veye + .mt { margin-left: 0; }
+.si .mt + .veye { margin-left: 0; }
+.si .veye:hover { color: var(--ink); }
+.si .veye.on { color: var(--acc); }
+
+/* a tag's name and message side by side: the words before them stay whole, the fields give way */
+.strip .inl:has(+ .note) { flex: 1 1 calc(var(--col-ref) * 1.8); min-width: min-content; }
+.strip .inl:has(+ .note) > span { flex: none; }
+.strip .inl:has(+ .note) > .in { flex: 1 1 0; width: 0; min-width: calc(var(--col-ref) * 0.6); }
+.strip .inl + .note { flex: 1 1 calc(var(--col-ref) * 0.8); min-width: 0; padding: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); }
+
+.fl li:focus-visible { outline: var(--bar) solid var(--acc); outline-offset: calc(var(--bar) * -1); }
+
+/* 지금 작업과 비교: the pane's own header */
+.cph { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--h-control); }
+.cph b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs); }
+.cph .sp { flex: 1; }
+
+/* one file over time */
+.past .seg .en { font-size: inherit; }
+.pastb { display: grid; grid-template-columns: minmax(calc(var(--col-ref) * 1.1), 30%) minmax(0, 1fr); flex: 1; min-height: 0; }
+.pastb > .diffv { min-width: 0; padding-top: var(--sp-3); }
+.revs { list-style: none; margin: 0; padding: var(--sp-2); overflow: auto; min-height: 0; border-right: var(--bw) solid var(--line); outline: none; }
+.revs li { display: grid; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); color: var(--ink2); cursor: pointer; }
+.revs li:hover { background: var(--p2); }
+.revs li.on { background: var(--p3); color: var(--ink); }
+.revs:focus-visible li.on { outline: var(--bw) solid var(--acc); outline-offset: calc(var(--bw) * -1); }
+.revs .rsub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--ink); }
+.revs .rby { display: flex; align-items: baseline; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--mute); white-space: nowrap; overflow: hidden; }
+.revs .rby .mono { margin-left: auto; }
+
+.blame { flex: 1; min-height: 0; overflow: auto; position: relative; font: var(--fs-xs) / 1.7 var(--mono); outline: none; }
+.bls { position: relative; min-width: max-content; }
+.bl { position: absolute; top: 0; left: 0; min-width: 100%; display: grid; grid-template-columns: calc(var(--col-ref) * 1.1) calc(var(--sp-10) + var(--sp-2)) 1fr; color: var(--ink2); }
+.bl.probe { visibility: hidden; }
+.bl.first { box-shadow: inset 0 var(--bw) var(--line); }
+.bl:hover { background: var(--p2); }
+.bwho { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; padding: 0 var(--sp-4); border: 0; border-right: var(--bar) solid var(--line); background: none; color: var(--mute); font: inherit; font-family: var(--sans); text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap; }
+.bwho:disabled { cursor: default; }
+.bl.fresh .bwho { border-right-color: var(--acc); }
+.bau { color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.bwho:hover:not(:disabled) .bau { color: var(--accT); }
+.bat { margin-left: auto; flex: none; }
+.bl .no { color: var(--mute); text-align: right; padding-right: var(--sp-3); opacity: 0.8; }
+.btx { white-space: pre; padding: 0 var(--sp-6) 0 var(--sp-3); }

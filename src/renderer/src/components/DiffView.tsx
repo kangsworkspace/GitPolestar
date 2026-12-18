@@ -1,8 +1,10 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import type { WriteAction } from '@shared/commands'
 import { buildPatch, changedSpan, changeKeys, diffPath, lineKey, partialOk, splitRows, type DiffLine, type FileDiff, type Hunk } from '@shared/diff'
 import { t } from '@shared/i18n'
 import { preview } from '../actions'
+import { pastItems } from '../menuFiles'
+import { copy, popup, SEP } from '../menuKit'
 import { useStore, type DiffState, type Tab } from '../store'
 import { Icon } from './Icon'
 import { tx } from './Term'
@@ -13,9 +15,10 @@ const LINE_CAP = 3000
 /**
  * One file's diff (M3). Own renderer instead of Monaco — see docs/references.md 「diff」:
  * hunks and lines are git's, so they can be picked for stage / unstage / discard.
- * `wide` = drawn over the graph column; else inside the detail pane.
+ * `wide` = drawn over the graph column; else inside the detail pane. `fixed` = part of a screen that
+ * always shows a file (a PR): nothing to close.
  */
-export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?: boolean }) {
+export function DiffView({ tab, diff, wide, bare, fixed }: { tab: Tab; diff: DiffState; wide?: boolean; /** Inside another view that has its own header (파일 기록) */ bare?: boolean; fixed?: boolean }) {
   const view = useStore((s) => s.settings.diff) ?? { split: false, wide: false }
   const setView = useStore((s) => s.setDiffView)
   const close = useStore((s) => s.closeDiff)
@@ -46,6 +49,42 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
   }
 
   const path = f ? diffPath(f) : req.path
+
+  /** Right click (12-16): what the buttons do, for the line · hunk under the pointer, and the file itself. */
+  const menu = (at?: { hi: number; key?: string; line?: DiffLine }) => (e: MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const staged = req.kind === 'work' && req.staged
+    const mode = staged ? 'unstage' : 'stage'
+    const item = (label: string, a: WriteAction | null) => ({ label, enabled: !!a && !busy, run: act(a) })
+    const picked = !!at?.key && sel.has(at.key)
+    const keys = !at?.key ? null : picked ? sel : at.line?.t === ' ' ? null : new Set([at.key])
+    const what = t('common.lines', { n: keys?.size ?? 0 })
+    const hunk = at && f ? new Set(changeKeys(f, at.hi)) : null
+    const text = window.getSelection()?.toString() || at?.line?.text
+    void popup([
+      ...(canPick && keys
+        ? [
+            item(picked ? t(staged ? 'diff.unstageLines' : 'diff.stageLines', { n: keys.size }) : t(staged ? 'diff.menu.unstageLine' : 'diff.menu.stageLine'), patchAction(keys, mode, what)),
+            ...(staged ? [] : [item(t(picked ? 'diff.discardLines' : 'diff.menu.discardLine'), patchAction(keys, 'discard', what))])
+          ]
+        : []),
+      SEP,
+      ...(canPick && hunk
+        ? [
+            item(t(staged ? 'diff.unstageHunk' : 'diff.stageHunk'), patchAction(hunk, mode, `hunk ${at!.hi + 1}`)),
+            ...(staged ? [] : [item(`${t('diff.discardHunk')}…`, patchAction(hunk, 'discard', `hunk ${at!.hi + 1}`))])
+          ]
+        : []),
+      SEP,
+      ...(text ? [copy(t(window.getSelection()?.toString() ? 'common.copy' : 'diff.menu.copyLine'), text)] : []),
+      copy(t('file.menu.copyPath'), path),
+      SEP,
+      ...(req.kind === 'range' ? [] : pastItems(tab, path, { rev: req.kind === 'commit' ? req.hash : undefined, fresh: req.kind === 'work' && req.untracked, gone: f?.status === 'D' })),
+      SEP,
+      { label: t('common.openEditor'), run: () => void window.tail.openEditor(tab.root, path, at?.line?.new ?? (at && f?.hunks[at.hi]?.newStart)) }
+    ])
+  }
   const head = (
     <div className="dfh">
       <Icon name="diff" small />
@@ -93,9 +132,9 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
       >
         <Icon name={wide ? 'sidebar' : 'eye'} small />
       </button>}
-      <button className="ib" title={t('common.closeEsc')} aria-label={t('diff.close')} onClick={() => close(tab.root)}>
+      {!fixed && <button className="ib" title={t('common.closeEsc')} aria-label={t('diff.close')} onClick={() => close(tab.root)}>
         <Icon name="x" small />
-      </button>
+      </button>}
     </div>
   )
 
@@ -196,7 +235,7 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
     const pairs = pairSpans(h)
     return (
       <>
-        <div className="dhk" role="row">
+        <div className="dhk" role="row" onContextMenu={menu({ hi })}>
           <span className="mono">
             @@ −{h.oldStart},{h.oldLines} +{h.newStart},{h.newLines} @@ <span className="dim">{h.section}</span>
           </span>
@@ -238,7 +277,7 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
     const on = sel.has(k)
     const cls = ['dl', l.t === '+' ? 'add' : l.t === '-' ? 'del' : '', on ? 'pick' : '', canPick && l.t !== ' ' ? 'pk' : ''].filter(Boolean).join(' ')
     return (
-      <div key={k} className={cls} role="row" onClick={(e) => clickLine(k, l, e.shiftKey)} aria-selected={on || undefined}>
+      <div key={k} className={cls} role="row" onClick={(e) => clickLine(k, l, e.shiftKey)} onContextMenu={menu({ hi: hunkOf(k), key: k, line: l })} aria-selected={on || undefined}>
         <span className="no">{l.old ?? ''}</span>
         <span className="no">{l.new ?? ''}</span>
         <span className="sn">{l.t === ' ' ? '' : l.t === '+' ? '+' : '−'}</span>
@@ -255,6 +294,7 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
       <div
         className={['dc', kind, on ? 'pick' : '', canPick && line.t !== ' ' ? 'pk' : ''].filter(Boolean).join(' ')}
         onClick={(e) => k && clickLine(k, line, e.shiftKey)}
+        onContextMenu={k ? menu({ hi: hunkOf(k), key: k, line }) : undefined}
       >
         <span className="no">{side === 'l' ? line.old : line.new}</span>
         <Text text={line.text} span={span} noEol={line.noEol} />
@@ -263,13 +303,15 @@ export function DiffView({ tab, diff, wide }: { tab: Tab; diff: DiffState; wide?
   }
 
   return (
-    <section className={wide ? 'diffv wide' : 'diffv'} aria-label="diff">
-      {head}
+    <section className={wide ? 'diffv wide' : 'diffv'} aria-label="diff" onContextMenu={menu()}>
+      {!bare && head}
       {fileActs}
       <div className="dfb">{body}</div>
     </section>
   )
 }
+
+const hunkOf = (key: string) => Number(key.split(':')[0])
 
 function Text({ text, span, noEol }: { text: string; span?: [number, number]; noEol?: boolean }) {
   const shown = text.replace(/\t/g, '    ')

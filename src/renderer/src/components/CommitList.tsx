@@ -8,6 +8,7 @@ import { colorVar, dotPrims, graphWidth, isCut, laneX, rowPrims, starPath, type 
 import type { GraphMarks, GraphTokens, Theme } from '../theme/types'
 import { resolveLook } from '../theme'
 import { chipsFor, shortDate, shortHash, type Chip } from '../format'
+import { headMenu } from '../menuPlaces'
 import { branchMenu, checkoutRow, commitMenu, switchToRef } from '../menus'
 import { ancestorMask } from '../rows'
 import { flightPath, foresee, type Foresee, type Point } from '../sky'
@@ -19,6 +20,7 @@ import { Face } from './Face'
 import { Flight } from './Flight'
 import { Icon } from './Icon'
 import { Toast } from './Toast'
+import { ViewBar } from './ViewBar'
 import { useDrag } from './Splitter'
 
 /** Lanes shown before the graph column starts clipping (user can widen it). */
@@ -260,7 +262,16 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
   return (
     <div className="center">
       <Band tab={tab} />
-      <div className="lhead" ref={headRef} style={{ gridTemplateColumns: cols }}>
+      <ViewBar tab={tab} />
+      <div
+        className="lhead"
+        ref={headRef}
+        style={{ gridTemplateColumns: cols }}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          headMenu()
+        }}
+      >
         {head('ref', t('list.col.refs'))}
         {head('graph', t('list.col.graph'))}
         <span className="hc">

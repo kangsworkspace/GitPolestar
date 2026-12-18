@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { parseStashList } from '../src/shared/gitParse'
 import type { Commit, StashEntry } from '../src/shared/types'
-import { ancestorMask, compose, insertStashes, toInput } from '../src/renderer/src/rows'
+import { ancestorMask, compose, insertStashes, shownStashes, toInput } from '../src/renderer/src/rows'
 import { layoutCommits } from '../src/renderer/src/graph/layout'
 import { checkInvariants } from './helpers/ascii'
 
 const C = (hash: string, ...parents: string[]): Commit => ({ hash, parents, author: 'mina', email: '', time: 1, refs: [], subject: hash })
-const S = (hash: string, base: string, n: number): StashEntry => ({ hash, base, ref: `stash@{${n}}`, time: 2, message: `stash ${n}` })
+const S = (hash: string, base: string, n: number): StashEntry => ({ hash, base, ref: `stash@{${n}}`, time: 2, message: `stash ${n}`, raw: `On main: stash ${n}` })
 
 // main: e ← d ← c (merge of b and a) …   feature: b ← a
 const commits = [C('e', 'd'), C('d', 'c'), C('c', 'b', 'x'), C('x', 'a'), C('b', 'a'), C('a')]
@@ -20,9 +20,9 @@ describe('stash rows', () => {
       ['s3', 'base3 idx3', 'stash@{2}', '1700000002', 'On (no branch): detached'].join('\x1f') + '\x1e'
     ].join('\n')
     expect(parseStashList(out)).toEqual([
-      { hash: 's1', base: 'base1', ref: 'stash@{0}', time: 1700000000, message: '환불 계산 실험', branch: 'main' },
-      { hash: 's2', base: 'base2', ref: 'stash@{1}', time: 1700000001, message: '1234567 feat: a', branch: 'feature/a' },
-      { hash: 's3', base: 'base3', ref: 'stash@{2}', time: 1700000002, message: 'detached', branch: undefined }
+      { hash: 's1', base: 'base1', ref: 'stash@{0}', time: 1700000000, message: '환불 계산 실험', branch: 'main', raw: 'On main: 환불 계산 실험' },
+      { hash: 's2', base: 'base2', ref: 'stash@{1}', time: 1700000001, message: '1234567 feat: a', branch: 'feature/a', raw: 'WIP on feature/a: 1234567 feat: a' },
+      { hash: 's3', base: 'base3', ref: 'stash@{2}', time: 1700000002, message: 'detached', branch: undefined, raw: 'On (no branch): detached' }
     ])
     expect(parseStashList('')).toEqual([])
   })
@@ -36,6 +36,24 @@ describe('stash rows', () => {
     expect(page2.map((c) => c.hash)).toEqual(['x', 'b', 's1', 'a'])
     expect(insertStashes(commits, stashes, placed).map((c) => c.hash)).toEqual(commits.map((c) => c.hash))
     expect(page1[1]).toMatchObject({ stash: 'stash@{0}', parents: ['d'], subject: 'stash 0' })
+  })
+
+  it('one whose commit no branch has any more stands alone, by date, once the whole history is read', () => {
+    const old = commits.map((c, i) => ({ ...c, time: 100 - i * 10 }))
+    const lost = [{ ...S('s0', 'amended', 0), time: 75 }, { ...S('s1', 'gone', 1), time: 5 }]
+    expect(insertStashes(old, lost, new Set()).some((c) => c.stash)).toBe(false)
+    const list = insertStashes(old, lost, new Set(), true)
+    expect(list.map((c) => c.hash)).toEqual(['e', 'd', 'c', 's0', 'x', 'b', 'a', 's1'])
+    expect(list.filter((c) => c.stash).map((c) => c.parents)).toEqual([[], []])
+    const inputs = list.map((c) => toInput(c, false))
+    expect(checkInvariants(layoutCommits(inputs).rows, inputs)).toEqual([])
+  })
+
+  it('hidden ones are left out', () => {
+    const all = [S('s0', 'd', 0), S('s1', 'a', 1)]
+    expect(shownStashes(all, ['s0']).map((s) => s.hash)).toEqual(['s1'])
+    expect(shownStashes(all, undefined)).toHaveLength(2)
+    expect(shownStashes(undefined, ['s0'])).toEqual([])
   })
 
   it('compose: WIP first; layout of WIP + stash rows keeps every invariant', () => {

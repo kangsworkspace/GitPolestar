@@ -61,11 +61,6 @@ export function ConflictBand({ tab }: { tab: Tab }) {
               {done && c.op === 'merge' ? t('conflict.band.continueMerge') : t('conflict.continue')}
             </button>
           )}
-          {done && c.op === 'stash' && c.stashRef && (
-            <button className="btn sm" onClick={() => void run(tab.root, { kind: 'stash-drop', ref: c.stashRef! })}>
-              {t('conflict.band.dropStash', { ref: c.stashRef })}
-            </button>
-          )}
           {skip && (
             <button className="btn sm" onClick={() => runSkip(tab.root)} {...hover(skip, t('conflict.skip'))}>
               {c.op === 'rebase' ? t('conflict.band.skipCommit') : t('conflict.band.skip')}

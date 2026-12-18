@@ -111,7 +111,7 @@ describe('parseRefs', () => {
   it('peels annotated tags and reads upstream tracking', () => {
     const out = [
       ['refs/heads/main', 'aaa', '', 'origin/main', '[ahead 1, behind 2]'].join('\x1f'),
-      ['refs/remotes/origin/HEAD', 'aaa', '', '', ''].join('\x1f'),
+      ['refs/remotes/origin/HEAD', 'aaa', '', '', '', '', 'refs/remotes/origin/team/main'].join('\x1f'),
       ['refs/remotes/origin/main', 'bbb', '', '', ''].join('\x1f'),
       ['refs/tags/v2', 'tagobj', 'ccc', '', ''].join('\x1f')
     ].join('\n')
@@ -122,6 +122,7 @@ describe('parseRefs', () => {
       ['origin/main', 'bbb'],
       ['v2', 'ccc']
     ])
+    expect(r.defaults).toEqual({ origin: 'team/main' })
     expect(parseTrack(r.refs[0].track)).toEqual({ ahead: 1, behind: 2, gone: false })
     expect(parseRefs('', '', 'abc').head.detached).toBe(true)
   })

@@ -23,8 +23,9 @@ export const GIT_ENV = {
   GIT_CONFIG_NOSYSTEM: '1'
 }
 
+/** GIT_OPTIONAL_LOCKS=0 as the app's own reads: a polled `git status` must not hold index.lock while the app writes. */
 export const git = (cwd: string, ...args: string[]): string =>
-  execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...GIT_ENV } }).trim()
+  execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...GIT_ENV, GIT_OPTIONAL_LOCKS: '0' } }).trim()
 
 /**
  * Start the built app on a throwaway profile. The PR section reads PRs when a tab opens, so every
@@ -57,9 +58,15 @@ export async function launch(
   // Native context menus can't be clicked by Playwright: pick the item by label instead of showing it.
   await app.evaluate(({ Menu }) => {
     Menu.prototype.popup = function (this: Electron.Menu, opts?: Electron.PopupOptions) {
-      const g = globalThis as { __tailPick?: string; __tailPicked?: number }
+      const g = globalThis as { __tailPick?: string; __tailPicked?: number; __tailMenu?: string[]; __tailAt?: [number?, number?] }
       const want = g.__tailPick ?? ''
-      const item = this.items.find((i) => i.label.includes(want))
+      // Submenus too: the top level first, then one level down.
+      const all = [this.items, this.items.flatMap((i) => i.submenu?.items ?? [])].flat()
+      const item = all.find((i) => i.label.includes(want) && !i.submenu)
+      // What it showed and where, for tests that look at the menu itself (menuLabels).
+      const line = (i: Electron.MenuItem): string => (i.type === 'separator' ? '-' : (i.enabled ? '' : '(x) ') + i.label)
+      g.__tailMenu = this.items.flatMap((i) => [line(i), ...(i.submenu?.items ?? []).map((s) => `  ${line(s)}`)])
+      g.__tailAt = [opts?.x, opts?.y]
       if (item && item.enabled) {
         g.__tailPicked = (g.__tailPicked ?? 0) + 1
         setTimeout(() => item.click(), 0)
@@ -67,6 +74,25 @@ export async function launch(
     }
   })
   return { app, page, gh }
+}
+
+/** Open a menu, pick nothing: its lines as shown (off = 「(x) 」, a submenu's lines indented) and where it was put. */
+export async function menuLabels(app: ElectronApplication, open: () => Promise<void>): Promise<{ lines: string[]; at: [number?, number?] }> {
+  await app.evaluate(() => {
+    const g = globalThis as { __tailPick?: string; __tailMenu?: string[] }
+    g.__tailPick = '\0'
+    g.__tailMenu = undefined
+  })
+  await open()
+  for (let i = 0; i < 50; i++) {
+    const got = await app.evaluate(() => {
+      const g = globalThis as { __tailMenu?: string[]; __tailAt?: [number?, number?] }
+      return g.__tailMenu ? { lines: g.__tailMenu, at: g.__tailAt ?? [] } : null
+    })
+    if (got) return got as { lines: string[]; at: [number?, number?] }
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  throw new Error('no menu opened')
 }
 
 /**

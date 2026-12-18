@@ -9,7 +9,8 @@ npm run dev          # 개발 창
 npm test             # Vitest — out/ 이 있으면 Playwright 로 앱도 돌린다 (TAIL_E2E=0 이면 건너뜀)
 npm run typecheck
 npm run build        # release/mac-arm64/GitPolestar.app (임시 서명)
-npm run dist         # .dmg
+npm run dist         # .dmg · .zip · latest-mac.yml (임시 서명)
+scripts/release.sh   # 릴리스 — 서명 · 공증 · GitHub 초안 (아래 「릴리스」)
 npm run check:public # 공개하면 안 되는 것이 들어갔는지
 ```
 
@@ -50,11 +51,12 @@ src/main/        메인 프로세스 — 창 · 메뉴 · IPC · 설정 파일
   git/rebase.ts  다시 정리(interactive rebase) 계획 읽기 — todo 는 shared/rebase.ts
   git/predict.ts 충돌 미리 알림 — merge-tree 로 시험 합치기(저장소는 그대로) · 옛 git 이면 겹친 파일
   gh.ts          사용자의 gh 를 부르는 곳 · PR 목록 · 만들기. 시험은 scripts/fake-gh/gh 만
+  prView.ts      PR 하나 읽기(대화 · diff) · 병합 · 닫기 · 댓글 · 리뷰 · 만들기 칸의 템플릿 · 사람 · 라벨
   publish.ts     「GitHub에 올리기」 · 「주소로 연결」
   settings.ts    ~/Library/Application Support/GitPolestar/settings.json (저장소 안엔 아무것도 안 씀)
   migrate.ts     첫 실행 때 옛 이름 폴더(Tail)의 settings.json 을 복사해 온다 (옛 폴더는 그대로)
 src/preload/     window.tail — 화면이 부를 수 있는 것 전부
-src/shared/      타입 · git 출력 파서 · diff 파서와 부분 패치(diff.ts) · 명령 미리보기(commands.ts) · todo(rebase.ts) · 저장소 규칙(rules.ts) · PR(pr.ts) · 충돌 미리 알림 파서 · 대상 고르기 · 문구(predict.ts) · 움직임 목록(motion.ts) · 올리기(publish.ts) · 토큰 가림(redact.ts) — 순수 함수
+src/shared/      타입 · git 출력 파서 · diff 파서와 부분 패치(diff.ts) · 명령 미리보기(commands.ts) · todo(rebase.ts) · 저장소 규칙(rules.ts) · PR(pr.ts) · 충돌 미리 알림 파서 · 대상 고르기 · 문구(predict.ts) · PR 본문(md.ts) · 움직임 목록(motion.ts) · 올리기(publish.ts) · 토큰 가림(redact.ts) — 순수 함수
 src/renderer/    React 화면
   src/graph/layout.ts   레인 배정 (순수, Web Worker 에서 돈다)
   src/graph/render.ts   줄 → SVG 경로 (순수, 테마 토큰을 받는다)
@@ -85,7 +87,14 @@ scripts/make-fixtures.sh   시험용 git log 고정 파일을 임시 저장소�
 
 ## PR · 올리기 (gh)
 
-시스템 `gh` 를 그대로 부른다 — 앱은 GitHub 토큰을 들지 않는다. 사이드바 「PR · gh」 칸에 열린 PR, 그래프 이름표에 `#번호`. 툴바 「PR」 또는 ⇧⌘P 로 지금 브랜치의 PR 만들기(제목 · 본문 · base · 초안 → 실행할 `gh pr create …` → 확인 띠). gh 가 없으면 PR 칸에 「gh 설치」, 로그인 안 됐으면 「GitHub 로그인」. gh 자리는 `TAIL_GH` → PATH → `/opt/homebrew/bin` · `/usr/local/bin`.
+시스템 `gh` 를 그대로 부른다 — 앱은 GitHub 토큰을 들지 않는다. 사이드바 「PR · gh」 칸에 열린 PR, 그래프 이름표에 `#번호`. 툴바 「PR」 또는 ⇧⌘P 는 지금 브랜치의 PR 을 열고, 없으면 PR 만들기를 연다.
+
+- **만들기** — 브랜치를 다른 브랜치 위로 끌어 놓거나 이름표를 우클릭한다. 받을 브랜치는 원격에 있어야 한다(`prPair`). 안 올린 커밋이 있으면 확인 띠에 `git push …` 와 `gh pr create …` 가 같이 보이고, push 가 안 되면 거기서 멈춘다. 템플릿은 원격의 받을 브랜치에서 읽는다(`templatePaths`).
+- **보기** — 목록이나 이름표의 `#번호` 를 누르면 그래프 자리에 대화 · 커밋 · 바뀐 파일(`gh pr diff`)이 나온다. 본문은 `shared/md.ts` 가 조각으로 읽고 React 가 그린다 — HTML 로 넣지 않는다.
+- **병합 · 닫기** — 명령이 보이는 확인 띠를 거친다. 병합은 화면에서 본 커밋에만 한다(`--match-head-commit`). 병합 뒤 브랜치 지우기는 원격 브랜치만이고 기본은 끔.
+- 검사 정보를 못 읽는 토큰이면 검사만 빼고 다시 읽는다.
+
+ gh 가 없으면 PR 칸에 「gh 설치」, 로그인 안 됐으면 「GitHub 로그인」. gh 자리는 `TAIL_GH` → PATH → `/opt/homebrew/bin` · `/usr/local/bin`.
 
 「GitHub에 올리기」는 `gh repo create <올릴 곳>/<이름> --private|--public --source . --remote origin --push`. gh 는 저장소를 먼저 만들고 push 를 나중에 하므로, 실패 뒤 `origin` 이 있으면 「만들어졌고 push 만 실패」로 보고 보통 Push 실패 띠로 넘긴다. 「주소로 연결」는 `git remote add origin` + `push -u` 이고, 안 되는 주소면 `origin` 을 도로 뺀다.
 
@@ -113,6 +122,43 @@ git 이 2.38 보다 낮으면 「양쪽이 같은 파일을 고쳤나」로 대�
 - 고른 문구를 한꺼번에 넣기: `node scripts/apply-copy.mjs <picked.json>` (`{ "키": "문구" }`). 시험이나 문서가 옛 문구를 쓰고 있으면 목록으로 알려 준다.
 - 영어 화면에 한국어가 남았는지: `TAIL_LANG=en scripts/smoke.sh <폴더>` → `hangul.txt` 가 비어 있어야 한다.
 
+## 릴리스
+
+`feature/*` → `develop` → 릴리스할 때만 `main`. `main` 의 커밋 하나가 릴리스 하나다.
+
+1. `develop` 에서 `package.json` 버전을 올리고, `develop` → `main` PR 을 합친다.
+2. `main` 을 받아 그 커밋에 태그 `v<버전>` 을 달고 태그를 올린다.
+3. `main` 에서 `scripts/release.sh` — 서명 · 공증 · 확인 뒤 `.dmg` · `.zip` · `.zip.blockmap` · `latest-mac.yml` 을 **초안**으로 올린다. 시험판은 `--prerelease`.
+4. GitHub 에서 초안을 보고 공개한다. 깔린 앱은 그때부터 새 버전을 본다(시험판은 보지 않는다).
+
+`main` 이 아니거나, 커밋하지 않은 변경이 있거나, `origin/main` · 태그와 어긋나면 서명 전에 멈춘다. 서명만 시험할 때는 `GITPOLESTAR_RELEASE_ALLOW_ANY_BRANCH=1` — 이때는 올리지 않는다. Actions 에는 비밀을 두지 않는다.
+
+## 자동 업데이트
+
+`electron-updater` 가 빌드한 복제본의 `origin` 저장소 릴리스를 본다(`scripts/builder-config.cjs` 가 앱에 적는다). 켜고 15초 뒤와 4시간마다, 끄는 곳은 설정 › 일반.
+
+- `src/shared/update.ts` 상태(순수) · `src/main/update.ts` 언제 볼지 · `src/main/updateEngine.ts` 받기.
+- 단추는 macOS 가 새 앱의 서명을 받아들인 뒤에만 나온다. 스스로 재시작하지 않는다.
+- Developer ID 로 서명한 빌드에서만 켜진다. 실패는 설정 폴더의 `update.log` 에만 남는다.
+- 흐름 시험은 `TAIL_FAKE_UPDATE=1` 로 서버 자리를 대신한다(`TAIL_PROFILE_DIR` 과 같이만).
+
+## 서명 · 공증
+
+`CSC_NAME` 이 없으면 `npm run build` · `dist` 는 임시 서명이고 Apple 에 아무것도 보내지 않는다. 있으면 `scripts/builder-config.cjs` 가 Developer ID · hardened runtime · 공증으로 바꾼다.
+
+`scripts/release.sh` 의 순서 — 앱 서명 · 공증 · 공증표 → 업데이트 파일 확인 → `.dmg` 서명 · 공증 · 공증표 → `codesign` · `spctl` 확인 → 초안 올리기. `--check` 는 인증서와 공증 로그인만 본다(빌드 · 전송 없음).
+
+값은 환경 변수나 저장소 밖 `~/.config/gitpolestar/release.env`(권한 600, `이름=값`)에서 읽는다.
+
+| 이름 | 뜻 |
+|---|---|
+| `CSC_NAME` | 키체인의 Developer ID Application 인증서 — 이름 · 팀 ID · SHA-1 중 하나 |
+| `APPLE_KEYCHAIN_PROFILE` | 공증 로그인 ① `xcrun notarytool store-credentials` 로 저장한 이름 |
+| `APPLE_API_KEY` · `APPLE_API_KEY_ID` · `APPLE_API_ISSUER` | ② App Store Connect API 키(`.p8` 파일 경로) |
+| `APPLE_ID` · `APPLE_APP_SPECIFIC_PASSWORD` · `APPLE_TEAM_ID` | ③ Apple ID + 앱 암호 |
+
+①②③ 중 하나만. entitlements 는 둘뿐이다 — `allow-jit`(V8)과, 앱 본체에만 `automation.apple-events`(터미널 편집기를 `osascript` 로 연다. 빠지면 hardened runtime 에서 묻지도 않고 거절된다).
+
 ## 움직임
 
 git 동작마다 1초 안팎의 별자리 움직임이 한 번 — commit · branch · merge · rebase · cherry-pick · revert · reset · push · fetch · pull · stash · pop · tag · 지우기 · Undo · 충돌 예상 · 충돌 · 해결 (목록과 말 `src/shared/motion.ts` · `src/locales` 의 `motion.*`).
@@ -129,6 +175,8 @@ git 동작마다 1초 안팎의 별자리 움직임이 한 번 — commit · bra
 scripts/smoke.sh <폴더>                # 그래프 · diff · 커밋
 zsh scripts/smoke-conflict.sh <폴더>   # 충돌
 zsh scripts/smoke-m4b.sh <폴더>        # 다시 정리 · 저장소 설정 · PR
+zsh scripts/smoke-pr.sh <폴더>         # PR 목록 · 끌어 놓기 · 만들기 · 보기 · 병합
+zsh scripts/smoke-menus.sh <폴더>      # 우클릭에서 열리는 화면 · 숨김 줄 · 태그 띠 (한국어 · 영어)
 zsh scripts/smoke-m4c.sh <폴더>        # 충돌 미리 알림 · 움직임
 zsh scripts/smoke-m5.sh <폴더>         # 좁은 툴바 · ⌘K · 끌어 놓기 · 편집기
 zsh scripts/smoke-account.sh <폴더>    # 첫 실행 · 로그인 · 계정

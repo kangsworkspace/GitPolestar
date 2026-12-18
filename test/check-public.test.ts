@@ -67,6 +67,14 @@ describe('check-public', () => {
     expect(r.out).not.toContain(KO)
   })
 
+  it('latest-mac.yml is a file name, the rest of the line is still read', () => {
+    const d = tmp()
+    put(d, 'a.ts', 'release/latest-mac.yml\n')
+    expect(run(d).code).toBe(0)
+    put(d, 'a.ts', 'latest-mac.yml on minas-ma' + 'c\n')
+    expect(run(d).out).toContain('host-name')
+  })
+
   it('big · binary · a picture with text inside', () => {
     const d = tmp()
     put(d, 'big.txt', 'a\n'.repeat(3 * 1024 * 1024))
