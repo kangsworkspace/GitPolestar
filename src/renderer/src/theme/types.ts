@@ -178,6 +178,26 @@ export interface SceneColors {
 }
 
 /**
+ * Colours of the polestar on the graph (--pole-*, 결정 2026-12-19): a blue body, white light around it.
+ * On a light theme white cannot glow on the page, so there the light is a white rim and a blue haze.
+ */
+export interface PoleColors {
+  /** Body, at the four points */
+  tip: string
+  /** Body, half-way in */
+  mid: string
+  /** Hot centre */
+  core: string
+  /** Light around the star: close to it, and half-way out (each carries its own alpha; it ends in nothing) */
+  halo: string
+  halo2: string
+  /** Thin line around the body */
+  rim: string
+  /** The four short rays between the points */
+  ray: string
+}
+
+/**
  * How the graph carries the brand (별자리): HEAD drawn as the polestar, tags as bright stars.
  * 'ring' · 'plain' are the pre-brand shapes (lane dot + accent ring, tags not marked).
  */
@@ -201,13 +221,15 @@ export interface ThemeLook {
   /** Archived cat scenes (assets/archive/cat). Kept so the cat can come back; the app draws stars now. */
   cat: CatColors
   scene: SceneColors
+  pole: PoleColors
   marks: GraphMarks
 }
 
 /** What a skin file writes: any subset; the rest comes from defaults. */
-export type LookInput = Partial<Omit<ThemeLook, 'cat' | 'scene' | 'marks'>> & {
+export type LookInput = Partial<Omit<ThemeLook, 'cat' | 'scene' | 'pole' | 'marks'>> & {
   cat?: Partial<CatColors>
   scene?: Partial<SceneColors>
+  pole?: Partial<PoleColors>
   marks?: Partial<GraphMarks>
 }
 
@@ -222,6 +244,7 @@ export interface Paint {
   L: string[]
   cat?: Partial<CatColors>
   scene?: Partial<SceneColors>
+  pole?: Partial<PoleColors>
 }
 
 export interface Theme {

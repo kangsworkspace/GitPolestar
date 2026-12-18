@@ -226,6 +226,9 @@ describe('brand assets (별자리, scripts/brand-assets.mjs) and the archived ca
       const l = resolveLook(t)
       if (t.mode === 'light') expect([t.id, l.scene.star === t.c.warn]).toEqual([t.id, false])
       expect(l.marks).toEqual({ head: 'polestar', tag: 'star' })
+      // 북극성 (결정 2026-12-19): blue with a white centre, its own colours — not the accent, not a lane
+      expect([t.id, Object.keys(l.pole).sort()]).toEqual([t.id, ['core', 'halo', 'halo2', 'mid', 'ray', 'rim', 'tip']])
+      expect([t.id, [t.c.acc, ...t.L].includes(l.pole.tip) || [t.c.acc, ...t.L].includes(l.pole.mid)]).toEqual([t.id, false])
     }
   })
   it('the app no longer loads the cat', () => {

@@ -16,8 +16,8 @@ describe('한 모양, 두 색', () => {
       const { id: _a, mode: _b, c: _c, L: _d, look: _e, ...shape } = t
       const { id: _f, mode: _g, c: _h, L: _i, look: _j, ...ref } = first
       expect(shape).toEqual(ref)
-      const { cat: _k, scene: _l, dotBg: _m, ...look } = resolveLook(t)
-      const { cat: _n, scene: _o, dotBg: _p, ...refLook } = resolveLook(first)
+      const { cat: _k, scene: _l, pole: _q, dotBg: _m, ...look } = resolveLook(t)
+      const { cat: _n, scene: _o, pole: _r, dotBg: _p, ...refLook } = resolveLook(first)
       expect(look).toEqual(refLook)
       expect(t.L).toHaveLength(first.L.length) // else a branch would take another place in the colours
     }
@@ -37,7 +37,7 @@ describe('한 모양, 두 색', () => {
       const s = readFileSync(join(ROOT, 'theme/themes', f), 'utf8')
       expect([f, s.match(/^import .*$/gm)]).toEqual([f, ["import { paint } from '../design'"]])
       const top = [...s.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1])
-      expect([f, top.filter((k) => !['id', 'mode', 'c', 'L', 'cat', 'scene'].includes(k))]).toEqual([f, []])
+      expect([f, top.filter((k) => !['id', 'mode', 'c', 'L', 'cat', 'scene', 'pole'].includes(k))]).toEqual([f, []])
     }
   })
 

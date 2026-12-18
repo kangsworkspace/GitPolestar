@@ -125,9 +125,10 @@ html[data-motion='on'] .fx-resolve .h { animation: fx-flare 0.6s ease-out 0.55s 
 
 /* the graph: HEAD = 북극성. Settles in with a small pop when HEAD moves (a new commit is a new row),
    then glows very softly. */
-.gcell .pole, .gcell .pole-glow { transform-box: fill-box; transform-origin: center; }
+.gcell .pole, .gcell .pole-glow, .gcell .pole-ray { transform-box: fill-box; transform-origin: center; }
 html[data-motion='on'] .gcell .pole { animation: fx-born 0.5s cubic-bezier(0.3, 1.6, 0.6, 1) both; }
 html[data-motion='on'] .gcell .pole-glow { animation: fx-pole 4.8s ease-in-out 0.5s infinite; }
+html[data-motion='on'] .gcell .pole-ray { animation: fx-pole-ray 4.8s ease-in-out 0.5s infinite; }
 
 /* 충돌 예상 marks (labels · sidebar): two tiny stars leaning together; a slow, faint pulse */
 .clashmark { display: inline-flex; flex: none; width: calc(var(--icon-sm) * 1.9); height: calc(var(--icon-sm) * 1.25); margin-left: var(--sp-1); color: var(--err); }
@@ -181,7 +182,8 @@ html[data-motion='on'] .fxcue { animation: drop 0.16s ease-out, fx-leave 0.3s ea
 @keyframes fx-spark-2 { from { transform: translate(calc(var(--bw) * -3), calc(var(--bw) * -5)); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fx-spark-3 { from { transform: translateY(calc(var(--bw) * 5)); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fx-twinkle-once { 0% { transform: none; } 40% { transform: scale(1.35); } 100% { transform: none; } }
-@keyframes fx-pole { 0%, 100% { opacity: 0.2; transform: none; } 50% { opacity: 0.32; transform: scale(1.18); } }
+@keyframes fx-pole { 0%, 100% { opacity: 0.78; transform: scale(0.94); } 50% { opacity: 1; transform: none; } }
+@keyframes fx-pole-ray { 0%, 100% { opacity: 0.45; transform: scale(0.8); } 50% { opacity: 1; transform: none; } }
 @keyframes fx-leave { to { opacity: 0; transform: translateY(var(--sp-3)); } }
 
 /* 이름표 끌어 놓기 (M5): over a label that would collide, its stars shake · after Merge the label it

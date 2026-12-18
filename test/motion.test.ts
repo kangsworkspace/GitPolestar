@@ -69,7 +69,7 @@ describe('「움직임 줄이기」: nothing moves unless html[data-motion="on"]
   it('HEAD (북극성) carries the classes the motion hangs on', () => {
     const g = { dot: 4, headGap: 3, lw: 2, dots: 'v2' } as never
     const p = dotPrims(10, 10, { merge: false, head: true, wip: false }, 'var(--l0)', g, { head: 'polestar', tag: 'star' })
-    expect(p.map((d) => ('cls' in d ? d.cls : undefined))).toEqual(['pole-glow', 'pole'])
+    expect(p.map((d) => ('cls' in d ? d.cls : undefined))).toEqual(['pole-glow', 'pole-ray', 'pole'])
   })
 })
 

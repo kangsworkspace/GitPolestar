@@ -39,5 +39,14 @@ export default paint({
     line: '#bcb9cc',
     mute: '#8d8aa3',
     lamp: '#fff0b8'
+  },
+  pole: {
+    tip: '#3585ff',
+    mid: '#5aa9ff',
+    core: '#ffffff',
+    halo: 'rgba(220, 235, 255, 0.78)',
+    halo2: 'rgba(220, 235, 255, 0.3)',
+    rim: 'rgba(255, 255, 255, 0.85)',
+    ray: 'rgba(207, 230, 255, 0.8)'
   }
 })
