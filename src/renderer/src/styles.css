@@ -204,6 +204,11 @@ textarea.in { resize: vertical; min-height: calc(var(--h-control) * 2.5); font-s
 .chk input { accent-color: var(--acc); margin: 0; }
 .lnk:disabled { opacity: var(--off); cursor: default; }
 .dsec .lnk { margin-left: auto; font-size: var(--fs-xs); font-weight: 500; }
+/* A narrow pane: the git word of the label goes, so nothing sits on the count or the button */
+.cpanel .dsec { container-type: inline-size; }
+.dsec > .sech { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 24em) { .dsec > .sech .en { display: none; } }
+.dsec > .n, .dsec > .lnk { flex: none; white-space: nowrap; }
 
 /* band (띠) */
 .strip { display: flex; align-items: center; gap: var(--sp-5); flex-wrap: wrap; padding: var(--sp-4) var(--sp-6); background: color-mix(in srgb, var(--acc) 9%, var(--bg)); border-bottom: var(--bw) solid color-mix(in srgb, var(--acc) 35%, transparent); font-size: var(--fs-sm); flex: none; user-select: text; }
@@ -393,12 +398,13 @@ html[data-chip='dot'] .chip.tg { color: var(--warn); }
 .fl li { gap: var(--sp-4); padding: 0 var(--sp-4); min-height: calc(var(--h-file) + var(--sp-1)); }
 .fl li + li { margin-top: var(--sp-1); }
 .fl .pth b { color: var(--ink); font-weight: 700; }
-/* A path that gives way from the middle: the folders are cut at their end (…/), and when even a few letters of them
-   do not fit beside the name they go to a second line, which is not shown. The name is cut only when it is alone. */
-.fl .fp { display: flex; flex-wrap: wrap-reverse; align-content: flex-end; min-width: 0; height: 1.35em; overflow: hidden; white-space: pre; text-overflow: clip; }
-.fl .fp .pd { flex: 1 1 5ch; max-width: max-content; display: flex; }
-.fl .fp .pdt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fl .fp b { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* A path that gives way from the middle: FilePath.tsx says how much of the folders is drawn (.cut — their start and
+   …, .gone — none); the rest of the text is there but not drawn. The name is cut only when it is alone. */
+.fl .fp { display: flex; min-width: 0; overflow: hidden; white-space: pre; text-overflow: clip; }
+.fl .fp .pd { flex: 0 99 auto; min-width: 0; overflow: hidden; }
+.fl .fp .pd.gone, .fl .fp .pdr { display: none; }
+.fl .fp .pd.cut .pdh::after { content: '…'; }
+.fl .fp b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .stl { width: calc(var(--icon) + var(--bw)); height: calc(var(--icon) + var(--bw)); display: grid; place-items: center; border-radius: var(--r-sm); font: 700 calc(var(--fs-xs) - var(--bw)) var(--mono); background: color-mix(in srgb, var(--ink2) 12%, transparent); }
 .stl.M, .stl.T { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 .stl.A, .stl.N, .stl.C { background: color-mix(in srgb, var(--ok) 16%, transparent); }
