@@ -1,6 +1,6 @@
 // 색 점검 (결정 2026-12-16): the accent is for emphasis only — where I am (HEAD star · label), what waits
 // for me (Push count), the one main button, and focus · drag. Everything else is calm.
-// The HEAD star and the 바뀐 파일 띠 are the polestar's blue (결정 2026-12-19), not the accent.
+// The accent is the polestar's blue (결정 2026-12-19); the HEAD star and the 바뀐 파일 띠 have pole tokens of their own.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

@@ -253,7 +253,7 @@ function appIconSvg(small) {
 <linearGradient id="ic-hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <filter id="ic-sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000" flood-opacity=".28"/></filter>
 <clipPath id="ic-clip"><path d="${SQ}"/></clipPath>
-<radialGradient id="ic-g"><stop offset="0" stop-color="#ff8a66" stop-opacity=".75"/><stop offset="1" stop-color="#ff8a66" stop-opacity="0"/></radialGradient>
+<radialGradient id="ic-g"><stop offset="0" stop-color="#9cc8ff" stop-opacity=".75"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient>
 <radialGradient id="ic-w"><stop offset="0" stop-color="#cfd8ff" stop-opacity=".45"/><stop offset="1" stop-color="#cfd8ff" stop-opacity="0"/></radialGradient>
 <radialGradient id="ic-neb" cx=".28" cy=".78" r=".75"><stop offset="0" stop-color="#7356e6" stop-opacity=".5"/><stop offset="1" stop-color="#7356e6" stop-opacity="0"/></radialGradient>
 </defs>
@@ -261,7 +261,7 @@ function appIconSvg(small) {
 <g clip-path="url(#ic-clip)"><rect width="1024" height="1024" fill="url(#ic-neb)"/>${dust}
 <path d="${seg}" stroke="#dfe5ff" stroke-width="${W.line}" stroke-linecap="round" stroke-linejoin="round" opacity="${W.lo}"/>
 ${lit}
-<circle cx="${P.e[0]}" cy="${P.e[1]}" r="${small ? 250 : 240}" fill="url(#ic-g)"/><path d="${sparkle(P.e[0], P.e[1], W.pole, small ? 0.22 : 0.18)}" fill="#ff7a59"/><circle cx="${P.e[0]}" cy="${P.e[1]}" r="${small ? 36 : 24}" fill="#ffe4d8"/></g>
+<circle cx="${P.e[0]}" cy="${P.e[1]}" r="${small ? 250 : 240}" fill="url(#ic-g)"/><path d="${sparkle(P.e[0], P.e[1], W.pole, small ? 0.22 : 0.18)}" fill="#5aa9ff"/><circle cx="${P.e[0]}" cy="${P.e[1]}" r="${small ? 36 : 24}" fill="#ffffff"/></g>
 <path d="${SQ}" fill="url(#ic-hl)"/>
 <path d="${SQ}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="3"/>
 </svg>\n`
