@@ -107,6 +107,14 @@ kbd { font-size: var(--fs-xs); color: var(--mute); border: var(--bw) solid var(-
 .face.shy { opacity: 0; scale: 0.4; }
 .row:hover .face.shy, .row.sel .face.shy { opacity: 1; scale: 1; }
 .gcell { display: block; overflow: hidden; }
+.poledefs { position: absolute; width: 0; height: 0; }
+.poledefs .h0 { stop-color: var(--pole-halo); }
+.poledefs .h1 { stop-color: var(--pole-halo2); }
+.poledefs .h2 { stop-color: var(--pole-halo2); stop-opacity: 0; }
+.poledefs .b0 { stop-color: var(--pole-core); }
+.poledefs .b1 { stop-color: var(--pole-mid); }
+.poledefs .b2 { stop-color: var(--pole-tip); }
+.gcell .pole { stroke-linejoin: round; }
 .gcell .edge { fill: none; stroke-width: var(--lw); stroke-linecap: round; }
 .gcell .edge.dashed { stroke-dasharray: calc(var(--lw) * 1.25) calc(var(--lw) * 1.5); }
 .refs { display: flex; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-5); overflow: hidden; }
@@ -196,6 +204,11 @@ textarea.in { resize: vertical; min-height: calc(var(--h-control) * 2.5); font-s
 .chk input { accent-color: var(--acc); margin: 0; }
 .lnk:disabled { opacity: var(--off); cursor: default; }
 .dsec .lnk { margin-left: auto; font-size: var(--fs-xs); font-weight: 500; }
+/* A narrow pane: the git word of the label goes, so nothing sits on the count or the button */
+.cpanel .dsec { container-type: inline-size; }
+.dsec > .sech { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 24em) { .dsec > .sech .en { display: none; } }
+.dsec > .n, .dsec > .lnk { flex: none; white-space: nowrap; }
 
 /* band (띠) */
 .strip { display: flex; align-items: center; gap: var(--sp-5); flex-wrap: wrap; padding: var(--sp-4) var(--sp-6); background: color-mix(in srgb, var(--acc) 9%, var(--bg)); border-bottom: var(--bw) solid color-mix(in srgb, var(--acc) 35%, transparent); font-size: var(--fs-sm); flex: none; user-select: text; }
@@ -382,8 +395,16 @@ html[data-chip='dot'] .chip.tg { color: var(--warn); }
 .av { --c: var(--l1); width: calc(var(--icon) + var(--sp-1)); height: calc(var(--icon) + var(--sp-1)); border-radius: 50%; background: var(--c); color: var(--bg); font: 700 var(--fs-xs) / 1 var(--sans); font-style: normal; display: grid; place-items: center; flex: none; }
 .dsec { margin-top: var(--sp-2); padding-top: var(--sp-6); border-top: var(--bw) solid var(--line); letter-spacing: 0.02em; font-weight: 650; }
 .fl { font: var(--fs-sm) / 1.35 var(--sans); }
-.fl li { gap: var(--sp-4); padding: 0 var(--sp-4); }
-.fl .pth b { color: var(--ink); font-weight: 600; }
+.fl li { gap: var(--sp-4); padding: 0 var(--sp-4); min-height: calc(var(--h-file) + var(--sp-1)); }
+.fl li + li { margin-top: var(--sp-1); }
+.fl .pth b { color: var(--ink); font-weight: 700; }
+/* A path that gives way from the middle: FilePath.tsx says how much of the folders is drawn (.cut — their start and
+   …, .gone — none); the rest of the text is there but not drawn. The name is cut only when it is alone. */
+.fl .fp { display: flex; min-width: 0; overflow: hidden; white-space: pre; text-overflow: clip; }
+.fl .fp .pd { flex: 0 99 auto; min-width: 0; overflow: hidden; }
+.fl .fp .pd.gone, .fl .fp .pdr { display: none; }
+.fl .fp .pd.cut .pdh::after { content: '…'; }
+.fl .fp b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .stl { width: calc(var(--icon) + var(--bw)); height: calc(var(--icon) + var(--bw)); display: grid; place-items: center; border-radius: var(--r-sm); font: 700 calc(var(--fs-xs) - var(--bw)) var(--mono); background: color-mix(in srgb, var(--ink2) 12%, transparent); }
 .stl.M, .stl.T { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 .stl.A, .stl.N, .stl.C { background: color-mix(in srgb, var(--ok) 16%, transparent); }
@@ -766,6 +787,11 @@ html[data-fx~='scan'] .app::after { content: ''; position: absolute; inset: 0; p
 /* 자동 업데이트 */
 .tbar .btn.upd { -webkit-app-region: no-drag; margin-right: var(--sp-2); }
 .rsupd { display: flex; align-items: center; gap: var(--sp-4); }
+/* The download: bar · 「42% · 49 / 112 MB」 · ×. Same in the title bar and in 설정. */
+.updp { display: inline-flex; align-items: center; gap: var(--sp-3); font: var(--fs-xs) var(--mono); color: var(--mute); white-space: nowrap; }
+.tbar .updp { -webkit-app-region: no-drag; margin-right: var(--sp-2); }
+.updbar { flex: none; width: calc(var(--h-control) * 4); height: var(--sp-2); border-radius: var(--sp-2); background: var(--p3); overflow: hidden; }
+.updbar i { display: block; height: 100%; border-radius: inherit; background: var(--acc); }
 
 /* 계정 (12-14): avatar · login code · gh 설치 · git name · email · 시작 화면 · 복제. Tokens only. */
 .av { flex: none; display: inline-grid; place-items: center; width: var(--h-control); height: var(--h-control); border-radius: 50%; overflow: hidden; background: var(--p3); color: var(--ink); border: var(--bw) solid var(--line); }
@@ -932,10 +958,10 @@ html[data-motion='on'] .wlin { animation: drop 0.25s ease-out; }
 /* ---------- 바뀐 파일 띠 · 접힌 왼쪽 영역 (12-16) ---------- */
 .rpane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .rpane > .detail { flex: 1 1 0; min-height: 0; }
-.wstrip { position: relative; flex: none; display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: calc(var(--h-control) + var(--sp-4)); padding: 0 var(--sp-8); border: 0; background: var(--acc); color: var(--accI); font: 650 var(--fs) var(--sans); text-align: left; white-space: nowrap; overflow: hidden; }
+.wstrip { position: relative; flex: none; display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: calc(var(--h-control) + var(--sp-4)); padding: 0 var(--sp-8); border: 0; background: var(--pole-band); color: var(--pole-bandI); font: 650 var(--fs) var(--sans); text-align: left; white-space: nowrap; overflow: hidden; }
 button.wstrip { cursor: pointer; }
-button.wstrip:hover { background: color-mix(in srgb, var(--acc) 88%, var(--ink)); }
-button.wstrip:focus-visible { outline: var(--bar) solid var(--accI); outline-offset: calc(var(--bar) * -2); }
+button.wstrip:hover { background: color-mix(in srgb, var(--pole-band) 88%, var(--ink)); }
+button.wstrip:focus-visible { outline: var(--bar) solid var(--pole-bandI); outline-offset: calc(var(--bar) * -2); }
 .wstrip > .ic, .wstrip > b, .wstrip .kinds { position: relative; }
 .wstrip .lead { fill: currentColor; }
 .wstrip .kinds { margin-left: auto; display: flex; gap: var(--sp-5); font: 650 var(--fs-xs) var(--mono); }

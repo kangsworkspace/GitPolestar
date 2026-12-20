@@ -11,7 +11,7 @@ import { History } from './git/history'
 import { Hub } from './git/hub'
 import { checkRepos, readBlame, readCommit, readCompare, readDiff, readFileLog, readRefs, readStatus, resolveRepo } from './git/repo'
 import { gitBinary, onCommand, runGit, setGitPath } from './git/runGit'
-import { addRecent, loadSettings, saveSettings } from './settings'
+import { addRecent, loadSettings, saveSettings, saveSettingsNow } from './settings'
 import { migrateOldSettings } from './migrate'
 import { prepareSmokeProfile, runSmoke } from './smoke'
 import { readRebasePlan } from './git/rebase'
@@ -187,7 +187,7 @@ async function createWindow(): Promise<void> {
   win.on('close', () => {
     if (!win) return
     const b = win.getBounds()
-    void saveSettings({ window: { width: b.width, height: b.height, x: b.x, y: b.y } })
+    saveSettingsNow({ window: { width: b.width, height: b.height, x: b.x, y: b.y } })
   })
   win.on('closed', () => (win = null))
   // Working-tree edits don't touch .git; re-read the status when the user comes back.
@@ -428,7 +428,7 @@ function registerIpc(): void {
       armAutoFetch(s.autoFetchMinutes)
       void buildMenu()
     }
-    if ('autoUpdate' in patch) updates.setAuto(s.autoUpdate !== false)
+    if ('autoUpdate' in patch) updates.setAuto(s.autoUpdate === true)
     if ('motion' in patch) motionSetting = s.motion
     if ('lang' in patch) applyLang(s.lang)
     if ('recent' in patch) {
@@ -522,6 +522,8 @@ function registerIpc(): void {
   ipcMain.handle('app:version', () => appVersion())
   ipcMain.handle('update:get', () => updates.get())
   ipcMain.on('update:check', () => void updates.check(true))
+  ipcMain.on('update:download', () => updates.download())
+  ipcMain.on('update:cancel', () => updates.cancel())
   // Not in the middle of a git write: the button is off then too.
   ipcMain.on('update:restart', () => busyRepos.size === 0 && updates.restart())
   ipcMain.on('app:about', () => app.showAboutPanel())
@@ -583,7 +585,7 @@ app.whenReady().then(async () => {
     syncTray()
     if (process.env.TAIL_PROFILE_DIR) (globalThis as { __tailTray?: AppTray }).__tailTray = tray
   }
-  updates.start(first.autoUpdate !== false)
+  updates.start(first.autoUpdate === true)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow()
   })

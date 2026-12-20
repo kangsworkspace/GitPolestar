@@ -66,10 +66,18 @@ describe('「움직임 줄이기」: nothing moves unless html[data-motion="on"]
     expect(s).toMatch(/\{ id: 'motion', name: t\('settings.motion'\)/)
   })
 
+  it('the star on its way, its trail and the star that would be are the polestar\'s blue, not the accent', () => {
+    const css = readFileSync(join(SRC, 'motion.css'), 'utf8')
+    for (const sel of ['.flight .trail path', '.flight .fly', '.gcell .soonstar']) {
+      const body = css.match(new RegExp(`^${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? ''
+      expect([sel, /var\(--pole-mid\)/.test(body), /var\(--acc/.test(body)]).toEqual([sel, true, false])
+    }
+  })
+
   it('HEAD (북극성) carries the classes the motion hangs on', () => {
     const g = { dot: 4, headGap: 3, lw: 2, dots: 'v2' } as never
     const p = dotPrims(10, 10, { merge: false, head: true, wip: false }, 'var(--l0)', g, { head: 'polestar', tag: 'star' })
-    expect(p.map((d) => ('cls' in d ? d.cls : undefined))).toEqual(['pole-glow', 'pole'])
+    expect(p.map((d) => ('cls' in d ? d.cls : undefined))).toEqual(['pole-glow', 'pole-ray', 'pole'])
   })
 })
 

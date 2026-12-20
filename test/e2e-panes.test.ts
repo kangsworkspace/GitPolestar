@@ -61,13 +61,13 @@ describe.skipIf(!run)('Electron flow — 바뀐 파일 띠 · 왼쪽 영역 줄�
     if (tmp) rmSync(tmp, { recursive: true, force: true })
   })
 
-  it('a strip in the accent colour tops the right pane while a commit is shown', async () => {
+  it('a strip in the blue of the pole star tops the right pane while a commit is shown', async () => {
     await strip().waitFor({ timeout: 5000 })
     expect(await strip().textContent()).toContain('바뀐 파일 3개')
     expect((await strip().textContent())!.replace(/\s/g, '')).toContain('M2N1')
     const m = await strip().evaluate((e) => {
       const probe = document.createElement('i')
-      probe.style.color = 'var(--acc)'
+      probe.style.color = 'var(--pole-band)'
       document.body.append(probe)
       const acc = getComputedStyle(probe).color
       probe.remove()

@@ -247,7 +247,7 @@ export interface Settings {
   editor?: string
   /** 설정 › 일반 › 언어. Unset = the Mac's language */
   lang?: import('./i18n').Lang
-  /** 설정 › 일반 › 자동 업데이트. Unset = on */
+  /** 설정 › 일반 › 자동 업데이트: download a new version without being asked. Unset = off (it still looks) */
   autoUpdate?: boolean
   /** 확대 (⌘+ ⌘- ⌘0, 창 틀 12-15). Unset = 100% */
   zoom?: number
@@ -456,6 +456,9 @@ export interface TailApi {
   update(): Promise<import('./update').UpdateState>
   onUpdate(cb: (s: import('./update').UpdateState) => void): () => void
   checkUpdate(): void
+  /** 「새 버전 · 업데이트」: download what the last look found */
+  downloadUpdate(): void
+  cancelUpdate(): void
   /** Quit, install the downloaded version, start again */
   restartUpdate(): void
   /** 「GitPolestar 정보」 */

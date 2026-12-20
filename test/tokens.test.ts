@@ -226,6 +226,18 @@ describe('brand assets (별자리, scripts/brand-assets.mjs) and the archived ca
       const l = resolveLook(t)
       if (t.mode === 'light') expect([t.id, l.scene.star === t.c.warn]).toEqual([t.id, false])
       expect(l.marks).toEqual({ head: 'polestar', tag: 'star' })
+      // 북극성 (결정 2026-12-19): blue with a white centre, its own colours — not a lane; the accent is its blue
+      expect([t.id, Object.keys(l.pole).sort()]).toEqual([t.id, ['band', 'bandI', 'core', 'halo', 'halo2', 'mid', 'ray', 'rim', 'tip']])
+      // what is written on the 바뀐 파일 띠 reads: 4.5:1 or more
+      const lum = (h: string): number => {
+        const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const [hi, lo] = [lum(l.pole.band), lum(l.pole.bandI)].sort((a, b) => b - a)
+      expect([t.id, (hi + 0.05) / (lo + 0.05) >= 4.5]).toEqual([t.id, true])
+      expect([t.id, t.L.includes(l.pole.tip) || t.L.includes(l.pole.mid) || t.L.includes(t.c.acc)]).toEqual([t.id, false])
+      // the label of HEAD · the Push count · the main button are the same blue as the strip, and read as well
+      expect([t.id, t.c.acc, t.c.accI]).toEqual([t.id, l.pole.band, l.pole.bandI])
     }
   })
   it('the app no longer loads the cat', () => {

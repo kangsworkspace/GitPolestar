@@ -13,6 +13,7 @@ import { t } from '@shared/i18n'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { popup } from '../menuKit'
 import { stashAction, stashFileItems, stashNow, stashOff, stashWorkItems } from '../stash'
+import { FilePath } from './FilePath'
 import { Icon } from './Icon'
 import { tx } from './Term'
 
@@ -121,7 +122,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
               {...fileKeys(() => show(f, kind))}
             >
               <b className={`stl ${l === 'N' ? 'A' : l}`}>{l}</b>
-              <span className="pth">{f.from ? `${f.from} → ${f.path}` : f.path}</span>
+              <FilePath path={f.path} from={f.from} />
               {discard && <span className="specks" aria-hidden="true" />}
               {discard && (
                 <button
@@ -166,7 +167,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
     <aside className="detail cpanel" aria-label={t('commit.panel')} ref={pane}>
       {unstaged.length > 0 && (
         <div className="dsec">
-          {tx('commit.unstaged')} <span className="n">{unstaged.length}</span>
+          <span className="sech">{tx('commit.unstaged')}</span> <span className="n">{unstaged.length}</span>
           <button className="lnk" disabled={busy} onClick={act(stageAll)} {...hover(stageAll)}>
             {tx('commit.stageAll')}
           </button>
@@ -175,7 +176,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
       {list(unstaged, 'u')}
       {staged.length > 0 && (
         <div className="dsec">
-          {tx('commit.staged')} <span className="n">{staged.length}</span>
+          <span className="sech">{tx('commit.staged')}</span> <span className="n">{staged.length}</span>
           <button className="lnk" disabled={busy} onClick={act(unstageAll)} {...hover(unstageAll)}>
             {tx('commit.unstageAll')}
           </button>

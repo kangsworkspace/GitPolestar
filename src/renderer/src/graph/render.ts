@@ -39,6 +39,24 @@ export function starPath(x: number, y: number, r: number, k: number): string {
   return `M${x} ${r1(y - r)}Q${r1(x + a)} ${r1(y - a)} ${r1(x + r)} ${y}Q${r1(x + a)} ${r1(y + a)} ${x} ${r1(y + r)}Q${r1(x - a)} ${r1(y + a)} ${r1(x - r)} ${y}Q${r1(x - a)} ${r1(y - a)} ${x} ${r1(y - r)}Z`
 }
 
+/** A thin four-point star with straight edges, turned by `turn` (radians): the short rays of the polestar. */
+export function rayPath(x: number, y: number, r: number, k: number, turn: number): string {
+  const pts: string[] = []
+  for (let i = 0; i < 8; i++) {
+    const rr = i % 2 ? r * k : r
+    const a = turn + (i * Math.PI) / 4 - Math.PI / 2
+    pts.push(`${r1(x + rr * Math.cos(a))} ${r1(y + rr * Math.sin(a))}`)
+  }
+  return `M${pts.join('L')}Z`
+}
+
+/** ids of the two gradients the polestar is filled with (CommitList draws them once, styles.css colours them). */
+export const POLE_HALO = 'pole-halo'
+export const POLE_BODY = 'pole-body'
+/** How far the light reaches past the star, and where its even part ends (0–1 of the halo's radius). */
+export const POLE_SPREAD = 6
+export const POLE_HALO_FLAT = 0.26
+
 /** Left/right padding of the graph column (v2: round(lane * .75) + 2). */
 export function graphPad(g: GraphTokens): number {
   return Math.round(g.lane * 0.75) + 2
@@ -117,14 +135,15 @@ export function dotPrims(cx: number, cy: number, f: DotFlags, color: string, g: 
     const h = 2 * d - 1
     return [{ kind: 'rect', x: cx - d + 0.5, y: cy - d + 0.5, w: h, h, rx: thin, fill: 'var(--mute)' }]
   }
-  // 별자리: HEAD = the polestar — a soft accent glow and an accent four-point star, no ring.
-  // Sized to the HEAD ring it replaces (d + headGap), so rows and lanes keep their room.
+  // 별자리: HEAD = the polestar — a blue star with a white-hot centre, white light around it and four short
+  // rays between its points (결정 2026-12-19; colours --pole-*). No ring. The light stays inside the row.
   if (f.head && marks.head === 'polestar') {
     const R = d + g.headGap
     return [
-      // cls: motion.css lets the star settle in when HEAD moves and the glow breathe (M4c)
-      { kind: 'circle', cx, cy, r: R, fill: 'var(--acc)', opacity: 0.2, cls: 'pole-glow' },
-      { kind: 'path', d: starPath(cx, cy, R + 0.5, 0.26), fill: 'var(--acc)', cls: 'pole' }
+      // cls: motion.css lets the star settle in when HEAD moves, the light breathe and the rays twinkle
+      { kind: 'circle', cx, cy, r: R + POLE_SPREAD, fill: `url(#${POLE_HALO})`, cls: 'pole-glow' },
+      { kind: 'path', d: rayPath(cx, cy, r1(R * 0.95), 0.22, Math.PI / 4), fill: 'var(--pole-ray)', cls: 'pole-ray' },
+      { kind: 'path', d: starPath(cx, cy, R + 1.5, 0.25), fill: `url(#${POLE_BODY})`, stroke: 'var(--pole-rim)', sw: 1, cls: 'pole' }
     ]
   }
   // 별자리: a tagged commit is a bright star in its lane colour (a merge keeps its hollow ring around it).

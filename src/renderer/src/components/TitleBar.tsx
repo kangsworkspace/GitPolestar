@@ -4,7 +4,7 @@ import { shortHome } from '@shared/home'
 import { t } from '@shared/i18n'
 import { useStore, type Tab } from '../store'
 import { useAccount } from '../account'
-import { UpdateRestart } from './Update'
+import { UpdateChip } from './Update'
 import { Avatar } from './Account'
 import { Icon, Mark } from './Icon'
 
@@ -168,7 +168,7 @@ export function TitleBar() {
           <span className="tbn">{hidden.length}</span>
         </button>
       )}
-      <UpdateRestart />
+      <UpdateChip />
       <button className="tbi" aria-label={t('settings.title')} title={t('settings.button')} onClick={() => s().toggleSettings(true)}>
         <Icon name="gear" small />
       </button>

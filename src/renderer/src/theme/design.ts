@@ -12,6 +12,6 @@ const DESIGN: Pick<Theme, 'g' | 'm' | 'look'> = {
   look: { chip: 'tint', tool: 'stacked' }
 }
 
-export function paint({ cat, scene, ...colours }: Paint): Theme {
-  return { ...colours, g: DESIGN.g, m: DESIGN.m, look: { ...DESIGN.look, cat, scene } }
+export function paint({ cat, scene, pole, ...colours }: Paint): Theme {
+  return { ...colours, g: DESIGN.g, m: DESIGN.m, look: { ...DESIGN.look, cat, scene, pole } }
 }

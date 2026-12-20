@@ -1,5 +1,6 @@
 // 색 점검 (결정 2026-12-16): the accent is for emphasis only — where I am (HEAD star · label), what waits
-// for me (바뀐 파일 띠 · Push count), the one main button, and focus · drag. Everything else is calm.
+// for me (Push count), the one main button, and focus · drag. Everything else is calm.
+// The accent is the polestar's blue (결정 2026-12-19); the HEAD star and the 바뀐 파일 띠 have pole tokens of their own.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -31,10 +32,16 @@ describe('포인트 색은 강조에만', () => {
 
   it.each([
     ['HEAD label', '.chip.head'],
-    ['바뀐 파일 띠', '.wstrip'],
     ['main button', '.btn.pri'],
     ['commits to push', '.tb .bd.go']
   ])('emphasised: %s', (_what, sel) => expect(accent(sel)).toBe(true))
+
+  it('바뀐 파일 띠 is the polestar\'s blue with its own ink, not the accent', () => {
+    const body = rules.filter((r) => /^(button)?\.wstrip(:[\w-]+)?$/.test(r.sel)).map((r) => r.body).join(' ')
+    expect(body).toMatch(/background: var\(--pole-band\)/)
+    expect(body).toMatch(/color: var\(--pole-bandI\)/)
+    expect(body).not.toMatch(/var\(--acc/)
+  })
 
   it('the conflict panel keeps its two-line file name to itself (paths elsewhere stay on one line)', () => {
     expect(rules.filter((r) => /^\.pth\b/.test(r.sel)).map((r) => r.sel)).toEqual([])
