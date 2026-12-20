@@ -428,7 +428,7 @@ function registerIpc(): void {
       armAutoFetch(s.autoFetchMinutes)
       void buildMenu()
     }
-    if ('autoUpdate' in patch) updates.setAuto(s.autoUpdate !== false)
+    if ('autoUpdate' in patch) updates.setAuto(s.autoUpdate === true)
     if ('motion' in patch) motionSetting = s.motion
     if ('lang' in patch) applyLang(s.lang)
     if ('recent' in patch) {
@@ -522,6 +522,8 @@ function registerIpc(): void {
   ipcMain.handle('app:version', () => appVersion())
   ipcMain.handle('update:get', () => updates.get())
   ipcMain.on('update:check', () => void updates.check(true))
+  ipcMain.on('update:download', () => updates.download())
+  ipcMain.on('update:cancel', () => updates.cancel())
   // Not in the middle of a git write: the button is off then too.
   ipcMain.on('update:restart', () => busyRepos.size === 0 && updates.restart())
   ipcMain.on('app:about', () => app.showAboutPanel())
@@ -583,7 +585,7 @@ app.whenReady().then(async () => {
     syncTray()
     if (process.env.TAIL_PROFILE_DIR) (globalThis as { __tailTray?: AppTray }).__tailTray = tray
   }
-  updates.start(first.autoUpdate !== false)
+  updates.start(first.autoUpdate === true)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow()
   })

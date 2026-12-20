@@ -102,6 +102,8 @@ const api: TailApi = {
     return () => ipcRenderer.removeListener('update:state', h)
   },
   checkUpdate: () => ipcRenderer.send('update:check'),
+  downloadUpdate: () => ipcRenderer.send('update:download'),
+  cancelUpdate: () => ipcRenderer.send('update:cancel'),
   restartUpdate: () => ipcRenderer.send('update:restart'),
   about: () => ipcRenderer.send('app:about'),
   shortcuts: () => ipcRenderer.invoke('app:shortcuts'),
