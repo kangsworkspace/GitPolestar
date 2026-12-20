@@ -91,10 +91,14 @@ describe('check-public', () => {
     const d = tmp()
     const id = 'zebra' + 'corp'
     put(d, 'README.md', `git clone https://github.com/${id}/GitPolestar.git\n`)
+    put(d, 'README.en.md', `[![release](https://img.shields.io/github/v/release/${id}/GitPolestar)](https://github.com/${id}/GitPolestar/releases/latest)\n`)
     put(d, 'a.ts', `mina@shop-web.test 7+mina@users.noreply.github.com git@github.com:shop/a.git\n${WORD}s ~/Library https://mina@github.com/a/b\n`)
     expect(run(d)).toMatchObject({ code: 0 })
     put(d, 'README.md', `by ${id}\n`)
     expect(run(d).out).toContain('README.md:1  forbidden-word')
+    // Only there: the same address in another file is the account name again.
+    put(d, 'docs.md', `https://github.com/${id}/GitPolestar\n`)
+    expect(run(d).out).toContain('docs.md:1  forbidden-word')
   })
 
   it('ignored files are not published; no .git is made; nothing to check is not 「clean」', () => {

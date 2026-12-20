@@ -12,6 +12,7 @@
 !/CONTRIBUTING.md
 !/LICENSE
 !/README.md
+!/README.en.md
 !/electron-builder.yml
 !/electron.vite.config.mts
 !/package.json

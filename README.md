@@ -1,53 +1,54 @@
+<div align="center">
+
+<img src="build/icon.png" width="112" alt="GitPolestar">
+
 # GitPolestar
 
-커밋 그래프 · 커밋 · 브랜치 · pull / push · rebase · PR 만 하는 가벼운 맥용 git 앱. AI 기능은 없다.
-git 을 다시 구현하지 않고 맥에 있는 `git` 과 `gh` 를 그대로 부른다. 버튼에 마우스를 올리면 실행할 명령이 아래 명령 줄에 먼저 보인다.
+브랜치가 엉켜도 길은 잃지 않게.<br>그래프 · 커밋 · 브랜치 · PR 만 하는 가벼운 맥용 git 앱.
+
+[![release](https://img.shields.io/github/v/release/kangsworkspace/GitPolestar?label=release&color=1c5fd6)](https://github.com/kangsworkspace/GitPolestar/releases/latest)
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B%20%C2%B7%20Apple%20Silicon-555)
+[![MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
+
+**한국어** | [English](README.en.md)
+
+<!-- 소개 페이지 · Website: (배포 뒤 주소를 넣는다) -->
 
 ![커밋 그래프와 커밋 내용](docs/images/ko/graph.png)
 
-무료 · MIT. 앱 화면은 한국어 · 영어 — 맥 언어를 따르고, 설정(⌘,) › 일반 › 언어에서 고를 수 있다.
+### [↓ macOS용 받기 (Apple Silicon)](https://github.com/kangsworkspace/GitPolestar/releases/latest/download/GitPolestar-arm64.dmg)
+
+</div>
+
+맥에 있는 `git` 과 `gh` 를 그대로 부른다. 버튼에 마우스를 올리면 실행할 명령이 먼저 보인다. AI 기능은 없다. 무료 · MIT.
+
+## 설치
+
+1. [`GitPolestar-arm64.dmg`](https://github.com/kangsworkspace/GitPolestar/releases/latest/download/GitPolestar-arm64.dmg) 를 받는다.
+2. 열어서 앱을 「응용 프로그램」 폴더로 끈다.
+3. 연다. Apple 서명 · 공증이 돼 있어 그냥 열린다.
+
+새 버전이 나오면 창 맨 위에 「새 버전 · 업데이트」 단추가 뜬다. 누르면 받고, 다 받으면 「재시작해서 업데이트」. 알아서 받게 하려면 설정(⌘,) › 일반 › 자동 업데이트.
 
 ## 화면
 
 | | |
 |---|---|
 | ![충돌 예상 띠와 부딪히는 파일](docs/images/ko/predict.png) | ![3분할 병합](docs/images/ko/merge.png) |
-| merge 하기 전에 충돌 미리 알림 | 3분할 병합 |
-| ![시작 화면](docs/images/ko/start.png) | |
-| 시작 화면 | |
+| **충돌 미리 알림** — merge · rebase 전에 부딪힐 파일을 본다 | **3분할 병합** — 내 쪽 · 들어오는 쪽 · 둘 다 |
+| ![커밋 그래프](docs/images/ko/graph.png) | ![시작 화면](docs/images/ko/start.png) |
+| **그래프** — 파란 북극성이 지금 있는 커밋 | **시작 화면** — 열기 · 복제 · 새로 만들기 |
 
-<details>
-<summary>English</summary>
-
-![Commit graph and commit details](docs/images/en/graph.png)
-
-| | |
-|---|---|
-| ![Conflict warning with the files that collide](docs/images/en/predict.png) | ![3-way merge](docs/images/en/merge.png) |
-| Conflicts shown before you merge | 3-way merge |
-| ![Start screen](docs/images/en/start.png) | |
-| Start screen | |
-
-</details>
+앱 화면은 한국어 · 영어. 맥 언어를 따르고 설정 › 일반 › 언어에서 고른다.
 
 ## 필요한 것
 
-- Apple Silicon 맥
+- Apple Silicon 맥 · macOS 13 이상
 - `git` (2.38 이상이면 충돌 미리 알림이 줄 단위까지 나온다)
 - GitHub 를 쓰려면 [`gh`](https://cli.github.com). 없으면 앱 안에 「gh 설치」 버튼이 나온다
 
-## 설치
-
-아직 Apple 개발자 서명을 한 배포판이 없다. 저장소를 받아 직접 만든다(Node 22 이상).
-
-```sh
-npm install
-npm run dist       # release/GitPolestar-<버전>-arm64.dmg
-```
-
-`.dmg` 를 열어 응용 프로그램으로 옮긴다. 임시 서명만 있고 공증이 없어 처음 한 번 맥이 막는다 — 앱을 오른쪽 클릭 → 열기, 또는 시스템 설정 › 개인정보 보호 및 보안 › 「그래도 열기」.
-
-## 쓰기
+<details>
+<summary><b>쓰기</b> — 하고 싶은 일을 어디서 하나</summary>
 
 | 하고 싶은 일 | 어디서 |
 |---|---|
@@ -84,7 +85,10 @@ GitHub 에 빈 저장소가 이미 있거나 다른 서비스를 쓰면 시트 �
 
 merge · rebase 를 하기 전에 지금 브랜치와 다른 브랜치가 부딪힐지 미리 본다. 시험 합치기는 임시 폴더에서만 하고 저장소는 그대로다.
 
-## 단축키
+</details>
+
+<details>
+<summary><b>단축키</b></summary>
 
 | 어디 | 키 |
 |---|---|
@@ -103,9 +107,11 @@ merge · rebase 를 하기 전에 지금 브랜치와 다른 브랜치가 부딪
 
 앱 안에서는 상태 막대의 ⌨ 로 본다.
 
+</details>
+
 ## 개인정보
 
-- 서버가 없다. 앱이 바깥과 주고받는 건 `git` · `gh` 가 하는 일과 GitHub 프로필 그림, GitHub Releases 의 새 버전 확인뿐이다(새 버전 확인은 설정에서 끈다. 「gh 설치」를 누르면 Homebrew).
+- 서버가 없다. 앱이 바깥과 주고받는 건 `git` · `gh` 가 하는 일, GitHub 프로필 그림, GitHub Releases 의 새 버전 확인뿐이다. 새 버전은 눌러야 받는다(「gh 설치」를 누르면 Homebrew).
 - GitHub 토큰을 보거나 저장하지 않는다. 로그인은 `gh` 가 맡아 키체인에 둔다.
 - 명령 기록은 켜 있는 동안 메모리에만 있다. 원격 주소에 토큰이 들어 있으면 명령 줄 · 기록 · 실패 띠에서 `***` 로 가린다.
 - 앱이 파일로 남기는 건 설정(`~/Library/Application Support/GitPolestar/settings.json`) — 연 저장소 경로와 고른 값.
@@ -113,14 +119,17 @@ merge · rebase 를 하기 전에 지금 브랜치와 다른 브랜치가 부딪
 ## 삭제
 
 1. 앱을 끄고 `GitPolestar.app` 을 휴지통으로.
-2. 설정까지 지우려면:
+2. 설정 · 캐시까지 지우려면:
 
 ```sh
 rm -rf ~/Library/Application\ Support/GitPolestar
+rm -rf ~/Library/Caches/app.gitpolestar ~/Library/Caches/app.gitpolestar.ShipIt ~/Library/Caches/gitpolestar-updater
+rm -rf ~/Library/HTTPStorages/app.gitpolestar
 defaults delete app.gitpolestar
 ```
 
-앱이 대신 해 준 일이지만 다른 도구도 쓰는 것이라 남는다. 필요 없을 때만 지운다.
+<details>
+<summary>앱이 대신 해 준 일 — 다른 도구도 쓰는 것이라 남는다</summary>
 
 | 남는 것 | 되돌리기 |
 |---|---|
@@ -129,9 +138,16 @@ defaults delete app.gitpolestar
 | git 이름 · 이메일 | `git config --global --unset user.name` · `user.email` |
 | 복제하거나 만든 저장소 폴더 | 그대로 — 앱과 상관없는 보통 폴더 |
 
-## 함께 만들기
+</details>
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · 참고한 오픈소스는 [docs/references.md](docs/references.md).
+## 직접 만들기 · 함께 만들기
+
+```sh
+npm install
+npm run dist       # release/GitPolestar-<버전>-arm64.dmg (임시 서명 — 처음 열 때 맥이 한 번 막는다)
+```
+
+개발 · 시험 · 릴리스는 [CONTRIBUTING.md](CONTRIBUTING.md), 참고한 오픈소스는 [docs/references.md](docs/references.md).
 
 ## 라이선스
 
