@@ -104,7 +104,7 @@ describe('release.sh', () => {
     tool('xcrun', `[ "$1 $2" = "notarytool submit" ] && printf '{"id":"job-1","status":"%s"}' "\${NOTARY:-Accepted}"; [ "$1 $2" != "notarytool $FAIL" ]`)
     tool('codesign', `[ "$1" = -dvv ] && printf 'CodeDirectory flags=0x10000(runtime)\\nAuthority=%s Application: Mina\\nTimestamp=now\\n' "\${AUTHORITY:-Developer ID}" >&2; exit 0`)
     tool('spctl', 'exit 0')
-    tool('gh', `[ "$1 $2" = "release view" ] && exit "\${RELEASED:-1}"; [ "$1 $2" = "release create" ] && exit "\${UPLOAD:-0}"; [ "$1 $2" = "auth status" ] && exit "\${GH_AUTH:-0}"; exit 1`)
+    tool('gh', `[ "$1 $2" = "release view" ] && exit "\${RELEASED:-1}"; [ "$1 $2" = "release create" ] && { for a; do [ "$p" = --notes-file ] && cp "$a" "$CALLS.notes"; p=$a; done; exit "\${UPLOAD:-0}"; }; [ "$1 $2" = "auth status" ] && exit "\${GH_AUTH:-0}"; exit 1`)
     tool(
       'npm',
       `A=release/mac-arm64/GitPolestar.app; F=GitPolestar-${VERSION}-arm64
@@ -226,6 +226,22 @@ printf 'version: ${VERSION}\npath: %s.zip\nsha512: %s\n' $F "$(openssl dgst -sha
     const no = run({ UPLOAD: '1' })
     expect(no.code).toBe(1)
     expect(no.out).toContain('다시 빌드하지 말고')
+  })
+  it('the notes begin with which file to take; gh writes the rest after it', () => {
+    saved(GOOD)
+    const r = run({})
+    const last = r.calls.at(-1)!
+    expect(last).toMatch(/--notes-file \S+ --generate-notes$/)
+    const dmg = `GitPolestar-${VERSION}-arm64.dmg`
+    const notes = readFileSync(`${log}.notes`, 'utf8')
+    expect(notes.startsWith('## 받기 · Download\n')).toBe(true)
+    expect(notes).toContain(`**macOS (Apple Silicon)** → [\`${dmg}\`](https://github.com/shop/shop-web/releases/download/${TAG}/${dmg})`)
+    expect(notes).toContain(`Download **\`${dmg}\`** only`)
+    for (const s of ['`.zip`', '`.blockmap`', '`latest-mac.yml`', 'No Intel build yet']) expect(notes).toContain(s)
+    // Nothing of this Mac: no folder of the build, no home.
+    expect(notes).not.toMatch(/release\/|\/Users\/|\/var\/|\/tmp\//)
+    // The file is gone with the temp folder once the script ends.
+    expect(existsSync(last.match(/--notes-file (\S+)/)![1])).toBe(false)
   })
   it('an update file that is missing or does not match: nothing is uploaded', () => {
     saved(GOOD)

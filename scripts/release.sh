@@ -150,7 +150,23 @@ FILES=("$DMG" "$ZIP" "$ZIP.blockmap" $YML)
 if [[ -z $TRIAL ]]; then
   # 6. A draft: nobody sees it, and no app updates to it, until it is published on GitHub.
   step "GitHub 릴리스 초안"
-  UP=(gh release create "$TAG" $FILES --repo $REPO --verify-tag --draft $PRE --title "GitPolestar $VERSION" --generate-notes)
+  # Which file to take comes first: the page lists four, and only the .dmg is for people. gh puts its own notes after it.
+  F=${DMG:t}; URL=https://github.com/$REPO/releases/download/$TAG/$F
+  case $F in
+    *-arm64.dmg) MAC="macOS (Apple Silicon)"; ELSE="> Intel 맥 판은 아직 없어요. · No Intel build yet." ;;
+    *-x64.dmg) MAC="macOS (Intel)"; ELSE="> Apple Silicon 판은 아직 없어요. · No Apple Silicon build yet." ;;
+    *) MAC=macOS; ELSE= ;;
+  esac
+  NOTES=$TMP/notes.md
+  print -r -- "## 받기 · Download
+
+**$MAC** → [\`$F\`]($URL) 하나만 받으면 돼요. 열어서 앱을 「응용 프로그램」 폴더로 끌어 놓으세요.
+
+Download **\`$F\`** only, open it, and drag the app to Applications.
+
+> \`.zip\` · \`.blockmap\` · \`latest-mac.yml\` 은 앱 자동 업데이트가 쓰는 파일이에요. 받지 않아도 돼요. · The other files are for in-app updates.
+$ELSE" > $NOTES
+  UP=(gh release create "$TAG" $FILES --repo $REPO --verify-tag --draft $PRE --title "GitPolestar $VERSION" --notes-file $NOTES --generate-notes)
   $UP || die "올리기 실패 — 서명 · 공증은 끝났다. 다시 빌드하지 말고, 초안이 남았으면 지운 뒤: ${(j: :)${(@q)UP}}"
 fi
 
