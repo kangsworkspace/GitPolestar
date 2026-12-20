@@ -4,7 +4,7 @@ import { t } from '@shared/i18n'
 import type { Commit, RefList } from '@shared/types'
 import { facesOf } from '../graph/faces'
 import type { LayoutRow } from '../graph/layout'
-import { colorVar, dotPrims, graphWidth, isCut, laneX, rowPrims, starPath, type DotPrim } from '../graph/render'
+import { colorVar, dotPrims, graphWidth, isCut, laneX, POLE_BODY, POLE_HALO, POLE_HALO_FLAT, rowPrims, starPath, type DotPrim } from '../graph/render'
 import type { GraphMarks, GraphTokens, Theme } from '../theme/types'
 import { resolveLook } from '../theme'
 import { chipsFor, shortDate, shortHash, type Chip } from '../format'
@@ -29,6 +29,28 @@ const AUTO_MAX_LANES = 10
 const PREFETCH_ROWS = 60
 /** motion.css: the polestar has landed and its trail is gone by then. */
 const FLIGHT_MS = 900
+
+/** The two fills of the polestar, once for the whole list (colours: styles.css .poledefs). Not display: none — a hidden gradient paints nothing. */
+function PoleDefs() {
+  return (
+    <svg className="poledefs" aria-hidden="true">
+      <defs>
+        <radialGradient id={POLE_HALO}>
+          <stop className="h0" offset={0} />
+          <stop className="h0" offset={POLE_HALO_FLAT} />
+          <stop className="h1" offset={(1 + POLE_HALO_FLAT) / 2} />
+          <stop className="h2" offset={1} />
+        </radialGradient>
+        <radialGradient id={POLE_BODY}>
+          <stop className="b0" offset={0} />
+          <stop className="b0" offset={0.18} />
+          <stop className="b1" offset={0.64} />
+          <stop className="b2" offset={1} />
+        </radialGradient>
+      </defs>
+    </svg>
+  )
+}
 
 function Dots({ dots }: { dots: DotPrim[] }) {
   return dots.map((d, i) =>
@@ -263,6 +285,7 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
     <div className="center">
       <Band tab={tab} />
       <ViewBar tab={tab} />
+      <PoleDefs />
       <div
         className="lhead"
         ref={headRef}

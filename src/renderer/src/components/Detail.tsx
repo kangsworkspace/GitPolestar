@@ -16,6 +16,7 @@ import { CommitPanel } from './CommitPanel'
 import { ConflictPanel } from './ConflictPanel'
 import { useConflict } from '../conflict'
 import { DiffSlot } from './DiffSlot'
+import { FilePath } from './FilePath'
 import { Icon } from './Icon'
 import { WorkStrip } from './WorkStrip'
 import { tx } from './Term'
@@ -162,11 +163,7 @@ export function FileList({ files, open, onOpen, onMenu, extra }: { files: Change
           {...(onOpen ? fileKeys(() => onOpen(f)) : {})}
         >
           <b className={`stl ${f.status}`}>{f.status}</b>
-          <span className="pth">
-            {f.from ? `${f.from} → ` : ''}
-            {dirOf(f.path)}
-            <b>{baseOf(f.path)}</b>
-          </span>
+          <FilePath path={f.path} from={f.from} />
           {f.binary ? (
             <span className="fn mono dim">bin</span>
           ) : f.adds !== undefined ? (
@@ -255,5 +252,3 @@ function StashDetail({ tab, stash, files, error, wide }: { tab: Tab; stash: Stas
   )
 }
 
-const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/') + 1)
-const baseOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)

@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { DEFAULT_SETTINGS, type Settings } from '../shared/types'
@@ -47,6 +48,23 @@ export async function saveSettings(patch: Partial<Settings>): Promise<Settings> 
   })
   await writing
   return cache
+}
+
+/**
+ * The same, done before this returns: for the window closing, when the app may be gone before a promise ends
+ * (⌘Q left settings.json.tmp and lost where the window was). A file of its own, so a write still running is not cut.
+ */
+export function saveSettingsNow(patch: Partial<Settings>): void {
+  if (!cache) return
+  cache = { ...cache, ...patch }
+  try {
+    const f = file()
+    mkdirSync(dirname(f), { recursive: true })
+    writeFileSync(f + '.now', JSON.stringify(cache, null, 2))
+    renameSync(f + '.now', f)
+  } catch {
+    // Where the window was is not worth stopping a quit.
+  }
 }
 
 export async function addRecent(root: string): Promise<Settings> {

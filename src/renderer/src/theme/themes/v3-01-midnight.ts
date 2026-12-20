@@ -15,9 +15,9 @@ export default paint({
     ink2: '#bcb9cc',
     mute: '#8d8aa3',
     chrome: '#0f0e16',
-    acc: '#ff7a59',
-    accT: '#ff8d70',
-    accI: '#1d0f0a',
+    acc: '#5aa9ff',
+    accT: '#7dbcff',
+    accI: '#06142b',
     ok: '#52d3a3',
     warn: '#f5c76b',
     err: '#ff7d88',
@@ -39,5 +39,16 @@ export default paint({
     line: '#bcb9cc',
     mute: '#8d8aa3',
     lamp: '#fff0b8'
+  },
+  pole: {
+    tip: '#3585ff',
+    mid: '#5aa9ff',
+    core: '#ffffff',
+    halo: 'rgba(220, 235, 255, 0.78)',
+    halo2: 'rgba(220, 235, 255, 0.3)',
+    rim: 'rgba(255, 255, 255, 0.85)',
+    ray: 'rgba(207, 230, 255, 0.8)',
+    band: '#5aa9ff',
+    bandI: '#06142b'
   }
 })

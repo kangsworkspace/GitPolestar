@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { layoutCommits } from '../src/renderer/src/graph/layout'
-import { colorVar, dotPrims, graphPad, graphWidth, rowPrims, segment, starPath } from '../src/renderer/src/graph/render'
+import { colorVar, dotPrims, graphPad, graphWidth, rayPath, rowPrims, segment, starPath } from '../src/renderer/src/graph/render'
 import type { GraphTokens } from '../src/renderer/src/theme/types'
 
 const g: GraphTokens = { rh: 30, lane: 16, lw: 2, dot: 4.5, radius: 6, edge: 'round', dots: 'v2', headGap: 3.5 }
@@ -46,15 +46,17 @@ describe('graph render (pure)', () => {
     expect(dotPrims(0, 0, { merge: true, head: false, wip: false }, 'x', v1)[0]).toMatchObject({ r: 3.5, fill: 'x' })
   })
 
-  it('별자리 marks: HEAD = polestar (glow + accent star, no ring), tag = star in the lane colour', () => {
+  it('별자리 marks: HEAD = polestar (light · rays · blue star, no ring, no accent), tag = star in the lane colour', () => {
     const c = 'var(--l0)'
     const m = { head: 'polestar', tag: 'star' } as const
     const head = dotPrims(0, 0, { merge: false, head: true, wip: false }, c, g, m)
-    expect(head).toHaveLength(2)
-    expect(head[0]).toMatchObject({ kind: 'circle', r: 8, fill: 'var(--acc)', opacity: 0.2 })
-    expect(head[1]).toMatchObject({ kind: 'path', fill: 'var(--acc)' })
+    expect(head).toHaveLength(3)
+    expect(head[0]).toMatchObject({ kind: 'circle', r: 14, fill: 'url(#pole-halo)' })
+    expect(head[1]).toMatchObject({ kind: 'path', d: rayPath(0, 0, 7.6, 0.22, Math.PI / 4), fill: 'var(--pole-ray)' })
+    expect(head[2]).toMatchObject({ kind: 'path', d: starPath(0, 0, 9.5, 0.25), fill: 'url(#pole-body)', stroke: 'var(--pole-rim)' })
+    expect(JSON.stringify(head)).not.toContain('--acc')
     // HEAD wins over tag; WIP and stash keep their own shapes
-    expect(dotPrims(0, 0, { merge: false, head: true, wip: false, tag: true }, c, g, m)[1]).toMatchObject({ fill: 'var(--acc)' })
+    expect(dotPrims(0, 0, { merge: false, head: true, wip: false, tag: true }, c, g, m)).toEqual(head)
     expect(dotPrims(0, 0, { merge: false, head: false, wip: true }, c, g, m)[0]).toMatchObject({ stroke: 'var(--mute)' })
     const tag = dotPrims(0, 0, { merge: false, head: false, wip: false, tag: true }, c, g, m)
     expect(tag).toEqual([{ kind: 'path', d: starPath(0, 0, 7.2, 0.3), fill: c, stroke: 'var(--dot-bg)', sw: 1.5 }])
@@ -62,7 +64,9 @@ describe('graph render (pure)', () => {
     expect(mergeTag.map((x) => x.kind)).toEqual(['circle', 'path'])
     // the star stays inside its lane and row
     expect(7.2 * 2).toBeLessThan(g.lane)
-    expect(8.5 * 2).toBeLessThan(g.rh)
+    expect(9.5 * 2).toBeLessThan(g.rh)
+    expect(14 * 2).toBeLessThan(g.rh) // the light too: the row cuts what leaves it
+    expect(rayPath(0, 0, 10, 0.2, 0)).toBe('M0 -10L1.41 -1.41L10 0L1.41 1.41L0 10L-1.41 1.41L-10 0L-1.41 -1.41Z')
   })
 
   it('without marks (default) the shapes are the pre-brand ones', () => {

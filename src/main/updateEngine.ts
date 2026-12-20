@@ -38,23 +38,25 @@ function logger() {
 
 /** electron-updater on the address in Resources/app-update.yml (electron-builder.yml `publish`). */
 export async function loadEngine(): Promise<UpdateEngine> {
-  const { autoUpdater } = await import('electron-updater')
+  const { autoUpdater, CancellationToken } = await import('electron-updater')
   let tell: (e: UpdateEvent) => void = () => undefined
   let stop: (() => void) | undefined
   autoUpdater.logger = logger()
   // It would send GitHub a number that is this Mac's own, for staged rollouts we do not do.
   autoUpdater.requestHeaders = { 'x-user-staging-id': '0' }
   // Squirrel takes the new app (and checks who signed it) as soon as it is here; it goes in when the app quits.
-  autoUpdater.autoDownload = true
+  // What was downloaded is what the user chose (the button, or 자동 업데이트): it goes in when the app quits.
   autoUpdater.autoInstallOnAppQuit = true
-  autoUpdater.on('update-available', (i) => tell({ type: 'available', version: i.version }))
+  autoUpdater.on('update-available', (i) => tell({ type: 'available', version: i.version, download: autoUpdater.autoDownload }))
+  autoUpdater.on('download-progress', (p) => tell({ type: 'progress', percent: p.percent, transferred: p.transferred, total: p.total }))
   autoUpdater.on('update-not-available', () => tell({ type: 'none' }))
   autoUpdater.on('update-cancelled', () => tell({ type: 'canceled' }))
   autoUpdater.on('error', () => tell({ type: 'failed' }))
   // Not electron-updater's own 「update-downloaded」: that one comes before the signature is checked.
   squirrel.on('update-downloaded', () => tell({ type: 'staged' }))
   return {
-    check() {
+    check(download) {
+      autoUpdater.autoDownload = download
       autoUpdater.checkForUpdates().then(
         (r) => {
           if (!r) return tell({ type: 'failed' })
@@ -65,6 +67,12 @@ export async function loadEngine(): Promise<UpdateEngine> {
         () => undefined
       )
     },
+    download() {
+      const token = new CancellationToken()
+      stop = () => token.cancel()
+      // Told through 「error」 and 「update-cancelled」.
+      autoUpdater.downloadUpdate(token).catch(() => undefined)
+    },
     cancel: () => stop?.(),
     restart: () => autoUpdater.quitAndInstall(),
     on: (f) => (tell = f)
@@ -73,10 +81,14 @@ export async function loadEngine(): Promise<UpdateEngine> {
 
 /** Flow tests only (TAIL_PROFILE_DIR + TAIL_FAKE_UPDATE): the test says what the server would. */
 export function fakeEngine(): UpdateEngine {
-  const fake = { checks: 0, restarts: 0, tell: (_e: UpdateEvent): void => undefined }
+  const fake = { checks: 0, auto: false, downloads: 0, restarts: 0, tell: (_e: UpdateEvent): void => undefined }
   ;(globalThis as { __tailUpdate?: typeof fake }).__tailUpdate = fake
   return {
-    check: () => void fake.checks++,
+    check: (download) => {
+      fake.checks++
+      fake.auto = download
+    },
+    download: () => void fake.downloads++,
     cancel: () => fake.tell({ type: 'canceled' }),
     restart: () => void fake.restarts++,
     on: (f) => (fake.tell = f)

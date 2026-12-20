@@ -50,6 +50,7 @@ export function toCssVars(t: Theme): Record<string, string> {
   v['--dot-bg'] = look.dotBg
   for (const [k, val] of Object.entries(look.cat)) v[`--cat-${k}`] = val
   for (const [k, val] of Object.entries(look.scene)) v[`--sc-${k}`] = val
+  for (const [k, val] of Object.entries(look.pole)) v[`--pole-${k}`] = val
   return v
 }
 

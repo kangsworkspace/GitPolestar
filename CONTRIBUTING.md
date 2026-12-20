@@ -135,11 +135,11 @@ git 이 2.38 보다 낮으면 「양쪽이 같은 파일을 고쳤나」로 대�
 
 ## 자동 업데이트
 
-`electron-updater` 가 빌드한 복제본의 `origin` 저장소 릴리스를 본다(`scripts/builder-config.cjs` 가 앱에 적는다). 켜고 15초 뒤와 4시간마다, 끄는 곳은 설정 › 일반.
+`electron-updater` 가 빌드한 복제본의 `origin` 저장소 릴리스를 본다(`scripts/builder-config.cjs` 가 앱에 적는다). 켜고 15초 뒤와 4시간마다 **확인만** 한다. 새 판이 있으면 창 맨 위에 「새 버전 · 업데이트」 단추가 나오고, 눌러야 받는다(진행 막대 · 취소). 설정 › 일반 › 자동 업데이트(기본 꺼짐)를 켠 사람만 찾는 대로 받는다.
 
 - `src/shared/update.ts` 상태(순수) · `src/main/update.ts` 언제 볼지 · `src/main/updateEngine.ts` 받기.
-- 단추는 macOS 가 새 앱의 서명을 받아들인 뒤에만 나온다. 스스로 재시작하지 않는다.
-- Developer ID 로 서명한 빌드에서만 켜진다. 실패는 설정 폴더의 `update.log` 에만 남는다.
+- 「재시작해서 업데이트」는 macOS 가 새 앱의 서명을 받아들인 뒤에만 나온다. 스스로 재시작하지 않는다. 받아 둔 것은 앱을 끌 때 들어간다.
+- Developer ID 로 서명한 빌드에서만 켜진다. 실패는 설정 폴더의 `update.log` 와 설정 화면 한 줄에만 남는다.
 - 흐름 시험은 `TAIL_FAKE_UPDATE=1` 로 서버 자리를 대신한다(`TAIL_PROFILE_DIR` 과 같이만).
 
 ## 서명 · 공증
