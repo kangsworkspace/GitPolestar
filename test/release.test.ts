@@ -104,7 +104,7 @@ describe('release.sh', () => {
     tool('xcrun', `[ "$1 $2" = "notarytool submit" ] && printf '{"id":"job-1","status":"%s"}' "\${NOTARY:-Accepted}"; [ "$1 $2" != "notarytool $FAIL" ]`)
     tool('codesign', `[ "$1" = -dvv ] && printf 'CodeDirectory flags=0x10000(runtime)\\nAuthority=%s Application: Mina\\nTimestamp=now\\n' "\${AUTHORITY:-Developer ID}" >&2; exit 0`)
     tool('spctl', 'exit 0')
-    tool('gh', `[ "$1 $2" = "release view" ] && exit "\${RELEASED:-1}"; [ "$1 $2" = "release create" ] && { for a; do [ "$p" = --notes-file ] && cp "$a" "$CALLS.notes"; p=$a; done; exit "\${UPLOAD:-0}"; }; [ "$1 $2" = "auth status" ] && exit "\${GH_AUTH:-0}"; exit 1`)
+    tool('gh', `[ "$1 $2" = "release view" ] && exit "\${RELEASED:-1}"; [ "$1 $2" = "release create" ] && { for a; do [ "$p" = --notes-file ] && cp "$a" "$CALLS.notes"; case $a in */GitPolestar-arm64.dmg) [ -z "$KEEP" ] || cp "$a" "$KEEP";; esac; p=$a; done; exit "\${UPLOAD:-0}"; }; [ "$1 $2" = "auth status" ] && exit "\${GH_AUTH:-0}"; exit 1`)
     tool(
       'npm',
       `A=release/mac-arm64/GitPolestar.app; F=GitPolestar-${VERSION}-arm64
@@ -232,16 +232,39 @@ printf 'version: ${VERSION}\npath: %s.zip\nsha512: %s\n' $F "$(openssl dgst -sha
     const r = run({})
     const last = r.calls.at(-1)!
     expect(last).toMatch(/--notes-file \S+ --generate-notes$/)
-    const dmg = `GitPolestar-${VERSION}-arm64.dmg`
+    const dmg = 'GitPolestar-arm64.dmg'
     const notes = readFileSync(`${log}.notes`, 'utf8')
     expect(notes.startsWith('## 받기 · Download\n')).toBe(true)
-    expect(notes).toContain(`**macOS (Apple Silicon)** → [\`${dmg}\`](https://github.com/shop/shop-web/releases/download/${TAG}/${dmg})`)
+    expect(notes).toContain(`**macOS (Apple Silicon)** → [\`${dmg}\`](https://github.com/shop/shop-web/releases/latest/download/${dmg})`)
     expect(notes).toContain(`Download **\`${dmg}\`** only`)
-    for (const s of ['`.zip`', '`.blockmap`', '`latest-mac.yml`', 'No Intel build yet']) expect(notes).toContain(s)
+    for (const s of ['`.zip`', '`.blockmap`', '`latest-mac.yml`', 'No Intel build yet', `\`GitPolestar-${VERSION}-arm64.dmg\` is the same file`]) expect(notes).toContain(s)
     // Nothing of this Mac: no folder of the build, no home.
     expect(notes).not.toMatch(/release\/|\/Users\/|\/var\/|\/tmp\//)
     // The file is gone with the temp folder once the script ends.
     expect(existsSync(last.match(/--notes-file (\S+)/)![1])).toBe(false)
+  })
+  it('one address for the newest dmg: the same file under a name without the version, and the update does not know it', () => {
+    saved(GOOD)
+    // The fake gh keeps what it was given under the fixed name.
+    const r = run({ KEEP: join(dir, 'kept.dmg') })
+    const last = r.calls.at(-1)!
+    const sent = last.split(' ').filter((a) => /\.(dmg|zip|blockmap|yml)$/.test(a)).map((a) => a.split('/').at(-1))
+    expect(sent).toEqual([`GitPolestar-${VERSION}-arm64.dmg`, `GitPolestar-${VERSION}-arm64.zip`, `GitPolestar-${VERSION}-arm64.zip.blockmap`, 'latest-mac.yml', 'GitPolestar-arm64.dmg'])
+    const release = join(dir, 'repo/release')
+    expect(readFileSync(join(dir, 'kept.dmg'))).toEqual(readFileSync(join(release, `GitPolestar-${VERSION}-arm64.dmg`)))
+    // Updates: the .zip of this version, as before.
+    const yml = readFileSync(join(release, 'latest-mac.yml'), 'utf8')
+    expect(yml).toContain(`path: GitPolestar-${VERSION}-arm64.zip`)
+    expect(yml).not.toContain('GitPolestar-arm64')
+    // The copy is not left in release/: the next build finds one .dmg there.
+    expect(existsSync(join(release, 'GitPolestar-arm64.dmg'))).toBe(false)
+
+    // A pre-release is not "latest": the file is there, the notes give the address of this release.
+    rmSync(log)
+    const pre = run({}, '--prerelease')
+    expect(pre.calls.at(-1)).toContain('/GitPolestar-arm64.dmg ')
+    const own = `GitPolestar-${VERSION}-arm64.dmg`
+    expect(readFileSync(`${log}.notes`, 'utf8')).toContain(`[\`${own}\`](https://github.com/shop/shop-web/releases/download/${TAG}/${own})`)
   })
   it('an update file that is missing or does not match: nothing is uploaded', () => {
     saved(GOOD)

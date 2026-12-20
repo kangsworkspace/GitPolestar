@@ -151,7 +151,21 @@ if [[ -z $TRIAL ]]; then
   # 6. A draft: nobody sees it, and no app updates to it, until it is published on GitHub.
   step "GitHub 릴리스 초안"
   # Which file to take comes first: the page lists four, and only the .dmg is for people. gh puts its own notes after it.
-  F=${DMG:t}; URL=https://github.com/$REPO/releases/download/$TAG/$F
+  # The same .dmg once more under a name without the version: releases/latest/download/<that name> is then one
+  # address that always gives the newest release. Nothing of the update reads it (latest-mac.yml names the .zip).
+  F=${DMG:t}; FIXED=${F/-$VERSION/}
+  [[ $FIXED != $F ]] || die "dmg 이름에 버전이 없음: $F"
+  cp "$DMG" "$TMP/$FIXED"
+  FILES+=("$TMP/$FIXED")
+  # A pre-release is never "latest": its notes point at its own file.
+  SAME=
+  if [[ -n $PRE ]]; then
+    URL=https://github.com/$REPO/releases/download/$TAG/$F
+  else
+    URL=https://github.com/$REPO/releases/latest/download/$FIXED
+    SAME="> \`$F\` 는 같은 파일이에요. · \`$F\` is the same file."
+    F=$FIXED
+  fi
   case $F in
     *-arm64.dmg) MAC="macOS (Apple Silicon)"; ELSE="> Intel 맥 판은 아직 없어요. · No Intel build yet." ;;
     *-x64.dmg) MAC="macOS (Intel)"; ELSE="> Apple Silicon 판은 아직 없어요. · No Apple Silicon build yet." ;;
@@ -165,6 +179,7 @@ if [[ -z $TRIAL ]]; then
 Download **\`$F\`** only, open it, and drag the app to Applications.
 
 > \`.zip\` · \`.blockmap\` · \`latest-mac.yml\` 은 앱 자동 업데이트가 쓰는 파일이에요. 받지 않아도 돼요. · The other files are for in-app updates.
+$SAME
 $ELSE" > $NOTES
   UP=(gh release create "$TAG" $FILES --repo $REPO --verify-tag --draft $PRE --title "GitPolestar $VERSION" --notes-file $NOTES --generate-notes)
   $UP || die "올리기 실패 — 서명 · 공증은 끝났다. 다시 빌드하지 말고, 초안이 남았으면 지운 뒤: ${(j: :)${(@q)UP}}"
