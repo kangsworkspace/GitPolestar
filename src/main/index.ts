@@ -11,7 +11,7 @@ import { History } from './git/history'
 import { Hub } from './git/hub'
 import { checkRepos, readBlame, readCommit, readCompare, readDiff, readFileLog, readRefs, readStatus, resolveRepo } from './git/repo'
 import { gitBinary, onCommand, runGit, setGitPath } from './git/runGit'
-import { addRecent, loadSettings, saveSettings } from './settings'
+import { addRecent, loadSettings, saveSettings, saveSettingsNow } from './settings'
 import { migrateOldSettings } from './migrate'
 import { prepareSmokeProfile, runSmoke } from './smoke'
 import { readRebasePlan } from './git/rebase'
@@ -187,7 +187,7 @@ async function createWindow(): Promise<void> {
   win.on('close', () => {
     if (!win) return
     const b = win.getBounds()
-    void saveSettings({ window: { width: b.width, height: b.height, x: b.x, y: b.y } })
+    saveSettingsNow({ window: { width: b.width, height: b.height, x: b.x, y: b.y } })
   })
   win.on('closed', () => (win = null))
   // Working-tree edits don't touch .git; re-read the status when the user comes back.
