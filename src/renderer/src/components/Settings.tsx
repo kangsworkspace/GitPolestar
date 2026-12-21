@@ -105,6 +105,14 @@ function GeneralSection() {
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
       </label>
+      <div className="rsblk">
+        <label className="rsck">
+          <input type="checkbox" checked={s.replay !== false} onChange={(e) => save({ replay: e.target.checked })} />
+          <span>
+            <b>{t('settings.replay')}</b>
+          </span>
+        </label>
+      </div>
       <UpdateSettings />
     </div>
   )

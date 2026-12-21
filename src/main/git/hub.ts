@@ -6,7 +6,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { commandFor, verbOf, type CommandSpec, type WriteAction } from '../../shared/commands'
 import { fetchDue, fetchMinutes, ruleBlock } from '../../shared/rules'
 import { classifyFailure, keyLine, parseProgress, type Progress } from '../../shared/gitErrors'
-import type { RepoRules, RepoState, WriteResult } from '../../shared/types'
+import type { ChangeReason, RepoRules, RepoState, WriteResult } from '../../shared/types'
 import { LogReader } from './logStream'
 import { Queues } from './queue'
 import { newCommandId, report, runGit } from './runGit'
@@ -30,8 +30,8 @@ export type { WriteResult }
 export type HubState = RepoState
 
 export interface HubEvents {
-  /** Read the repository again. reason: our own write finished, or .git changed outside. */
-  changed(root: string, reason: 'self' | 'external'): void
+  /** Read the repository again. reason: our own write finished, .git changed outside, or an automatic fetch brought something. */
+  changed(root: string, reason: ChangeReason): void
   state(root: string, state: HubState): void
 }
 
@@ -448,7 +448,7 @@ export class Hub {
       // One reload per write — the watcher stays quiet about our own changes.
       // An automatic fetch that brought nothing new does not reload at all.
       const fetchedNothing = action.kind === 'fetch' && res.ok && !/->/.test(res.stderr)
-      if (!fetchedNothing) this.events.changed(root, 'self')
+      if (!fetchedNothing) this.events.changed(root, opt.auto ? 'auto' : 'self')
       return res
     })
   }

@@ -24,12 +24,14 @@ import { motionFor, type MotionKind } from '@shared/motion'
 import { dustRows, type DustRow } from './dust'
 import { layoutAsync } from './graph/client'
 import { arrivals, type Hint } from './sky'
+import { replayEvents } from './replay'
+import { useReplay } from './replayStore'
 import { initialState, maxWidth, type LayoutRow, type LayoutState } from './graph/layout'
 import { compose, hasWip, insertStashes, shownStashes, toInput, WIP, wipCommit } from './rows'
 import { effectiveThemeId, FOLLOW_SYSTEM, resolveThemeId } from './theme'
 import { afterClose, cycleTab, moveTab, nextZoom, pushClosed } from '@shared/frame'
 import { getLang, setLang, t, type Lang } from '@shared/i18n'
-import type { OpenFailCode } from '@shared/types'
+import type { ChangeReason, OpenFailCode } from '@shared/types'
 
 export const PAGE = 500
 /** A reload re-reads as many commits as were loaded (so a watcher reload keeps your scroll), up to this. */
@@ -192,7 +194,7 @@ interface State {
   /** 「git init」 on the band: git init → open */
   initAndOpen(path: string): Promise<boolean>
   /** `quiet`: what is new in the list did not come from a remote (숨기기 · 보기) */
-  reload(root?: string, quiet?: boolean): Promise<void>
+  reload(root?: string, quiet?: boolean, why?: ChangeReason): Promise<void>
   /** 새로고침 by hand (button · ⌘R · find): reload, and the icon turns */
   refresh(root?: string): Promise<void>
   refreshStatus(root?: string): Promise<void>
@@ -481,7 +483,7 @@ export const useStore = create<State>((set, get) => {
       if (t) get().activate(t.root)
     },
 
-    async reload(rootArg, quiet) {
+    async reload(rootArg, quiet, why) {
       const root = rootArg ?? get().active
       if (!root || !tab(root)) return
       const cur = tab(root)!
@@ -521,6 +523,9 @@ export const useStore = create<State>((set, get) => {
       const stays = !!keepSel && (lay.index.has(keepSel) || (keepSel === WIP && !statusDone) || !!refList?.stashes?.some((s) => s.hash === keepSel))
       const selected = stays ? keepSel! : null
       const arrived = quiet ? new Map<string, number>() : arrivals(commits, tab(root)?.index ?? new Map(), refList)
+      // 바깥 작업 재생 (12-21): not the app's own write — what a terminal or an agent did, or an automatic fetch brought.
+      const outside = (why === 'external' || why === 'auto') && !quiet && get().settings.replay !== false
+      const told = outside ? replayEvents(tab(root)?.refs, refList, commits, tab(root)?.index ?? new Map()) : []
       patchTab(root, gen, (t) => ({
         commits,
         ...(arrived.size ? { arrived } : {}),
@@ -537,6 +542,8 @@ export const useStore = create<State>((set, get) => {
         focus: null
       }))
       if (arrived.size) setTimeout(() => patchTab(root, null, (t) => (t.arrived === arrived ? { arrived: undefined } : {})), ARRIVED_MS)
+      // Only what this read put on screen: a read that was overtaken tells nothing, the next one sees the same step.
+      if (told.length && tab(root)?.gen === gen) useReplay.getState().add(root, told, get().tabs.map((x) => x.root))
       if (!statusDone) void stP.then(() => applyStatus(root, gen, status)).then(() => get().refreshDiff(root))
       else void get().refreshDiff(root)
       const t = tab(root)

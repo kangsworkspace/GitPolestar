@@ -24,6 +24,9 @@ export type MotionKind =
   | 'approach'
   | 'clash'
   | 'resolve'
+  // The two toolbar buttons that write nothing (12-21): shown on their 동작 설명 카드
+  | 'pr'
+  | 'reload'
 
 export interface MotionInfo {
   kind: MotionKind
@@ -54,7 +57,9 @@ const SEC: Record<MotionKind, number> = {
   undo: 1,
   approach: 1.2,
   clash: 0.9,
-  resolve: 1
+  resolve: 1,
+  pr: 1.1,
+  reload: 1.1
 }
 
 export const MOTION_KINDS = Object.keys(SEC) as MotionKind[]
