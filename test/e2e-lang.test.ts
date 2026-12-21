@@ -67,7 +67,7 @@ describe.skipIf(!run)('Electron flow — 언어', () => {
     await page.locator('.tools .tb', { hasText: '브랜치' }).click()
     await page.locator('.strip input').fill('feature/lang')
     await page.locator('.strip input').press('Enter')
-    await page.locator('button[aria-label="실행 취소 (Undo)"][title*="브랜치 만들기"]').waitFor()
+    await page.locator('button[aria-label="실행 취소 (Undo)"][data-tip-note*="브랜치 만들기"]').waitFor()
   })
 
   it('English: window · menu bar · tray · Undo change at once, and the choice is saved', async () => {
@@ -78,7 +78,7 @@ describe.skipIf(!run)('Electron flow — 언어', () => {
     expect(await korean()).toEqual(['한국어'])
     await page.keyboard.press('Escape')
     await page.getByText('Uncommitted · 1 file').first().waitFor()
-    await page.locator('button[aria-label="Undo"][title*="create branch"]').waitFor()
+    await page.locator('button[aria-label="Undo"][data-tip-note*="create branch"]').waitFor()
     expect(await korean()).toEqual([])
     expect((await bar()).filter((l) => HANGUL.test(l))).toEqual([])
     expect(await bar()).toEqual(expect.arrayContaining(['Open Repository…', 'Theme', 'Dark', 'Light', 'Match macOS']))

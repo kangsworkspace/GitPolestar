@@ -13,8 +13,8 @@ const FX = join(SRC, 'assets', 'brand', 'fx')
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '')
 
 describe('the motion list and its drawings (scripts/brand-assets.mjs)', () => {
-  it('has the eighteen motions of the brief, each about a second', () => {
-    expect(MOTION_KINDS).toEqual(['commit', 'branch', 'merge', 'rebase', 'cherry', 'revert', 'reset', 'push', 'fetch', 'pull', 'stash', 'pop', 'tag', 'delete', 'undo', 'approach', 'clash', 'resolve'])
+  it('has the eighteen motions of the brief and the two of the toolbar (PR · 새로고침, 12-21), each about a second', () => {
+    expect(MOTION_KINDS).toEqual(['commit', 'branch', 'merge', 'rebase', 'cherry', 'revert', 'reset', 'push', 'fetch', 'pull', 'stash', 'pop', 'tag', 'delete', 'undo', 'approach', 'clash', 'resolve', 'pr', 'reload'])
     for (const m of motions()) expect([m.kind, m.sec >= 0.8 && m.sec <= 1.3, m.words.length > 0, m.git.length > 0]).toEqual([m.kind, true, true, true])
   })
 

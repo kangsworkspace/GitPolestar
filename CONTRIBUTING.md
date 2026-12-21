@@ -163,6 +163,8 @@ git 이 2.38 보다 낮으면 「양쪽이 같은 파일을 고쳤나」로 대�
 ## 움직임
 
 git 동작마다 1초 안팎의 별자리 움직임이 한 번 — commit · branch · merge · rebase · cherry-pick · revert · reset · push · fetch · pull · stash · pop · tag · 지우기 · Undo · 충돌 예상 · 충돌 · 해결 (목록과 말 `src/shared/motion.ts` · `src/locales` 의 `motion.*`).
+
+주요 버튼에 마우스를 0.6초 올려 두면 **동작 설명 카드**가 그 아래에 뜬다 — 이름 · 단축키 · 무엇을 하는지 한 줄 · 지금 상태(꺼진 이유) · 그 동작의 별자리 움직임(되풀이). 툴바 버튼 · 커밋 버튼 · 이름표의 충돌 예상 별. 누르거나 치거나 벗어나면 사라지고, 포인터를 가로채지 않는다. 버튼은 `tipAttrs(…)`(`src/renderer/src/tip.ts`)로 `data-tip*` 속성만 달면 되고, 듣는 쪽은 `components/Tip.tsx` 하나다. PR · 새로고침은 카드에서 쓰는 움직임(`pr` · `reload`)을 따로 가진다.
 원격 동작은 토스트 그림으로, 로컬 쓰기는 목록 오른쪽 아래 작은 표시(1.8초)로 나온다. fetch · pull 중에는 진행 띠에 별똥별이 계속 떨어진다. HEAD 북극성은 천천히 숨 쉰다.
 
 - 그림은 `scripts/brand-assets.mjs` → `assets/brand/fx/*.svg`(색은 `--sc-*` 토큰만), 움직임은 `src/renderer/src/motion.css`, 그리는 곳은 `components/Motion.tsx` · `BandArt.tsx` · `Toast.tsx`.

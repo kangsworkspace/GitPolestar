@@ -10,6 +10,7 @@ import { IdentityFields } from './Account'
 import { useAccount } from '../account'
 import { identityMissing } from '@shared/account'
 import { t } from '@shared/i18n'
+import { tipAttrs } from '../tip'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { popup } from '../menuKit'
 import { stashAction, stashFileItems, stashNow, stashOff, stashWorkItems } from '../stash'
@@ -232,7 +233,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
           <button
             className="btn pri wide"
             disabled={!can}
-            title="⌘↵"
+            {...(d.amend ? { title: '⌘↵' } : tipAttrs({ title: t('commit.title'), does: t('tip.commit'), keys: '⌘↵', fx: 'commit' }))}
             onClick={() => void run(tab.root, commit)}
             onMouseEnter={() => {
               setPreview(can ? preview(commit) : null)
