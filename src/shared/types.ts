@@ -151,6 +151,9 @@ export interface BranchRef {
   track?: string
 }
 
+/** Why the window reads a repository again: the app's own write · .git changed outside (a terminal, an agent) · an automatic fetch brought something. */
+export type ChangeReason = 'self' | 'external' | 'auto'
+
 export interface RefList {
   head: { detached: boolean; branch?: string; hash?: string }
   refs: BranchRef[]
@@ -247,6 +250,8 @@ export interface Settings {
   editor?: string
   /** 설정 › 일반 › 언어. Unset = the Mac's language */
   lang?: import('./i18n').Lang
+  /** 설정 › 일반 › 바깥 작업 재생 (12-21): show what was done outside the app, one thing after another. Unset = on */
+  replay?: boolean
   /** 설정 › 일반 › 자동 업데이트: download a new version without being asked. Unset = off (it still looks) */
   autoUpdate?: boolean
   /** 확대 (⌘+ ⌘- ⌘0, 창 틀 12-15). Unset = 100% */
@@ -389,7 +394,7 @@ export interface TailApi {
   popupMenu(items: MenuItem[]): Promise<string | null>
   /** The next menu was asked for with a key: it opens here (page coordinates) instead */
   menuAt(x: number, y: number): void
-  onChanged(cb: (repo: string, reason: 'self' | 'external') => void): () => void
+  onChanged(cb: (repo: string, reason: ChangeReason) => void): () => void
   onRepoState(cb: (repo: string, state: RepoState) => void): () => void
   /** 설정 › 일반 (M5): the git and editor the app would use */
   probe(repo?: string): Promise<Probe>

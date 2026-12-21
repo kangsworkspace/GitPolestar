@@ -994,3 +994,25 @@ button.wstrip:focus-visible { outline: var(--bar) solid var(--pole-bandI); outli
 .dust .was { position: absolute; inset: 0; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--p1); color: var(--ink2); font: var(--fs-sm) / 1.35 var(--mono); opacity: 0; }
 .dust .pth { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dust svg { position: absolute; width: calc(var(--icon-sm) * var(--size)); height: calc(var(--icon-sm) * var(--size)); margin: calc(var(--icon-sm) * var(--size) / -2); color: var(--sc-star); opacity: 0; }
+
+/* 바깥에서 한 작업 (12-21): floats low over the graph — the new commits arrive at its top — and takes no focus. Above the toast and the history sheet, under settings. */
+.replay { position: absolute; left: 50%; bottom: calc(var(--h-cmd) + var(--h-status) + var(--sp-8)); translate: -50% 0; z-index: 8; display: flex; flex-direction: column; width: min(calc(var(--col-ref) * 4.5), calc(100% - var(--sp-10) * 2)); max-height: 56%; border-radius: var(--r-lg); background: var(--p1); box-shadow: 0 0 0 var(--bw) var(--line), 0 var(--sp-7) var(--sp-10) var(--shadow); }
+.replay .rph { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-3) var(--sp-6); }
+.replay .rph b { font: 700 var(--fs) var(--display); color: var(--ink); }
+.replay .rph .n { flex: 1; font: var(--fs-xs) var(--mono); color: var(--mute); }
+.replay .rpb { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--sp-6) var(--sp-5); }
+.replay .rpr { margin-top: var(--sp-4); padding-bottom: var(--sp-2); font: 700 var(--fs-xs) var(--mono); color: var(--mute); border-bottom: var(--bw) solid var(--line); }
+.replay .rpg:first-child .rpr { margin-top: 0; }
+.replay ul { list-style: none; margin: 0; padding: 0; }
+.replay .rpe { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; padding: var(--sp-3) 0; font-size: var(--fs-sm); color: var(--ink2); }
+.replay .rpe > * { flex: none; }
+.replay .rpk { min-width: calc(var(--sp-10) * 2.5); font-weight: 700; color: var(--ink); }
+.replay .rpref { max-width: 34%; padding: 0 var(--sp-3); border-radius: var(--r-md); background: color-mix(in srgb, var(--acc) 17%, transparent); font: var(--fs-xs) var(--mono); color: var(--ink); line-height: var(--h-chip); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay .rpref.remote, .replay .rpref.tag { background: var(--p2); color: var(--ink2); }
+.replay .rpe .rps { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay .rpa { max-width: 22%; color: var(--mute); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay .rpstar { display: grid; place-items: center; color: var(--accT); }
+html[data-motion='on'] .replay { animation: replay-up 0.18s ease-out; }
+@keyframes replay-up { from { transform: translateY(var(--sp-4)); opacity: 0; } to { transform: none; opacity: 1; } }
+html[data-motion='on'] .replay .rpe { animation: replay-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes replay-in { from { transform: translateX(calc(var(--sp-10) * -1)); opacity: 0; } to { transform: none; opacity: 1; } }

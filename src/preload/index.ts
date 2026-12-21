@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { CommandRecord, MenuAction, RepoState, TailApi } from '../shared/types'
+import type { ChangeReason, CommandRecord, MenuAction, RepoState, TailApi } from '../shared/types'
 import type { LoginEvent } from '../shared/account'
 import type { Progress } from '../shared/gitErrors'
 import type { UpdateState } from '../shared/update'
@@ -47,7 +47,7 @@ const api: TailApi = {
   popupMenu: (items) => ipcRenderer.invoke('ui:menu', items),
   menuAt: (x, y) => ipcRenderer.send('ui:menu-at', x, y),
   onChanged: (cb) => {
-    const h = (_e: unknown, repo: string, reason: 'self' | 'external') => cb(repo, reason)
+    const h = (_e: unknown, repo: string, reason: ChangeReason) => cb(repo, reason)
     ipcRenderer.on('repo:changed', h)
     return () => ipcRenderer.removeListener('repo:changed', h)
   },
