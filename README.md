@@ -12,7 +12,7 @@
 
 **한국어** | [English](README.en.md)
 
-<!-- 소개 페이지 · Website: (배포 뒤 주소를 넣는다) -->
+[소개 페이지 · gitpolestar.healthycode.ai.kr](https://gitpolestar.healthycode.ai.kr)
 
 ![커밋 그래프와 커밋 내용](docs/images/ko/graph.png)
 
