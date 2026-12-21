@@ -6,6 +6,7 @@ import { CommandLine, StatusBar } from './components/CommandLine'
 import { CommitList } from './components/CommitList'
 import { Band } from './components/Band'
 import { Dust } from './components/Dust'
+import { Replay } from './components/Replay'
 import { Detail } from './components/Detail'
 import { DiffView } from './components/DiffView'
 import { HistoryPanel } from './components/HistoryPanel'
@@ -133,7 +134,7 @@ export function App() {
     const s = useStore.getState
     const offCmd = window.tail.onCommand((rec) => s().pushCommand(rec))
     // .git changed (our own write finished, or a terminal / another app): read again.
-    const offChanged = window.tail.onChanged((root) => void s().reload(root))
+    const offChanged = window.tail.onChanged((root, why) => void s().reload(root, false, why))
     const offState = window.tail.onRepoState((root, st) => s().setRepoState(root, st))
     const offMenu = window.tail.onMenu((a) => {
       const cur = () => s().tabs.find((t) => t.root === s().active)
@@ -314,6 +315,7 @@ export function App() {
       )}
       {tab && historyOpen && <HistoryPanel tab={tab} />}
       {tab && <Dust tab={tab} />}
+      <Replay />
       <CommandLine tab={tab} />
       <StatusBar tab={tab} />
       {settingsOpen && <SettingsSheet />}
