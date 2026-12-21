@@ -92,7 +92,7 @@ describe.skipIf(!run)('Electron flow — 임시 보관 · 꺼내기', () => {
     await expect.poll(list, { timeout: 10000 }).toEqual([])
     await tool('toolbar.stash').click()
     await expect.poll(() => list().length, { timeout: 10000 }).toBe(1)
-    await expect.poll(() => tool('toolbar.pop').getAttribute('title'), { timeout: 10000 }).toContain('WIP on main:')
+    await expect.poll(() => tool('toolbar.pop').getAttribute('data-tip-note'), { timeout: 10000 }).toContain('WIP on main:')
     await page.locator('[role=option]', { hasText: 'feat: pay' }).click()
     await tool('toolbar.pop').click()
     await expect.poll(list, { timeout: 10000 }).toEqual([])

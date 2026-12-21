@@ -78,7 +78,7 @@ describe.skipIf(!run)('Electron flow — 충돌 미리 알림 · 움직임 (Play
     await sheet.getByRole('radio', { name: '줄임' }).click()
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.motion), { timeout: 3000 }).toBe('reduce')
     // 18 motions to look at.
-    expect(await sheet.locator('.mvc').count()).toBe(18)
+    expect(await sheet.locator('.mvc').count()).toBe(20)
     await expect.poll(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).motion, { timeout: 3000 }).toBe('reduce')
     await sheet.getByRole('radio', { name: '켜기' }).click()
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.motion), { timeout: 3000 }).toBe('on')

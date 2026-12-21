@@ -1,6 +1,8 @@
 import { useId } from 'react'
 import type { MotionKind } from '@shared/motion'
 import { motionInfo } from '@shared/motion'
+import { t } from '@shared/i18n'
+import { tipAttrs } from '../tip'
 import '../motion.css'
 
 // 별자리 움직임 (M4c): the drawings from scripts/brand-assets.mjs, the motion from motion.css.
@@ -29,8 +31,12 @@ export const motionWords = (k: MotionKind) => motionInfo(k).words
 
 /** 충돌 예상 mark for labels and the sidebar: two tiny stars leaning together, a dashed pull between. */
 export function ClashMark({ title }: { title: string }) {
+  // The card's title already says 「충돌 예상」: its note keeps only who with and how many files.
+  const mark = t('predict.mark')
+  const note = title === mark ? undefined : title.startsWith(`${mark} · `) ? title.slice(mark.length + 3) : title
   return (
-    <span className="clashmark" title={title} role="img" aria-label={title}>
+    // title="": the label it sits on has a native tooltip of its own, which would come up over the card.
+    <span className="clashmark" title="" role="img" aria-label={title} {...tipAttrs({ title: mark, does: t('tip.clash'), note, fx: 'approach' })}>
       <svg viewBox="0 0 24 16" fill="none" strokeLinecap="round">
         <path className="p" d="M8.5 8H15.5" stroke="currentColor" strokeWidth="1.8" strokeDasharray="1.4 1.6" />
         <path d="M5 3.2Q6 7 9.8 8Q6 9 5 12.8Q4 9 0.2 8Q4 7 5 3.2Z" fill="var(--sc-l0)" stroke="var(--sc-ink)" strokeWidth="0.8" />

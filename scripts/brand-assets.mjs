@@ -2,7 +2,7 @@
 //   node scripts/brand-assets.mjs              장면 넷 · 마크 (renderer) + 앱 아이콘 · 메뉴 막대 (build/)
 //   node scripts/brand-assets.mjs --no-raster  SVG 만 (PNG · icns 는 Chrome + sips + iconutil 이 필요)
 //   node scripts/brand-assets.mjs --preview <dir>   앱 테마 둘(밤 · 낮)로 칠한 확인 장 (PNG) — 직접 열어 본다
-//   별자리 움직임(M4c) 그림 18장 → src/renderer/src/assets/brand/fx/*.svg
+//   별자리 움직임(M4c) 그림 20장 → src/renderer/src/assets/brand/fx/*.svg
 //
 // 다듬은 것 (2026-12-13):
 // - 장면 색은 --sc-* 테마 토큰만 쓴다 (fallback 색 없음 → test/tokens.test.ts). 별은 --sc-star — 테마의 warn 이 아니다
@@ -206,7 +206,14 @@ ${fg('d1', `<path d="M27 33l-2 4" stroke="${sc('err')}" stroke-width="${FW * 1.2
   // 해결: 두 별 사이에 별자리 선이 그어진다
   resolve: (k) => `${fdot(8, 40, 1)}${fdot(56, 8, 0.9, 'tw t1')}
 <path class="a" pathLength="1" d="M18 26L46 20" stroke="${sc('ok')}" stroke-width="${FW * 1.8}"/>
-${fhalo(k, 18, 26, 11, 'glow', 'h')}${fhalo(k, 46, 20, 11, 'glow', 'h h2')}${fg('b', fstar(18, 26, 6, sc('l0')))}${fg('c', fstar(46, 20, 6, sc('l1')))}`
+${fhalo(k, 18, 26, 11, 'glow', 'h')}${fhalo(k, 46, 20, 11, 'glow', 'h h2')}${fg('b', fstar(18, 26, 6, sc('l0')))}${fg('c', fstar(46, 20, 6, sc('l1')))}`,
+  // PR: 내 별이 큰 별자리로 선을 뻗는다 — 닿은 별이 한 번 울린다 (합쳐 달라는 청)
+  pr: (k) => `${fdot(56, 10, 0.9, 'tw t1')}${fline('M8 30L26 16')}${fstar(8, 30, 3.5, sc('l0'))}
+<path class="a" pathLength="1" d="M48 36L26 16" stroke="${sc('acc')}" stroke-width="${FW * 1.6}"/>
+<circle class="c" cx="26" cy="16" r="6" stroke="${sc('star')}" stroke-width="${FW}"/>${fhalo(k, 26, 16, 12, 'glow', 'h')}${fstar(26, 16, 6, sc('l0'))}${fg('b', fstar(48, 36, 5, sc('l1')))}`,
+  // 새로고침: 별들이 차례로 다시 켜진다
+  reload: (k) => `${fdot(54, 38, 1)}${fdot(8, 10, 0.9, 'tw t1')}${fline('M12 36L30 24', 'a')}${fline('M30 24L50 14', 'a2')}
+${fg('b', fstar(12, 36, 4.5))}${fg('c', fstar(30, 24, 5.5))}${fhalo(k, 50, 14, 11, 'glow', 'h')}${fg('d', fstar(50, 14, 6))}`
 }
 
 export function motionGlyphs() {
@@ -374,5 +381,5 @@ if (args[0] === '--preview') {
   writeFileSync(join(BUILD, 'brand/app-icon-small.svg'), appIconSvg(true))
   writeFileSync(join(BUILD, 'brand/menubar-template.svg'), menubarSvg())
   if (!args.includes('--no-raster')) raster()
-  console.log('scenes 4 (+ -sm) · mark · fx 18 → src/renderer/src/assets/brand · build/brand/*.svg')
+  console.log('scenes 4 (+ -sm) · mark · fx 20 → src/renderer/src/assets/brand · build/brand/*.svg')
 }

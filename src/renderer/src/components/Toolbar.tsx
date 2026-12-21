@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { WriteAction } from '@shared/commands'
+import type { MotionKind } from '@shared/motion'
 import { blockedBy, preview, pushAction } from '../actions'
 import { suggestName } from '@shared/publish'
 import { askStashMessage, defaultName, stashAction, stashItems, stashNow, stashOff, stashWorkItems } from '../stash'
@@ -18,8 +19,11 @@ import { popup } from '../menuKit'
 import { switchToRef } from '../menus'
 import { hiddenSlots, moreItems, nextHidden, type MoreEntry, type ToolSlot } from '../toolbarFit'
 import { term } from './Term'
+import { tipAttrs } from '../tip'
 
 export type ToolOp = 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'stash-message' | 'pop'
+/** The 동작 설명 카드 of each button: its line (`tip.<this>`) and its motion. */
+const TIP_OF = { fetch: 'fetch', pull: 'pull', push: 'push', branch: 'branch', stash: 'stash', 'stash-message': 'stash', pop: 'pop' } as const satisfies Record<ToolOp, MotionKind>
 
 interface Tool {
   op: ToolOp
@@ -252,7 +256,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     const act = x.action ?? (x.line ? ({ kind: 'push', remote: 'origin', branch: head?.branch ?? 'HEAD', setUpstream: true } as const) : null)
     const lock = blockedBy(act, rules)
     const cmd = x.line ?? preview(x.action, x.fallback)
-    const tip = x.off ? `${x.label} — ${x.off}` : lock ? `${x.label} — ${lock}` : `${x.label.endsWith(')') ? `${x.label} · ${x.key}` : `${x.label} (${x.key})`}${x.about ? `\n${x.about}` : ''}`
+    const tip = tipAttrs({ title: x.label, does: t(x.line ? 'tip.publish' : `tip.${TIP_OF[x.op]}`), keys: x.key, note: x.off ?? lock ?? x.about, fx: x.line ? 'push' : TIP_OF[x.op] })
     const line = x.off ? `${cmd}  · ${x.off}` : lock ? t('toolbar.notRun', { cmd, why: lock }) : cmd
     // Pull · Push: the graph shows faintly where the labels would go.
     const hint = (x.op === 'pull' || x.op === 'push') && x.action && !x.off && !lock && !busy ? x.op : null
@@ -263,7 +267,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
         className={['tb', (x.off || lock || busy) && 'off'].filter(Boolean).join(' ')}
         aria-disabled={!!x.off || busy}
         aria-label={x.label}
-        title={tip}
+        {...tip}
         onMouseEnter={() => {
           setPreview(line, x.label)
           setHint(hint)
@@ -330,7 +334,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
         <button
           className="tb"
           aria-label={t('toolbar.reload')}
-          title={t('toolbar.reload.tip')}
+          {...tipAttrs({ title: t('toolbar.reload'), does: t('tip.reload'), keys: '⌘R', fx: 'reload' })}
           onMouseEnter={show('git log --all --topo-order · git status · git for-each-ref · git stash list', t('toolbar.reload'))}
           onMouseLeave={show(null)}
           onClick={() => void refresh(tab.root)}
@@ -344,7 +348,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
         <button
           className="tb"
           aria-label={t('common.terminal')}
-          title={t('common.terminal')}
+          {...tipAttrs({ title: t('common.terminal'), does: t('tip.terminal'), keys: '⌥⌘T' })}
           onMouseEnter={show(`open -a Terminal ${tab.root}`, t('common.terminal'))}
           onMouseLeave={show(null)}
           onClick={() => void window.tail.openTerminal(tab.root)}
@@ -417,7 +421,7 @@ function PrButton({ tab, show }: { tab: Tab; show: (c: string | null, label?: st
         className={['tb', off && 'off'].filter(Boolean).join(' ')}
         aria-disabled={!!off}
         aria-label={t('toolbar.pr')}
-        title={off ? t('pr.create.tip', { what: off }) : mine ? prTip(mine) : t('toolbar.pr.tip')}
+        {...tipAttrs({ title: t('toolbar.pr'), does: t(mine ? 'tip.prOpen' : 'tip.pr'), keys: '⇧⌘P', note: off ?? (mine ? prTip(mine) : undefined), fx: 'pr' })}
         onMouseEnter={show(line, t('toolbar.pr'))}
         onMouseLeave={show(null)}
         onClick={() => !off && openCurrent(tab.root)}
@@ -441,7 +445,7 @@ function UndoButton(p: { tab: Tab; busy: boolean; onAsk: () => void; show: (c: s
         <button
           className={['tb', 'tb-abort', p.busy && 'off'].filter(Boolean).join(' ')}
           aria-label={t('cmd.abort.label')}
-          title={t('toolbar.abort.tip')}
+          {...tipAttrs({ title: t('cmd.abort.label'), does: t('tip.abort'), keys: '⌘Z', fx: 'undo' })}
           onMouseEnter={p.show(line, t('cmd.abort.label'))}
           onFocus={p.show(line, t('cmd.abort.label'))}
           onMouseLeave={p.show(null)}
@@ -457,14 +461,13 @@ function UndoButton(p: { tab: Tab; busy: boolean; onAsk: () => void; show: (c: s
   const u = p.tab.repo?.undo
   const off = u?.off ?? (u ? undefined : t('undo.off.none'))
   const line = off ? t('toolbar.undo.off', { why: off }) : (u?.steps ?? []).join('  →  ')
-  const tip = off ? t('toolbar.undo.offTip', { why: off }) : t('toolbar.undo.tip', { what: u?.label ?? '' })
   return (
     <span className="tgrp">
       <button
         className={['tb', (off || p.busy) && 'off'].filter(Boolean).join(' ')}
         aria-disabled={!!off || p.busy}
         aria-label={t('toolbar.undo')}
-        title={tip}
+        {...tipAttrs({ title: t('toolbar.undo'), does: t('tip.undo'), keys: '⌘Z', note: off ?? u?.label, fx: 'undo' })}
         onMouseEnter={p.show(line, off ? undefined : t('toolbar.undo.preview', { what: u?.label ?? '' }))}
         onFocus={p.show(line, off ? undefined : t('toolbar.undo.preview', { what: u?.label ?? '' }))}
         onMouseLeave={p.show(null)}

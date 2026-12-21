@@ -7,6 +7,7 @@ import { CommitList } from './components/CommitList'
 import { Band } from './components/Band'
 import { Dust } from './components/Dust'
 import { Replay } from './components/Replay'
+import { Tip } from './components/Tip'
 import { Detail } from './components/Detail'
 import { DiffView } from './components/DiffView'
 import { HistoryPanel } from './components/HistoryPanel'
@@ -316,6 +317,7 @@ export function App() {
       {tab && historyOpen && <HistoryPanel tab={tab} />}
       {tab && <Dust tab={tab} />}
       <Replay />
+      <Tip />
       <CommandLine tab={tab} />
       <StatusBar tab={tab} />
       {settingsOpen && <SettingsSheet />}

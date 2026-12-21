@@ -9,7 +9,7 @@
 .fx g, .fx .h, .fx .c, .fx .r, .fx .tw, .fx .neb { transform-box: fill-box; transform-origin: center; }
 
 /* still pose (reduce): the end of the story, or the moment that tells it */
-.fx .o, .fx-rebase .g, .fx-revert .s, .fx-commit .c { opacity: 0; }
+.fx .o, .fx-rebase .g, .fx-revert .s, .fx-commit .c, .fx-pr .c { opacity: 0; }
 .fx-revert .b { opacity: 0.3; }
 html[data-motion='on'] .fx-revert .b { opacity: 1; }
 
@@ -56,6 +56,20 @@ html[data-motion='on'] .fx-reset .a { stroke-dasharray: 1; animation: fx-undraw 
 html[data-motion='on'] .fx-reset .a2 { stroke-dasharray: 1; animation: fx-undraw 0.6s ease-in 0.2s both; }
 .fx-reset .a, .fx-reset .a2 { opacity: 0.35; }
 html[data-motion='on'] .fx-reset .a, html[data-motion='on'] .fx-reset .a2 { opacity: 0.8; }
+
+/* PR — 내 별이 큰 별자리로 선을 뻗는다 */
+html[data-motion='on'] .fx-pr .b { animation: fx-swell 0.45s ease-out both; }
+html[data-motion='on'] .fx-pr .a { stroke-dasharray: 1; animation: fx-draw 0.5s ease-out 0.05s both; }
+html[data-motion='on'] .fx-pr .c { animation: fx-ring 0.55s ease-out 0.5s both; }
+html[data-motion='on'] .fx-pr .h { animation: fx-flare 0.55s ease-out 0.5s both; }
+
+/* 새로고침 — 별들이 차례로 다시 켜진다 */
+html[data-motion='on'] .fx-reload .b { animation: fx-born 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) both; }
+html[data-motion='on'] .fx-reload .a { stroke-dasharray: 1; animation: fx-draw 0.3s ease-out 0.1s both; }
+html[data-motion='on'] .fx-reload .c { animation: fx-born 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) 0.25s both; }
+html[data-motion='on'] .fx-reload .a2 { stroke-dasharray: 1; animation: fx-draw 0.3s ease-out 0.4s both; }
+html[data-motion='on'] .fx-reload .d { animation: fx-born 0.45s cubic-bezier(0.3, 1.6, 0.6, 1) 0.55s both; }
+html[data-motion='on'] .fx-reload .h { animation: fx-flare 0.5s ease-out 0.55s both; }
 
 /* push — 별빛이 하늘 위로 쏘아 올라간다 */
 html[data-motion='on'] .fx-push .a { animation: fx-beam 0.8s ease-in both; }
