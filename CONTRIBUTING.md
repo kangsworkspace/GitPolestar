@@ -27,6 +27,7 @@ npm run check:public # 공개하면 안 되는 것이 들어갔는지
 - 자기 이름 · 회사 · 다른 프로젝트 이름은 **저장소 밖** `~/.config/gitpolestar/forbidden.txt` 에 한 줄에 하나씩 적으면 같이 찾는다. 걸린 곳은 파일 · 줄 번호만 나오고 낱말은 안 찍힌다.
 - 공개 저장소니 커밋 메일은 noreply 로: `git config --local user.email <ID>+<아이디>@users.noreply.github.com`.
 - 잘못 걸린 것은 스크립트의 `ALLOW` 에 파일 · 규칙 · 까닭을 적는다.
+- README 두 개에서만 지나가는 주소가 둘 있다: 이 저장소 주소와 소개 페이지 주소(`SITE_HOST`). 다른 파일에 적으면 다시 걸린다.
 - `.gitignore` 는 **허용 목록**이다. 맨 위에 새 파일 · 폴더를 만들면 거기 이름을 적어야 올라간다. 메모 · 시안은 이 폴더에 두지 않는다.
 - 그림 속 글자는 검사가 못 읽는다. 새 그림은 직접 열어 본다(`node scripts/check-public.mjs --images`).
 

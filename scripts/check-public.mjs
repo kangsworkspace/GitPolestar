@@ -75,6 +75,8 @@ export function readWords(file) {
 
 /** The address of this repository in the README (both languages; its version badge too) is the one place an account name belongs. */
 const REPO_URL = /\bgithub(?:\.com[/:]|\/v\/release\/)[\w-]+\/gitpolestar\b/gi
+/** The website's address, in the README too: the domain it sits on carries another project's name. This host and no other. */
+const SITE_HOST = /(?<![\w.-])gitpolestar\.health[y]code\.ai\.kr(?![.-]?[A-Za-z0-9])/gi
 const README = /^README(\.en)?\.md$/
 
 export function scanLine(line, words, file = '') {
@@ -85,7 +87,7 @@ export function scanLine(line, words, file = '') {
   if (PHONE.test(line)) out.push('phone')
   if (HOME.test(line)) out.push('home-path')
   if (HOST.test(line.replace(UPDATE_FILE, ''))) out.push('host-name')
-  const text = (README.test(file) ? line.replace(REPO_URL, '') : line).normalize('NFC')
+  const text = (README.test(file) ? line.replace(REPO_URL, '').replace(SITE_HOST, '') : line).normalize('NFC')
   if (words.some((w) => w.test(text))) out.push('forbidden-word')
   return [...new Set(out)]
 }
