@@ -968,7 +968,15 @@ button.wstrip:focus-visible { outline: var(--bar) solid var(--pole-bandI); outli
 .wstrip .sky { position: absolute; inset: 0; pointer-events: none; }
 .wstrip .comet { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; opacity: 0; }
 .wstrip .comet svg { height: 60%; }
-.cpanel > .dsec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+/* ---------- 담기 전 · 담김 — 목록마다 따로 스크롤, 커밋 칸은 아래에 (12-21) ----------
+   The panel was one scroll: with many files a staged one dropped below the fold. Now each list gives
+   way on its own, down to three of its rows, and only then does the panel scroll (a short window). */
+.cpanel .cgroup { display: contents; }
+.cpanel .cgroup > .fl { flex: 0 1 auto; min-height: calc(var(--rows) * (var(--h-file) + var(--sp-1) * 2) - var(--sp-1)); overflow-y: auto; overscroll-behavior: contain; }
+.cpanel .cgroup:first-child > .dsec { margin-top: 0; padding-top: 0; border-top: 0; }
+/* The dust on a row trembles a hair past it: cut there, or the list grows a scrollbar and the row jumps under the pointer. */
+.cpanel .cgroup > .fl .specks { overflow: clip; }
+.cpanel > .cbox { flex: none; margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-5); }
 .sb.rail { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-4) 0; }
 .rli { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); width: calc(var(--h-control) + var(--sp-4)); min-height: calc(var(--h-control) + var(--sp-6)); padding: var(--sp-2) 0; border: 0; border-radius: var(--r-md); background: none; color: var(--mute); cursor: pointer; }
 .rli:hover, .rli:focus-visible { background: var(--p2); color: var(--ink); outline: none; }

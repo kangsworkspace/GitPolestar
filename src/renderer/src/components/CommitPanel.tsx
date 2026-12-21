@@ -10,7 +10,7 @@ import { IdentityFields } from './Account'
 import { useAccount } from '../account'
 import { identityMissing } from '@shared/account'
 import { t } from '@shared/i18n'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { popup } from '../menuKit'
 import { stashAction, stashFileItems, stashNow, stashOff, stashWorkItems } from '../stash'
 import { FilePath } from './FilePath'
@@ -163,92 +163,98 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   const stageAll: WriteAction = { kind: 'stage-all' }
   const unstageAll: WriteAction = { kind: 'unstage-all', unborn }
 
+  // Both headings stay while anything is changed: a staged file always has a place to land, in sight.
+  // Each list scrolls by itself and keeps room for up to three of its rows (styles.css .cgroup).
+  const group = (kind: 'u' | 's', arr: StatusFile[], all: WriteAction, allKey: 'commit.stageAll' | 'commit.unstageAll') => (
+    <section className="cgroup" data-group={kind} style={{ '--rows': Math.min(arr.length, 3) } as CSSProperties}>
+      <div className="dsec">
+        <span className="sech">{tx(kind === 'u' ? 'commit.unstaged' : 'commit.staged')}</span> <span className="n">{arr.length}</span>
+        {arr.length > 0 && (
+          <button className="lnk" disabled={busy} onClick={act(all)} {...hover(all)}>
+            {tx(allKey)}
+          </button>
+        )}
+      </div>
+      {list(arr, kind)}
+    </section>
+  )
+
   return (
     <aside className="detail cpanel" aria-label={t('commit.panel')} ref={pane}>
-      {unstaged.length > 0 && (
-        <div className="dsec">
-          <span className="sech">{tx('commit.unstaged')}</span> <span className="n">{unstaged.length}</span>
-          <button className="lnk" disabled={busy} onClick={act(stageAll)} {...hover(stageAll)}>
-            {tx('commit.stageAll')}
-          </button>
-        </div>
+      {files.length > 0 && (
+        <>
+          {group('u', unstaged, stageAll, 'commit.stageAll')}
+          {group('s', staged, unstageAll, 'commit.unstageAll')}
+        </>
       )}
-      {list(unstaged, 'u')}
-      {staged.length > 0 && (
-        <div className="dsec">
-          <span className="sech">{tx('commit.staged')}</span> <span className="n">{staged.length}</span>
-          <button className="lnk" disabled={busy} onClick={act(unstageAll)} {...hover(unstageAll)}>
-            {tx('commit.unstageAll')}
-          </button>
-        </div>
-      )}
-      {list(staged, 's')}
       <Slide pane={pane} rows={[...unstaged.map((f) => `u:${f.path}`), ...staged.map((f) => `s:${f.path}`)]} />
       <DiffSlot tab={tab} diff={dreq && !wide ? tab.diff : undefined} place="work" />
-      <div className="dsec">{t('commit.title')}</div>
-      <div className="msgbox">
-        <div className="mlh">
-          <label htmlFor="commit-summary">{t('commit.summary')}</label>
-          <span className={d.summary.length > SUMMARY_SOFT_MAX ? 'cnt over' : 'cnt'}>
-            {d.summary.length}/{SUMMARY_SOFT_MAX}
-          </span>
+      <div className="cbox">
+        <div className="dsec">{t('commit.title')}</div>
+        <div className="msgbox">
+          <div className="mlh">
+            <label htmlFor="commit-summary">{t('commit.summary')}</label>
+            <span className={d.summary.length > SUMMARY_SOFT_MAX ? 'cnt over' : 'cnt'}>
+              {d.summary.length}/{SUMMARY_SOFT_MAX}
+            </span>
+          </div>
+          <input
+            id="commit-summary"
+            className="in"
+            aria-label={t('commit.summary.aria')}
+            value={d.summary}
+            onChange={(e) => setDraft(tab.root, { summary: e.target.value })}
+            onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
+          />
+          <div className="mlh">
+            <label htmlFor="commit-body">{t('commit.body')}</label>
+          </div>
+          <textarea
+            id="commit-body"
+            className="in"
+            aria-label={t('commit.body.aria')}
+            value={d.body}
+            onChange={(e) => setDraft(tab.root, { body: e.target.value })}
+            onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
+          />
         </div>
-        <input
-          id="commit-summary"
-          className="in"
-          aria-label={t('commit.summary.aria')}
-          value={d.summary}
-          onChange={(e) => setDraft(tab.root, { summary: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
-        />
-        <div className="mlh">
-          <label htmlFor="commit-body">{t('commit.body')}</label>
+        <label className="chk">
+          <input type="checkbox" checked={d.amend} disabled={unborn} onChange={(e) => void amend(e.target.checked)} />
+          {tx('commit.amend')}
+        </label>
+        {pushedNote && <span className="note2 warnt">{pushedNote}</span>}
+        {(d.amend || staged.length > 0) && noIdentity && (
+          <div className="cpid" aria-label={t('account.commitIdentity')}>
+            <IdentityFields repo={tab.root} effective always submit={t('commit.saveAndCommit')} disabled={!can} onSaved={() => void run(tab.root, commit)} />
+          </div>
+        )}
+        {(d.amend || staged.length > 0) && !noIdentity && (
+          <button
+            className="btn pri wide"
+            disabled={!can}
+            title="⌘↵"
+            onClick={() => void run(tab.root, commit)}
+            onMouseEnter={() => {
+              setPreview(can ? preview(commit) : null)
+              setHint(can ? (d.amend ? 'amend' : 'commit') : null)
+            }}
+            onMouseLeave={() => {
+              setPreview(null)
+              setHint(null)
+            }}
+          >
+            {d.amend ? tx('commit.amend') : t('commit.go', { n: staged.length })}
+          </button>
+        )}
+        <div className="split2">
+          <button className="btn wide" disabled={busy || !!stashOff(tab)} onClick={() => stashNow(tab)} {...hover(stashAction(tab))}>
+            <Icon name="stash" small />
+            {tx('stash.do')}
+          </button>
+          <button className="btn" aria-label={`${t('stash.title')} · ${t('common.more')}`} aria-haspopup="menu" title={t('stash.menu.message')} disabled={busy || !!stashOff(tab)} onClick={() => void popup(stashWorkItems(tab))}>
+            <Icon name="more" small />
+          </button>
         </div>
-        <textarea
-          id="commit-body"
-          className="in"
-          aria-label={t('commit.body.aria')}
-          value={d.body}
-          onChange={(e) => setDraft(tab.root, { body: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
-        />
-      </div>
-      <label className="chk">
-        <input type="checkbox" checked={d.amend} disabled={unborn} onChange={(e) => void amend(e.target.checked)} />
-        {tx('commit.amend')}
-      </label>
-      {pushedNote && <span className="note2 warnt">{pushedNote}</span>}
-      {(d.amend || staged.length > 0) && noIdentity && (
-        <div className="cpid" aria-label={t('account.commitIdentity')}>
-          <IdentityFields repo={tab.root} effective always submit={t('commit.saveAndCommit')} disabled={!can} onSaved={() => void run(tab.root, commit)} />
-        </div>
-      )}
-      {(d.amend || staged.length > 0) && !noIdentity && (
-        <button
-          className="btn pri wide"
-          disabled={!can}
-          title="⌘↵"
-          onClick={() => void run(tab.root, commit)}
-          onMouseEnter={() => {
-            setPreview(can ? preview(commit) : null)
-            setHint(can ? (d.amend ? 'amend' : 'commit') : null)
-          }}
-          onMouseLeave={() => {
-            setPreview(null)
-            setHint(null)
-          }}
-        >
-          {d.amend ? tx('commit.amend') : t('commit.go', { n: staged.length })}
-        </button>
-      )}
-      <div className="split2">
-        <button className="btn wide" disabled={busy || !!stashOff(tab)} onClick={() => stashNow(tab)} {...hover(stashAction(tab))}>
-          <Icon name="stash" small />
-          {tx('stash.do')}
-        </button>
-        <button className="btn" aria-label={`${t('stash.title')} · ${t('common.more')}`} aria-haspopup="menu" title={t('stash.menu.message')} disabled={busy || !!stashOff(tab)} onClick={() => void popup(stashWorkItems(tab))}>
-          <Icon name="more" small />
-        </button>
       </div>
     </aside>
   )
