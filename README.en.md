@@ -12,7 +12,7 @@ Tangled branches, one fixed star.<br>A lightweight git app for Mac: graph, commi
 
 [한국어](README.md) | **English**
 
-<!-- 소개 페이지 · Website: (배포 뒤 주소를 넣는다) -->
+[Website · gitpolestar.healthycode.ai.kr](https://gitpolestar.healthycode.ai.kr/en)
 
 ![Commit graph and commit details](docs/images/en/graph.png)
 

@@ -101,6 +101,26 @@ describe('check-public', () => {
     expect(run(d).out).toContain('docs.md:1  forbidden-word')
   })
 
+  it('the website address passes in the README, there only; the word on its own does not', () => {
+    const d = tmp()
+    const word = 'Health' + 'yCode'
+    const site = `gitpolestar.${word.toLowerCase()}.ai.kr`
+    const list = join(tmp(), 'forbidden.txt')
+    writeFileSync(list, `${word}\n`)
+    const env = { GITPOLESTAR_FORBIDDEN: list }
+    put(d, 'README.md', `[소개 페이지 · ${site}](https://${site})\n`)
+    put(d, 'README.en.md', `[Website · ${site}](https://${site.toUpperCase()}/en)\n`)
+    expect(run(d, [], env)).toMatchObject({ code: 0 })
+    // The domain without the app's name in front is the word again, and so is a longer host.
+    put(d, 'README.md', `https://${word.toLowerCase()}.ai.kr\n`)
+    expect(run(d, [], env).out).toContain('README.md:1  forbidden-word')
+    put(d, 'README.md', `https://${site}.example.com\n`)
+    expect(run(d, [], env).out).toContain('README.md:1  forbidden-word')
+    put(d, 'README.md', 'ok\n')
+    put(d, 'docs.md', `https://${site}\n`)
+    expect(run(d, [], env).out).toContain('docs.md:1  forbidden-word')
+  })
+
   it('ignored files are not published; no .git is made; nothing to check is not 「clean」', () => {
     const d = tmp()
     expect(run(d).code).toBe(2)
