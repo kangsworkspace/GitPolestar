@@ -28,6 +28,7 @@ import { parseDiff } from '../../shared/diff'
 import { t } from '../../shared/i18n'
 import type { BlameLine, ChangedFile, CommitDetail, DiffReq, FileRev, DiffResult, LogPage, OpenFailCode, RefList, RepoInfo, Result, WorkStatus } from '../../shared/types'
 import { openFailCode } from '../../shared/openFail'
+import { textOf } from './bytes'
 import { runGit } from './runGit'
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value })
@@ -125,10 +126,11 @@ export async function readDiff(repo: string, req: DiffReq): Promise<Result<DiffR
   if (req.kind === 'range' && ![req.base, req.tip].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
   if (req.kind === 'against' && !isHash(req.hash)) return fail(t('err.badHash'))
   if (!req.path) return fail(t('err.noFile'))
-  const r = await runGit(repo, diffArgs(req), { maxBytes: DIFF_MAX_BYTES })
+  const r = await runGit(repo, diffArgs(req), { maxBytes: DIFF_MAX_BYTES, raw: true })
   const okCode = r.code === 0 || (req.kind === 'work' && req.untracked && r.code === 1)
   if (!okCode && !r.truncated) return fail(r.stderr)
-  let text = r.stdout
+  // Lines picked from it are written back: no byte may be lost.
+  let text = textOf(r.raw!)
   if (r.truncated) text = text.slice(0, text.lastIndexOf('\n') + 1)
   const files = parseDiff(text)
   return ok({ file: files[0] ?? null, truncated: !!r.truncated })

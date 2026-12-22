@@ -17,6 +17,7 @@ import {
 } from '../../shared/conflict'
 import { t } from '../../shared/i18n'
 import type { Result } from '../../shared/types'
+import { bytesOf, textOf } from './bytes'
 import { runGit } from './runGit'
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value })
@@ -240,11 +241,11 @@ export async function readMergeDoc(root: string, path: string, c: Pick<ConflictS
     const r = await runGit(
       root,
       ['merge-file', '-p', '--diff3', `--marker-size=${MARKER}`, '-L', LABELS.mine, '-L', LABELS.base, '-L', LABELS.incoming, f.mine, f.base, f.inc],
-      { quiet: true }
+      { quiet: true, raw: true }
     )
     // Exit code = number of conflicts (capped at 127); negative / signal = error.
     if (r.code === null || r.code > 127) return fail(r.stderr || t('merge.err.mergeFile'))
-    return ok({ path, xy, kind: 'text', mine, incoming, merged: parseMerged(r.stdout), count: r.code })
+    return ok({ path, xy, kind: 'text', mine, incoming, merged: parseMerged(textOf(r.raw!)), count: r.code })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -263,10 +264,10 @@ function xyOf(st: Map<number, Stage>): string {
   return 'DD'
 }
 
-/** Write the merge view's result into the working file (inside the repository only). */
+/** Write the merge view's result (text from bytes.ts) into the working file (inside the repository only). */
 export async function writeWorkFile(root: string, path: string, content: string): Promise<void> {
   const full = resolve(root, path)
   const rel = relative(root, full)
   if (!rel || rel.startsWith('..') || isAbsolute(rel) || rel.split(sep).includes('.git')) throw new Error(t('err.outside'))
-  await writeFile(full, content)
+  await writeFile(full, bytesOf(content))
 }

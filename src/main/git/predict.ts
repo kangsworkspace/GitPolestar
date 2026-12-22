@@ -35,7 +35,8 @@ let version: { bin: string; ok: boolean; v: string } | null = null
 
 /** Does this git have `merge-tree --write-tree`? (Asked once per git binary.) */
 export async function mergeTreeSupported(root: string): Promise<{ ok: boolean; version: string }> {
-  const bin = gitBinary()
+  // 「git」 can be another one once the terminal's PATH is read (shellPath.ts).
+  const bin = `${gitBinary()}\0${process.env.PATH}`
   if (!version || version.bin !== bin || process.env.TAIL_PREDICT_OLD_GIT) {
     const r = await runGit(root, ['--version'], q)
     const v = r.stdout.trim()

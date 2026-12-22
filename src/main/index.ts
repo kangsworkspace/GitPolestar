@@ -29,6 +29,7 @@ import { canUpdate, fakeEngine, loadEngine } from './updateEngine'
 import { writeWorkFile } from './git/conflict'
 import { hasMarkers } from '../shared/conflict'
 import { pushGap } from './git/pushGap'
+import { needsShellPath, startShellPath } from './shellPath'
 import { AppTray } from './tray'
 import { findInRepo, lastTouch, listFiles } from './git/find'
 import { FETCH_CHOICES } from '../shared/rules'
@@ -567,6 +568,7 @@ app.on('open-file', (e, path) => {
 })
 
 app.whenReady().then(async () => {
+  if (needsShellPath(process.env, app.isPackaged)) void startShellPath()
   const first = await loadSettings()
   autoFetch = first.autoFetchMinutes ?? 5
   setGitPath(first.gitPath)

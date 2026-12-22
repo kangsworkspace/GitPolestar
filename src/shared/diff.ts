@@ -278,12 +278,27 @@ export function buildPatch(f: FileDiff, picked: Set<string> | undefined, reverse
     const newStart = reverse ? h.newStart : h.oldStart + delta
     delta += newN - oldN
     out.push(`@@ -${range(oldStart, oldN)} +${range(newStart, newN)} @@${h.section ? ' ' + h.section : ''}`)
-    for (const l of body) {
-      out.push(l.t + l.text)
-      if (l.noEol) out.push('\\ No newline at end of file')
-    }
+    out.push(...patchLines(body))
   })
   return any ? out.join('\n') + '\n' : null
+}
+
+/**
+ * A hunk's lines as text. 「No newline at end of file」 is about the last line of a side: with only some
+ * lines picked, others may now follow it. Such a line gets its newline — else git glues the next one on.
+ */
+function patchLines(body: DiffLine[]): string[] {
+  const NO_EOL = '\\ No newline at end of file'
+  const lastOld = body.findLastIndex((l) => l.t !== '+')
+  const lastNew = body.findLastIndex((l) => l.t !== '-')
+  return body.flatMap((l, i) => {
+    if (!l.noEol) return [l.t + l.text]
+    const old = l.t !== '+' && i === lastOld
+    const now = l.t !== '-' && i === lastNew
+    // The same line on both sides, but the end of only one of them: that is a change.
+    if (l.t === ' ' && old !== now) return ['-' + l.text, ...(old ? [NO_EOL] : []), '+' + l.text, ...(now ? [NO_EOL] : [])]
+    return [l.t + l.text, ...(old || now ? [NO_EOL] : [])]
+  })
 }
 
 function range(start: number, n: number): string {
