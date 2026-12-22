@@ -875,6 +875,7 @@
   "stash.apply": "Apply",
   "stash.applyFile": "Apply {path}",
   "stash.do": "Stash",
+  "stash.drop": "Drop",
   "stash.left.drop": "Drop",
   "stash.left.keep": "Keep",
   "stash.left.title": "Conflicts resolved · {ref} is still there",

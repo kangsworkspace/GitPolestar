@@ -59,6 +59,7 @@ const api: TailApi = {
   find: (repo, query) => ipcRenderer.invoke('git:find', repo, query),
   files: (repo) => ipcRenderer.invoke('git:files', repo),
   lastTouch: (repo, path) => ipcRenderer.invoke('git:last-touch', repo, path),
+  stashFiles: (repo) => ipcRenderer.invoke('git:stashFiles', repo),
   compare: (repo, hash, quiet) => ipcRenderer.invoke('git:compare', repo, hash, quiet),
   fileLog: (repo, path, rev) => ipcRenderer.invoke('git:file-log', repo, path, rev),
   blame: (repo, path, rev) => ipcRenderer.invoke('git:blame', repo, path, rev),

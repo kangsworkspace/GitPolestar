@@ -56,7 +56,7 @@ export function maybe(key: string, vars?: Vars): string | undefined {
 // 「내려받기 (Pull)」 (결정 12-16): Korean texts carry git's own word in brackets. Only these words count as
 // one — 「닫기 (Esc)」 is an ordinary text.
 export const TERMS = [
-  'Fetch', 'Pull', 'Push', 'Force push', 'Pull · Push', 'Stage', 'Stage all', 'Staged', 'Unstage', 'Unstage all', 'Unstaged', 'Discard', 'Stash', 'Pop', 'Apply',
+  'Fetch', 'Pull', 'Push', 'Force push', 'Pull · Push', 'Stage', 'Stage all', 'Staged', 'Unstage', 'Unstage all', 'Unstaged', 'Discard', 'Stash', 'Pop', 'Apply', 'Drop',
   'Merge', 'Rebase', 'Blame', 'Reset', 'Revert', 'Cherry-pick', 'Amend', 'Checkout', 'Undo', 'Refresh', 'rebase -i', 'Squash'
 ] as const
 const TERM = new RegExp(` \\((${TERMS.join('|')})\\)`)

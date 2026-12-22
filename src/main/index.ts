@@ -9,6 +9,7 @@ import { APP_AUTHOR, APP_NAME } from '../shared/brand'
 import { firstPaintBg } from '../shared/windowBg'
 import { History } from './git/history'
 import { Hub } from './git/hub'
+import { readStashFiles } from './git/stash'
 import { checkRepos, readBlame, readCommit, readCompare, readDiff, readFileLog, readRefs, readStatus, resolveRepo } from './git/repo'
 import { gitBinary, onCommand, runGit, setGitPath } from './git/runGit'
 import { addRecent, loadSettings, saveSettings, saveSettingsNow } from './settings'
@@ -540,6 +541,7 @@ function registerIpc(): void {
   ipcMain.handle('git:find', (_e, repo: string, query: string) => findInRepo(repo, query))
   ipcMain.handle('git:files', (_e, repo: string) => listFiles(repo))
   ipcMain.handle('git:last-touch', (_e, repo: string, path: string) => lastTouch(repo, path))
+  ipcMain.handle('git:stashFiles', (_e, repo: string) => readStashFiles(repo))
   ipcMain.handle('git:compare', (_e, repo: string, hash: string, quiet?: boolean) => readCompare(repo, hash, !!quiet))
   ipcMain.handle('git:file-log', (_e, repo: string, path: string, rev?: string) => readFileLog(repo, path, rev))
   ipcMain.handle('git:blame', (_e, repo: string, path: string, rev?: string) => readBlame(repo, path, rev))

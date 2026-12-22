@@ -422,6 +422,8 @@ export interface TailApi {
   lastTouch(repo: string, path: string): Promise<string | null>
   /** 우클릭 (12-16): files that differ between a commit and the working tree */
   compare(repo: string, hash: string, quiet?: boolean): Promise<Result<ChangedFile[]>>
+  /** 꺼내기 목록 (12-22): how many files each stash holds, by its hash */
+  stashFiles(repo: string): Promise<Record<string, number>>
   /** The commits that changed a file, through renames */
   fileLog(repo: string, path: string, rev?: string): Promise<Result<FileRev[]>>
   blame(repo: string, path: string, rev?: string): Promise<Result<BlameLine[]>>

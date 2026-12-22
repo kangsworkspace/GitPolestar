@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { t } from '@shared/i18n'
 import { stashTitle, isUnnamed, stashParts } from '@shared/stash'
 import type { StashEntry } from '@shared/types'
 import { preview } from '../actions'
-import { shortDate } from '../format'
+import { ago, fullDate } from '../format'
 import { starPath } from '../graph/render'
 import { useLinger } from '../linger'
 import { popup } from '../menuKit'
@@ -11,6 +11,7 @@ import { flightPath, GATHER, SPARKS, starAt, step, usePopList, type Mote, type P
 import { stashItems } from '../stash'
 import { useStore, type Tab } from '../store'
 import '../pop.css'
+import { Icon } from './Icon'
 import { tx } from './Term'
 
 const moving = (): boolean => document.documentElement.dataset.motion === 'on'
@@ -20,6 +21,23 @@ const Star = ({ className }: { className?: string }) => (
   </svg>
 )
 const popOf = (s: StashEntry) => ({ kind: 'stash-pop', ref: s.ref, hash: s.hash }) as const
+const dropOf = (s: StashEntry) => ({ kind: 'stash-drop', ref: s.ref, hash: s.hash, what: stashTitle(s) }) as const
+/** A stash never changes, so neither does the number of its files. */
+const filesOf = new Map<string, number>()
+
+function useFiles(root: string, stashes: StashEntry[]): void {
+  const [, again] = useState(0)
+  const missing = stashes.some((s) => !filesOf.has(s.hash))
+  useEffect(() => {
+    if (!missing) return
+    let on = true
+    void window.tail.stashFiles(root).then((all) => {
+      for (const [hash, n] of Object.entries(all)) filesOf.set(hash, n)
+      if (on) again((n) => n + 1)
+    })
+    return () => void (on = false)
+  }, [root, missing])
+}
 const middle = (el: Element): Point => {
   const r = el.getBoundingClientRect()
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -54,6 +72,20 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
   const at = Math.max(0, stashes.findIndex((s) => s.hash === hash))
   const [place, setPlace] = useState<{ left: number; top: number; nib: number } | null>(null)
   const back = useRef<Element | null>(null)
+  /** 「버리기」 was pressed on this one: its row asks */
+  const [ask, setAsk] = useState<string | null>(null)
+  const asking = !leaving && ask === stashes[at].hash
+  useFiles(tab.root, stashes)
+
+  // One is gone (dropped here, or in a terminal): the ones under it move up into its place.
+  const before = useRef(stashes)
+  const [gap, setGap] = useState<{ i: number; key: string } | null>(null)
+  useLayoutEffect(() => {
+    const [was, now] = [before.current, new Set(stashes.map((x) => x.hash))]
+    before.current = stashes
+    const i = was.findIndex((x) => !now.has(x.hash))
+    if (i >= 0 && was.length === stashes.length + 1) setGap({ i, key: was[i].hash })
+  }, [stashes])
 
   useLayoutEffect(() => {
     back.current = document.activeElement
@@ -65,16 +97,16 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
     setPlace({ left, top: from.bottom, nib: mid - left })
   }, [])
 
+  const s = stashes[at]
   const row = (i: number) => box.current?.querySelectorAll<HTMLElement>('.popi')[i]
   useEffect(() => {
-    if (place && !leaving) row(at)?.focus()
-  }, [place, at, leaving])
+    if (place && !leaving) (box.current?.querySelector<HTMLElement>('.popask .danger') ?? row(at))?.focus()
+  }, [place, at, leaving, asking, s.hash])
 
-  const s = stashes[at]
   useEffect(() => {
-    if (!leaving) setPreview(preview(popOf(s)), t('toolbar.pop'))
+    if (!leaving) setPreview(preview(asking ? dropOf(s) : popOf(s)), t(asking ? 'stash.drop' : 'toolbar.pop'))
     return () => setPreview(null)
-  }, [s, leaving, setPreview])
+  }, [s, asking, leaving, setPreview])
 
   const leave = () => {
     close()
@@ -85,28 +117,50 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
     const esc = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
-      leave()
+      if (asking) setAsk(null)
+      else leave()
     }
     window.addEventListener('keydown', esc, true)
     return () => window.removeEventListener('keydown', esc, true)
-  }, [leaving])
+  }, [leaving, asking])
 
+  const busy = () => leaving || !!useStore.getState().tabs.find((y) => y.root === tab.root)?.repo?.running
+  const choose = (x: StashEntry) => {
+    if (x.hash === hash) return
+    setAsk(null)
+    setHash(x.hash)
+  }
   const take = async (x: StashEntry, i: number) => {
-    const now = useStore.getState().tabs.find((y) => y.root === tab.root)
-    if (leaving || now?.repo?.running) return
+    // While the row asks, pressing it anywhere else is a no.
+    if (asking) return setAsk(null)
+    if (busy()) return
     const star = row(i)?.querySelector('.pops')
     const from = star && middle(star)
     close()
     if ((await useStore.getState().run(tab.root, popOf(x))) && from && moving()) usePopList.getState().fly(tab.root, from)
   }
+  /** The list stays: whoever drops one is tidying up. */
+  const drop = async (x: StashEntry, i: number) => {
+    if (busy()) return
+    const ok = await useStore.getState().run(tab.root, dropOf(x), { confirmed: true })
+    if (!ok) return close()
+    setAsk(null)
+    const next = stashes[i + 1] ?? stashes[i - 1]
+    if (next) setHash(next.hash)
+  }
   const keys = (e: KeyboardEvent) => {
     // The Enter that opened the list, still held down, must not take one out.
     if (e.repeat && (e.key === 'Enter' || e.key === ' ')) return e.preventDefault()
     if (e.key === 'Tab') return e.preventDefault()
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      if (!e.repeat) setAsk(s.hash)
+      return
+    }
     const to = step(e.key, at, stashes.length)
     if (to === null) return
     e.preventDefault()
-    setHash(stashes[to].hash)
+    choose(stashes[to])
   }
   const menu = (e: MouseEvent, x: StashEntry) => {
     e.preventDefault()
@@ -114,7 +168,7 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
     void popup(stashItems(tab, x.ref))
   }
 
-  const vars = { '--n': stashes.length, '--i': at, '--x': starAt(at) } as CSSProperties
+  const vars = { '--i': at, '--x': starAt(at) } as CSSProperties
   return (
     <div className="dropbg" onMouseDown={(e) => e.target === e.currentTarget && close()} inert={leaving}>
       <div
@@ -127,31 +181,46 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
       >
         <span className="popsky" aria-hidden="true" />
         <div className="popin" style={vars}>
-          {stashes.map((x, i) => (
-            <button
-              key={x.hash}
-              role="menuitem"
-              tabIndex={i === at ? 0 : -1}
-              className={i === at ? 'popi on' : 'popi'}
-              style={{ '--x': starAt(i), '--step': Math.min(i, 9) } as CSSProperties}
-              onMouseMove={() => i !== at && setHash(x.hash)}
-              onClick={() => void take(x, i)}
-              onContextMenu={(e) => menu(e, x)}
-              title={x.raw}
-            >
-              <span className="popc" aria-hidden="true">
-                {i + 1 < stashes.length && (
-                  <svg className="popw" viewBox="0 0 1 1" preserveAspectRatio="none">
-                    <line x1={starAt(i)} y1={0} x2={starAt(i + 1)} y2={1} />
-                  </svg>
-                )}
-                <Star className="pops" />
-              </span>
-              <span className="nm">{stashTitle(x)}</span>
-              <span className="mono">{[isUnnamed(x) ? '' : x.branch, shortDate(x.time)].filter(Boolean).join(' · ')}</span>
-              <span className="popgo">{tx('toolbar.pop')}</span>
-            </button>
-          ))}
+          {stashes.map((x, i) => {
+            const on = i === at
+            const files = filesOf.get(x.hash)
+            const where = [isUnnamed(x) ? '' : x.branch, ago(x.time), files === undefined ? '' : t('common.files', { n: files })]
+            return (
+              <Fragment key={x.hash}>
+                {gap?.i === i && <i key={gap.key} className="popgap" aria-hidden="true" />}
+                <div className={on ? (asking ? 'popr on ask' : 'popr on') : 'popr'} role="none" data-dust={x.hash} data-name={stashTitle(x)} style={{ '--x': starAt(i), '--step': Math.min(i, 9) } as CSSProperties} onMouseMove={() => choose(x)}>
+                  <button role="menuitem" tabIndex={on ? 0 : -1} className={on ? 'popi on' : 'popi'} onClick={() => void take(x, i)} onContextMenu={(e) => menu(e, x)} title={`${x.raw}\n${fullDate(x.time)}`}>
+                    <span className="popc" aria-hidden="true">
+                      {i + 1 < stashes.length && (
+                        <svg className="popw" viewBox="0 0 1 1" preserveAspectRatio="none">
+                          <line x1={starAt(i)} y1={0} x2={starAt(i + 1)} y2={1} />
+                        </svg>
+                      )}
+                      <Star className="pops" />
+                    </span>
+                    <span className="nm">{stashTitle(x)}</span>
+                    <span className="mono">{where.filter(Boolean).join(' · ')}</span>
+                    <span className="popgo">{tx('toolbar.pop')}</span>
+                  </button>
+                  {on && !asking && (
+                    <button role="menuitem" tabIndex={-1} className="popx" aria-label={t('stash.drop')} title={t('stash.drop')} onClick={() => !busy() && setAsk(x.hash)}>
+                      <Icon name="x" small />
+                    </button>
+                  )}
+                  {on && asking && (
+                    <span className="popask" role="group" aria-label={t('cmd.stashDrop.label', { ref: x.ref })}>
+                      <button className="btn sm danger" onClick={() => void drop(x, i)}>
+                        {tx('stash.drop')}
+                      </button>
+                      <button className="btn sm ghost" onClick={() => setAsk(null)}>
+                        {t('common.cancel')}
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </Fragment>
+            )
+          })}
           {/* The star that says which one: two fainter ones run after it. */}
           <span className="popcur" aria-hidden="true">
             <Star className="t3" />

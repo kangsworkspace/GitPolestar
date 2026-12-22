@@ -875,6 +875,7 @@
   "stash.apply": "적용 (Apply)",
   "stash.applyFile": "{path} 적용 (Apply)",
   "stash.do": "임시 보관 (Stash)",
+  "stash.drop": "버리기 (Drop)",
   "stash.left.drop": "버리기",
   "stash.left.keep": "남겨 두기",
   "stash.left.title": "충돌 해결됨 · {ref} 남음",

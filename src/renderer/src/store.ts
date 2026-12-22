@@ -742,7 +742,7 @@ export const useStore = create<State>((set, get) => {
       patchTab(root, null, { band: undefined })
       get().setHint(null)
       // Where the rows are now: by the time git is done the list may already be drawn without them.
-      const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : []
+      const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : action.kind === 'stash-drop' && action.hash ? dustRows([action.hash]) : []
       const r = await api().write(root, action)
       if (!r.ok) {
         // The file had something to lose that `git status` here did not show: ask again, saying so.

@@ -2,6 +2,7 @@
 
 export interface DustRow {
   letter: string
+  /** What the row says: a file's path · a stash's name */
   path: string
   x: number
   y: number
@@ -20,7 +21,7 @@ export function dustRows(paths: string[]): DustRow[] {
     if (!want.has(path)) continue
     const r = el.getBoundingClientRect()
     if (r.bottom <= 0 || r.top >= window.innerHeight) continue
-    out.push({ letter: el.querySelector('.stl')?.textContent ?? '', path, x: r.left, y: r.top, w: r.width, h: r.height })
+    out.push({ letter: el.querySelector('.stl')?.textContent ?? '', path: el.dataset.name ?? path, x: r.left, y: r.top, w: r.width, h: r.height })
     if (out.length === MAX_ROWS) break
   }
   return out

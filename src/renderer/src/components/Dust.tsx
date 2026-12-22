@@ -7,7 +7,7 @@ import { ICONS } from './Icon'
 const DUST_MS = 1000
 
 /**
- * Discard, after it was confirmed and git did it: each row turns to star dust where it was. Drawn over
+ * Discard, or a stash dropped in the Pop list, after it was confirmed and git did it: each row turns to star dust where it was. Drawn over
  * the window, because the list — or, with the last file, the whole panel — is already gone.
  * Nothing with 「움직임 줄이기」.
  */
@@ -25,7 +25,7 @@ export function Dust({ tab }: { tab: Tab }) {
       {d.rows.map((r) => (
         <div key={`${d.at}:${r.path}`} className="dust" aria-hidden="true" style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
           <div className="was">
-            <b className={`stl ${r.letter === 'N' ? 'A' : r.letter}`}>{r.letter}</b>
+            {r.letter && <b className={`stl ${r.letter === 'N' ? 'A' : r.letter}`}>{r.letter}</b>}
             <span className="pth">{r.path}</span>
           </div>
           {SPECKS.map((s, i) => (

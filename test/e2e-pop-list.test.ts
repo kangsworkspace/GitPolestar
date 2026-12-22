@@ -19,6 +19,7 @@ describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
   const list = () => git(repo, 'stash', 'list').split('\n').filter(Boolean).map((l) => l.replace(/^stash@\{\d+\}: On main: /, ''))
   const pop = () => page.locator('.tools').getByRole('button', { name: '꺼내기 (Pop)', exact: true })
   const menu = () => page.getByRole('menu', { name: '꺼내기 (Pop)' })
+  const ask = () => page.locator('.popask')
   const on = () => page.locator('.popi.on .nm').textContent().catch(() => null)
   const focused = () => page.evaluate(() => document.activeElement?.querySelector('.nm')?.textContent ?? null)
   const shot = async (name: string, wait = 0) => {
@@ -37,7 +38,8 @@ describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
     git(repo, 'commit', '-q', '-m', 'chore: start')
     for (const f of files) {
       writeFileSync(join(repo, `${f}.ts`), `${f} 2\n`)
-      git(repo, 'stash', 'push', '-q', '-m', `${f} try`)
+      if (f === 'pay') writeFileSync(join(repo, 'pay new.ts'), 'new\n')
+      git(repo, 'stash', 'push', '-q', '-u', '-m', `${f} try`)
     }
     const profile = join(tmp, 'profile')
     mkdirSync(profile, { recursive: true })
@@ -64,6 +66,10 @@ describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
     expect(m!.x).toBeLessThan(b!.x + b!.width / 2)
     expect(m!.x + m!.width).toBeGreaterThan(b!.x + b!.width / 2)
     expect(list()).toHaveLength(4)
+  })
+
+  it('each row says which branch, when, and how many files', async () => {
+    await expect.poll(() => menu().locator('.mono').allTextContents()).toEqual([1, 1, 2, 1].map((n) => expect.stringMatching(new RegExp(`^main · 오늘 \\d\\d:\\d\\d · 파일 ${n}개$`))))
   })
 
   it('↓ ↑ End go along, the star with them; Esc closes, back on the button, nothing done', async () => {
@@ -114,6 +120,47 @@ describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
     await expect.poll(list, { timeout: 10000 }).toEqual(['coupon try', 'pay try'])
   })
 
+  it('지우기: one press asks in the row, Esc or another row takes it back, and pressing the row then pops nothing', async () => {
+    await pop().click()
+    await menu().waitFor({ timeout: 5000 })
+    expect(await menu().getByRole('menuitem', { name: '버리기 (Drop)' }).count()).toBe(1)
+    await menu().getByRole('menuitem', { name: '버리기 (Drop)' }).click()
+    await ask().waitFor({ timeout: 5000 })
+    expect(await page.locator('.cmdl').textContent()).toContain('git stash drop stash@{0}')
+    await shot('pop-ask', 300)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => ask().count()).toBe(0)
+    expect(await menu().count()).toBe(1)
+    await expect.poll(focused).toBe('coupon try')
+    await page.keyboard.press('Delete')
+    await ask().waitFor({ timeout: 5000 })
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => ask().count()).toBe(0)
+    await expect.poll(focused).toBe('pay try')
+    await page.keyboard.press('Delete')
+    await ask().waitFor({ timeout: 5000 })
+    await page.locator('.popi.on .nm').click()
+    await expect.poll(() => ask().count()).toBe(0)
+    expect(list()).toEqual(['coupon try', 'pay try'])
+  })
+
+  it('the second press drops it: dust, the list stays with the next one chosen, and Undo brings it back', async () => {
+    const before = git(repo, 'status', '--porcelain')
+    await page.keyboard.press('Delete')
+    await ask().waitFor({ timeout: 5000 })
+    await page.keyboard.press('Enter')
+    await page.locator('.dust').waitFor({ state: 'attached', timeout: 5000 })
+    await expect.poll(list, { timeout: 10000 }).toEqual(['coupon try'])
+    await expect.poll(() => menu().locator('.nm').allTextContents()).toEqual(['coupon try'])
+    await expect.poll(focused).toBe('coupon try')
+    expect(git(repo, 'status', '--porcelain')).toBe(before)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => menu().count()).toBe(0)
+    await page.locator('.tools').getByRole('button', { name: '실행 취소 (Undo)', exact: true }).click()
+    await page.locator('.strip .btn.pri, .strip .btn.danger').first().click()
+    await expect.poll(list, { timeout: 10000 }).toEqual(['pay try', 'coupon try'])
+  })
+
   it('pressing beside it closes it', async () => {
     await pop().click()
     await menu().waitFor({ timeout: 5000 })
@@ -129,13 +176,23 @@ describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
     await pop().click()
     await menu().waitFor({ timeout: 5000 })
     expect(await menu().evaluate((el) => [el, ...el.querySelectorAll('*')].flatMap((e) => e.getAnimations()).length)).toBe(0)
-    await expect.poll(focused).toBe('coupon try')
+    await expect.poll(focused).toBe('pay try')
     await page.keyboard.press('Enter')
-    await expect.poll(list, { timeout: 10000 }).toEqual(['pay try'])
+    await expect.poll(list, { timeout: 10000 }).toEqual(['coupon try'])
     // git is done before the app would let the star go: look for a while, not once.
     for (let i = 0; i < 15; i++) {
       expect(await page.locator('.popfly').count()).toBe(0)
       await page.waitForTimeout(80)
     }
+  })
+
+  it('움직임 줄이기: dropping the last one closes the list, no dust', async () => {
+    await pop().click()
+    await expect.poll(focused).toBe('coupon try')
+    await page.keyboard.press('Backspace')
+    await ask().getByRole('button', { name: '버리기 (Drop)' }).click()
+    await expect.poll(list, { timeout: 10000 }).toEqual([])
+    await expect.poll(() => menu().count()).toBe(0)
+    expect(await page.locator('.dust').count()).toBe(0)
   })
 })

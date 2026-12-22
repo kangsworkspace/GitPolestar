@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Hub } from '../src/main/git/hub'
+import { readStashFiles } from '../src/main/git/stash'
 import { readCommit, readDiff, readRefs, readStatus } from '../src/main/git/repo'
 import { commandFor, commandLines, type WriteAction } from '../src/shared/commands'
 import { formatCommand } from '../src/shared/gitParse'
@@ -402,6 +403,22 @@ describe('pop', () => {
     expect(await c.hub.conflict(c.r)).toBeNull()
     expect([a.left(), b.left(), c.left()]).toEqual([[], [], []])
   })
+})
+
+it('how many files each one holds, new ones too', async () => {
+  const r = three()
+  const { hub } = hubFor()
+  expect(await readStashFiles(r)).toEqual({})
+  write(r, 'a.ts', 'one\n')
+  await hub.write(r, { kind: 'stash-push', message: '하나' })
+  write(r, 'a.ts', 'two\n')
+  write(r, '새 파일.ts', 'new\n')
+  write(r, 'b c.ts', 'new\n')
+  await hub.write(r, { kind: 'stash-push', message: '셋' })
+  write(r, 'only new.ts', 'new\n')
+  await hub.write(r, { kind: 'stash-push', message: '새것만' })
+  const n = await readStashFiles(r)
+  expect((await stashes(r)).map((s) => n[s.hash])).toEqual([1, 3, 1])
 })
 
 it('folders: a file in one, stashed alone and applied alone', async () => {

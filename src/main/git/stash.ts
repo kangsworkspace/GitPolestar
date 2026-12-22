@@ -15,6 +15,22 @@ export async function readStashes(root: string): Promise<StashEntry[]> {
   return r.code === 0 ? parseStashList(r.stdout) : []
 }
 
+/** Files in each stash, by its hash. New files are in a third parent of their own, which the list never mentions. */
+export async function readStashFiles(root: string): Promise<Record<string, number>> {
+  const names = ['--first-parent', '--name-only', '-z', '--format=%x1e%H%x1f%P%x1f']
+  const read = async (args: string[]) => {
+    const r = await runGit(root, ['-c', 'log.showSignature=false', '-c', 'log.showRoot=true', ...args], { quiet: true })
+    return (r.code === 0 ? r.stdout : '').split('\x1e').slice(1).map((rec) => {
+      const [hash, parents, files] = rec.split('\x1f')
+      return { hash, fresh: parents.split(' ')[2], n: files.split('\0').filter((x) => x.trim()).length }
+    })
+  }
+  const all = await read(['stash', 'list', '-m', ...names])
+  const fresh = all.flatMap((s) => s.fresh ?? [])
+  const news = new Map((fresh.length ? await read(['log', '--no-walk', ...names, ...fresh, '--']) : []).map((x) => [x.hash, x.n]))
+  return Object.fromEntries(all.map((s) => [s.hash, s.n + (news.get(s.fresh) ?? 0)]))
+}
+
 /**
  * stash@{n} is a position, and it moves when another window or a terminal stashes in between. An action
  * that says which stash it means (`hash`) gets the position it has now; null = it is not there any more.

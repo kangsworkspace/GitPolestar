@@ -1,24 +1,31 @@
 /* 꺼내기 목록 (결정 2026-12-22): the stashes as a constellation (components/PopList.tsx). Stars take the scene's
    colours, the chosen one the polestar's; 밤 · 낮 differ in tokens only. Every movement is under
    html[data-motion='on']; with 「움직임 줄이기」 it is the same list, still. */
-.popl { position: fixed; width: calc(var(--sp-10) * 17); max-height: 60vh; overflow: hidden auto; padding: var(--sp-3); background: var(--p1); border: var(--bw) solid var(--line); border-radius: var(--r-md); box-shadow: 0 var(--sp-3) calc(var(--sp-10) * 1.5) var(--shadow); transform-origin: var(--nib) 0; }
+.popl { position: fixed; width: calc(var(--sp-10) * 20); max-height: 60vh; overflow: hidden auto; padding: var(--sp-3); background: var(--p1); border: var(--bw) solid var(--line); border-radius: var(--r-md); box-shadow: 0 var(--sp-3) calc(var(--sp-10) * 1.5) var(--shadow); transform-origin: var(--nib) 0; }
 .popsky { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at var(--nib) 0, var(--sc-sky), transparent 75%); }
 .popsky::before, .popsky::after { content: ''; position: absolute; inset: 0; opacity: 0.35; background: radial-gradient(circle, var(--sc-star) 0 var(--bw), transparent calc(var(--bw) * 1.6)) 12% 18% / 31% 83%, radial-gradient(circle, var(--sc-mute) 0 var(--bw), transparent calc(var(--bw) * 1.6)) 64% 40% / 43% 71%; }
 .popsky::after { opacity: 0.2; transform: scale(-1); }
-.popin { position: relative; --col: calc(var(--sp-10) * 1.6); }
-.popi { position: relative; display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: calc(var(--h-item) + var(--sp-3)); padding: 0 var(--sp-5) 0 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink2); font: var(--fs-sm) var(--sans); text-align: left; cursor: pointer; }
+.popin { position: relative; --col: calc(var(--sp-10) * 1.6); --row: calc(var(--h-item) + var(--sp-3)); }
+.popr { position: relative; }
+.popi { position: relative; display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: var(--row); padding: 0 calc(var(--icon) + var(--sp-7)) 0 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink2); font: var(--fs-sm) var(--sans); text-align: left; cursor: pointer; }
 .popi.on { background: var(--p3); color: var(--ink); outline: none; }
 .popi .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .popi .mono { flex: none; font-size: var(--fs-xs); color: var(--mute); }
 /* Its place is kept on every row: the dates stay in line while choosing. */
 .popi .popgo { visibility: hidden; flex: none; font-weight: 650; }
 .popi.on .popgo { visibility: visible; }
+/* 버리기: a small × on the chosen row; pressed, the row itself asks */
+.popx { position: absolute; right: var(--sp-3); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: calc(var(--icon) + var(--sp-3)); height: calc(var(--icon) + var(--sp-3)); padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--mute); cursor: pointer; }
+.popx:hover { background: var(--p1); color: var(--err); }
+.popr.ask .mono, .popr.ask .popi .popgo { visibility: hidden; }
+.popask { position: absolute; right: var(--sp-3); top: 50%; translate: 0 -50%; display: flex; gap: var(--sp-2); }
+.popgap { display: block; height: 0; }
 .popc { position: relative; flex: none; align-self: stretch; width: var(--col); }
 .pops { position: absolute; left: calc(var(--x) * 100%); top: 50%; width: calc(var(--icon) * 0.62); height: calc(var(--icon) * 0.62); margin: calc(var(--icon) * -0.31); fill: var(--sc-star); }
 .popi.on .pops { opacity: 0; }
 .popw { position: absolute; left: 0; top: 50%; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 0; }
 .popw line { stroke: var(--sc-line); stroke-width: var(--bw); vector-effect: non-scaling-stroke; opacity: 0.5; }
-.popcur { position: absolute; z-index: 1; left: 0; top: 0; width: var(--col); height: calc(100% / var(--n)); pointer-events: none; }
+.popcur { position: absolute; z-index: 1; left: 0; top: 0; width: var(--col); height: var(--row); pointer-events: none; }
 .popcur > * { position: absolute; left: calc(var(--x) * 100%); top: calc(50% + var(--i) * 100%); width: calc(var(--icon) * 1.15); height: calc(var(--icon) * 1.15); margin: calc(var(--icon) * -0.575); fill: var(--pole-mid); }
 .popcur .t1 { filter: drop-shadow(0 0 var(--sp-2) var(--pole-halo)); stroke: var(--pole-rim); }
 .popcur .t2, .popcur .t3 { opacity: 0; }
@@ -33,6 +40,9 @@ html[data-motion='on'] .popi.on .pops { animation: none; }
 html[data-motion='on'] .popw { animation: pop-join 0.26s ease-out calc(0.22s + var(--step) * 0.05s) both; }
 html[data-motion='on'] .popsky::before { animation: pop-twinkle 2.4s ease-in-out infinite alternate; }
 html[data-motion='on'] .popsky::after { animation: pop-twinkle 3.1s ease-in-out -1.7s infinite alternate-reverse; }
+html[data-motion='on'] .popgap { animation: pop-close-up 0.32s cubic-bezier(0.3, 0.9, 0.3, 1) both; }
+html[data-motion='on'] .popask { animation: pop-ask 0.22s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+html[data-motion='on'] .popr.ask .popi { animation: pop-shiver 0.36s ease-in-out both; }
 /* the chosen star: glides to the next one, its two followers late */
 html[data-motion='on'] .popcur > * { transition: top 0.2s cubic-bezier(0.3, 0.9, 0.3, 1), left 0.2s cubic-bezier(0.3, 0.9, 0.3, 1); }
 html[data-motion='on'] .popcur .t2 { opacity: 0.45; transform: scale(0.7); transition-duration: 0.34s; }
@@ -44,6 +54,9 @@ html[data-motion='on'] .popring { transition: none; animation: pop-ring 0.5s eas
 @keyframes pop-words { from { opacity: 0; transform: translateX(calc(var(--sp-5) * -1)); } to { opacity: 1; transform: none; } }
 @keyframes pop-born { 0% { opacity: 0; transform: scale(0) rotate(-90deg); } 60% { opacity: 1; transform: scale(1.8); } 100% { opacity: 1; transform: none; } }
 @keyframes pop-join { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+@keyframes pop-close-up { from { height: var(--row); } to { height: 0; } }
+@keyframes pop-ask { from { opacity: 0; transform: translateX(var(--sp-6)) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes pop-shiver { 0%, 100% { transform: none; } 25% { transform: translateX(calc(var(--bw) * -3)); } 50% { transform: translateX(calc(var(--bw) * 2)); } 75% { transform: translateX(calc(var(--bw) * -1)); } }
 @keyframes pop-twinkle { from { opacity: 0.12; } to { opacity: 0.6; } }
 @keyframes pop-shine { 0%, 100% { transform: scale(0.92); } 50% { transform: scale(1.12) rotate(12deg); } }
 @keyframes pop-ring { from { opacity: 0.8; transform: scale(0.5); } to { opacity: 0; transform: scale(2); } }
