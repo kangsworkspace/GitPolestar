@@ -227,6 +227,51 @@ describe('partial patches with git apply', () => {
   })
 })
 
+// A last line without a newline (0.1.11): picking some lines around it used to glue two lines together.
+describe('partial patches at an end of file without a newline', () => {
+  type How = 'stage' | 'unstage' | 'discard'
+  const pick = async (before: string, after: string, how: How, picked: string[]) => {
+    const r = repo()
+    writeFileSync(join(r, 'f.txt'), before)
+    git(r, 'add', 'f.txt')
+    git(r, 'commit', '-q', '-m', 'base')
+    writeFileSync(join(r, 'f.txt'), after)
+    if (how === 'unstage') git(r, 'add', 'f.txt')
+    const d = await readDiff(r, { kind: 'work', path: 'f.txt', staged: how === 'unstage' })
+    const f = d.ok ? d.value.file! : null!
+    const keys = changeKeys(f).filter((k) => {
+      const [h, i] = k.split(':').map(Number)
+      return picked.includes(f.hunks[h].lines[i].t + f.hunks[h].lines[i].text)
+    })
+    expect(keys).toHaveLength(picked.length)
+    const patch = buildPatch(f, new Set(keys), how !== 'stage')!
+    const hub = new Hub({ changed: () => undefined, state: () => undefined })
+    const res = await hub.write(r, { kind: 'apply', patch, to: how === 'discard' ? 'worktree' : 'index', reverse: how !== 'stage', what: 'x' })
+    expect(res.ok, res.stderr).toBe(true)
+    return how === 'discard' ? readFileSync(join(r, 'f.txt'), 'utf8') : git(r, 'show', ':f.txt')
+  }
+
+  it.each<[string, string, How, string[], string]>([
+    // before, after, how, picked → what must be there
+    ['a\nb', 'a\nb\nc', 'stage', ['+c'], 'a\nb\nc'],
+    ['a\nb', 'a\nB', 'stage', ['+B'], 'a\nb\nB'],
+    ['a\nb', 'a\nB', 'stage', ['-b'], 'a\n'],
+    ['a\nb', 'a\nb\nc', 'stage', ['-b', '+b', '+c'], 'a\nb\nc'],
+    ['a\nb\n', 'a\nB', 'stage', ['+B'], 'a\nb\nB'],
+    ['a\nb', 'a\nB\n', 'stage', ['+B'], 'a\nb\nB\n'],
+    ['a\nb', 'a\nB', 'discard', ['-b'], 'a\nb\nB'],
+    ['a\nb', 'a\nB', 'discard', ['+B'], 'a\n'],
+    ['a\nb', 'a\nb\nc', 'discard', ['+c'], 'a\nb\n'],
+    ['a\nb', 'a\nB', 'discard', ['-b', '+B'], 'a\nb'],
+    ['a\nb', 'a\nB\n', 'discard', ['-b'], 'a\nb\nB\n'],
+    ['a\nb', 'a\nB', 'unstage', ['-b'], 'a\nb\nB'],
+    ['a\nb\nc', 'X\nb\nc', 'stage', ['+X'], 'a\nX\nb\nc'],
+    ['a\nb\nc', 'X\nb\nc', 'discard', ['-a'], 'a\nX\nb\nc']
+  ])('%j → %j · %s %j = %j', async (before, after, how, picked, want) => {
+    expect(await pick(before, after, how, picked)).toBe(want)
+  })
+})
+
 describe('readDiff', () => {
   it('commit (root and normal), untracked file, binary, size limit', async () => {
     const r = repo()
