@@ -5,6 +5,8 @@ import type { BranchRef } from '@shared/types'
 import { colorVar } from '../graph/render'
 import { parseTrack } from '../format'
 import { groupMenu } from '../menuPlaces'
+import { worktreeOf } from '../actions'
+import { shortHome } from '@shared/home'
 import { branchMenu, stashMenu, switchToRef } from '../menus'
 import { stashTitle } from '@shared/stash'
 import { useStore, type Tab } from '../store'
@@ -154,6 +156,8 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
               const style = { '--c': row ? colorVar(row.color, laneCount) : 'transparent' } as CSSProperties
               const cur = r.kind === 'local' && tab.refs?.head.branch === r.name
               const tr = parseTrack(r.track)
+              const folder = worktreeOf(tab, r)?.path
+              const tip = folder ? t('sidebar.openTip', { path: shortHome(folder) }) : r.kind !== 'tag' && !cur ? t('sidebar.switchTip') : ''
               return (
                 <button
                   key={r.full}
@@ -166,7 +170,7 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
                   }}
                   onMouseEnter={() => setFocus(tab.root, r.target)}
                   onMouseLeave={() => setFocus(tab.root, null)}
-                  title={miss === r.full ? t('sidebar.notLoaded') : `${r.full}${r.kind !== 'tag' && !cur ? t('sidebar.switchTip') : ''}`}
+                  title={miss === r.full ? t('sidebar.notLoaded') : `${r.full}${tip}`}
                 >
                   {g.icon ? <Icon name={g.icon} small /> : <i className="lc" style={style} />}
                   <span className="nm">{g.kind === 'remote' && remotes.length === 1 ? r.name.replace(`${remotes[0]}/`, '') : r.name}</span>
@@ -174,6 +178,11 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
                     <span className="mt">
                       {tr.ahead > 0 && `↑${tr.ahead}`}
                       {tr.behind > 0 && `↓${tr.behind}`}
+                    </span>
+                  )}
+                  {r.kind === 'local' && folder && (
+                    <span className="mt wtree">
+                      <Icon name="folder" small />
                     </span>
                   )}
                   {eye(r.full)}

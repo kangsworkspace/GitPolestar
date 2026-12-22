@@ -1,6 +1,7 @@
 // Pure parsers for git's machine-readable output. No Node imports — tested directly.
 import { logRefs } from './graphView'
 import type {
+  Worktree,
   BlameLine,
   BranchRef,
   ChangedFile,
@@ -313,6 +314,19 @@ export function parseRefs(stdout: string, headLine: string, headHash: string): R
     refs,
     ...(Object.keys(defaults).length ? { defaults } : {})
   }
+}
+
+export const WORKTREE_ARGS = ['worktree', 'list', '--porcelain']
+
+/** The folders that have a branch checked out. Blocks of 「worktree <path>」 · 「branch refs/heads/x」, or 「bare」 · 「detached」. */
+export function parseWorktrees(stdout: string): Worktree[] {
+  return stdout.split('\n\n').flatMap((block) => {
+    const lines = block.split('\n')
+    const of = (key: string): string | undefined => lines.find((l) => l.startsWith(key))?.slice(key.length)
+    const path = of('worktree ')
+    const branch = of('branch refs/heads/')
+    return path && branch ? [{ path, branch }] : []
+  })
 }
 
 export function isUnbornError(stderr: string): boolean {

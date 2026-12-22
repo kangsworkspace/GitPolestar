@@ -1,6 +1,8 @@
 import { basename, dirname } from 'node:path'
-import { stat } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import {
+  parseWorktrees,
+  WORKTREE_ARGS,
   blameArgs,
   compareArgs,
   fileLogArgs,
@@ -26,7 +28,7 @@ import {
 } from '../../shared/gitParse'
 import { parseDiff } from '../../shared/diff'
 import { t } from '../../shared/i18n'
-import type { BlameLine, ChangedFile, CommitDetail, DiffReq, FileRev, DiffResult, LogPage, OpenFailCode, RefList, RepoInfo, Result, WorkStatus } from '../../shared/types'
+import type { BlameLine, ChangedFile, CommitDetail, DiffReq, FileRev, DiffResult, LogPage, OpenFailCode, RefList, RepoInfo, Result, WorkStatus, Worktree } from '../../shared/types'
 import { openFailCode } from '../../shared/openFail'
 import { textOf } from './bytes'
 import { runGit } from './runGit'
@@ -87,18 +89,27 @@ export async function readLog(repo: string, skip: number, limit: number): Promis
 }
 
 export async function readRefs(repo: string): Promise<Result<RefList>> {
-  const [refs, head, hash, remotes, stash] = await Promise.all([
+  const [refs, head, hash, remotes, stash, trees] = await Promise.all([
     runGit(repo, REFS_ARGS),
     runGit(repo, ['symbolic-ref', '-q', 'HEAD']),
     runGit(repo, ['rev-parse', '-q', '--verify', 'HEAD']),
     runGit(repo, ['remote'], { quiet: true }),
-    runGit(repo, STASH_ARGS)
+    runGit(repo, STASH_ARGS),
+    runGit(repo, WORKTREE_ARGS, { quiet: true })
   ])
   if (refs.code !== 0) return fail(refs.stderr)
   const list = parseRefs(refs.stdout, head.code === 0 ? head.stdout : '', hash.code === 0 ? hash.stdout : '')
   list.remotes = remotes.code === 0 ? remotes.stdout.split('\n').filter(Boolean) : []
   list.stashes = stash.code === 0 ? parseStashList(stash.stdout) : []
+  list.worktrees = trees.code === 0 ? await otherFolders(repo, parseWorktrees(trees.stdout)) : []
   return ok(list)
+}
+
+/** Not this folder, and only those that are there: git keeps listing a deleted one until it is pruned. */
+async function otherFolders(repo: string, all: Worktree[]): Promise<Worktree[]> {
+  const real = (p: string) => realpath(p).catch(() => null)
+  const [here, ...paths] = await Promise.all([repo, ...all.map((w) => w.path)].map(real))
+  return all.filter((_, i) => paths[i] !== null && paths[i] !== here)
 }
 
 export async function readCommit(repo: string, hash: string): Promise<Result<CommitDetail>> {

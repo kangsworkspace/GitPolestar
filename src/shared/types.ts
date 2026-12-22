@@ -162,6 +162,13 @@ export interface RefList {
   /** Remote → its default branch, where git knows it (origin/HEAD) */
   defaults?: Record<string, string>
   stashes?: StashEntry[]
+  /** Branches checked out in other folders of this repository (git worktree). This folder is not among them. */
+  worktrees?: Worktree[]
+}
+
+export interface Worktree {
+  path: string
+  branch: string
 }
 
 /** One git invocation, shown in the bottom command bar. */

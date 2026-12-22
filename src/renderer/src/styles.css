@@ -79,6 +79,7 @@ kbd { font-size: var(--fs-xs); color: var(--mute); border: var(--bw) solid var(-
 .si.miss { color: var(--mute); text-decoration: line-through; }
 .si .nm { overflow: hidden; text-overflow: ellipsis; }
 .si .mt { margin-left: auto; font: var(--fs-xs) var(--mono); color: var(--mute); flex: none; display: flex; }
+.si .mt ~ .mt { margin-left: 0; }
 .si .lc { width: var(--sp-4); height: var(--sp-4); border-radius: var(--r-sm); flex: none; background: var(--c); }
 
 /* ---------- list ---------- */
