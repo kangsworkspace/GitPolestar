@@ -201,6 +201,7 @@
   "commit.menu.resetSoft": "soft · changes stay staged…",
   "commit.menu.revert": "Revert this commit (new commit that reverses it)…",
   "commit.menu.tag": "Create tag here…",
+  "commit.newFiles": "{n} new {n|file|files}",
   "commit.panel": "Commit panel",
   "commit.saveAndCommit": "Save and commit",
   "commit.stage": "Stage",

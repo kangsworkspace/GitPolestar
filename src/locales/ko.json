@@ -201,6 +201,7 @@
   "commit.menu.resetSoft": "soft · 변경을 담은 채 남김…",
   "commit.menu.revert": "이 커밋 되돌리기 (Revert) · 새 커밋…",
   "commit.menu.tag": "여기서 태그 만들기…",
+  "commit.newFiles": "새 파일 {n}개",
   "commit.panel": "커밋 패널",
   "commit.saveAndCommit": "저장하고 커밋",
   "commit.stage": "담기 (Stage)",

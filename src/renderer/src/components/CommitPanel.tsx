@@ -4,6 +4,7 @@ import { isUnborn, preview } from '../actions'
 import { useStore, type Tab } from '../store'
 import { bothPaths as paths, discardAction, workFileMenu } from '../menuFiles'
 import { fileKeys } from '../keys'
+import { nextRow, pickedActions, pickedItems } from '../picks'
 import { DiffSlot } from './DiffSlot'
 import { Slide } from './Slide'
 import { IdentityFields } from './Account'
@@ -13,7 +14,7 @@ import { t } from '@shared/i18n'
 import { tipAttrs } from '../tip'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { popup } from '../menuKit'
-import { stashAction, stashFileItems, stashNow, stashOff, stashWorkItems } from '../stash'
+import { stashAction, stashNow, stashOff, stashWorkItems } from '../stash'
 import { FilePath } from './FilePath'
 import { Icon } from './Icon'
 import { tx } from './Term'
@@ -50,8 +51,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   const commit: WriteAction = { kind: 'commit', message, amend: d.amend }
   const can = !busy && (d.amend || (staged.length > 0 && !!d.summary.trim()))
   const st = tab.status
-  const ask = tab.band?.k === 'confirm' ? tab.band.action : undefined
-  const asked = ask?.kind === 'discard' || ask?.kind === 'clean' ? ask : undefined
+  const asked = (tab.band?.k === 'confirm' ? [tab.band.action, ...(tab.band.then ?? [])] : []).filter((a) => a.kind === 'discard' || a.kind === 'clean')
   // 계정 (12-14): no git name · email → ask here before the commit (git on a Mac would make one up).
   const loadIdentity = useAccount((s) => s.loadIdentity)
   const noIdentity = useAccount((s) => identityMissing(s.identities[tab.root]))
@@ -99,11 +99,35 @@ export function CommitPanel({ tab }: { tab: Tab }) {
     setPicks([])
     open()
   }
+  // Rows that left are not picked any more: the same file changed again later starts plain.
+  const rows = order.map((x) => x.key).join('\n')
+  useEffect(() => setPicks((p) => (p.every((k) => rows.split('\n').includes(k)) ? p : p.filter((k) => rows.split('\n').includes(k)))), [rows])
+
+  // Space: this row to the other list, or all the picked ones of its list. The focus goes on to the next row
+  // once the rows have left — by then nothing has it.
+  const after = useRef<{ gone: string[]; to?: string } | undefined>(undefined)
+  const move = async (key: string) => {
+    if (busy) return
+    const own = picked.some((x) => x.key === key) ? picked.filter((x) => x.key[0] === key[0]) : order.filter((x) => x.key === key)
+    const { stage, unstage } = pickedActions(own, unborn)
+    const a = stage ?? unstage
+    if (!a) return
+    const gone = own.map((x) => x.key)
+    after.current = { gone, to: nextRow(order.map((x) => x.key), gone) }
+    if (!(await run(tab.root, a))) after.current = undefined
+  }
+  useEffect(() => {
+    const a = after.current
+    if (!a || a.gone.some((k) => rows.split('\n').includes(k))) return
+    after.current = undefined
+    if (a.to && document.activeElement === document.body) pane.current?.querySelector<HTMLElement>(`[data-file="${CSS.escape(a.to)}"]`)?.focus()
+  }, [rows])
+
   const fileMenu = (e: MouseEvent, key: string, f: StatusFile, kind: 'u' | 's') => {
     e.preventDefault()
     const many = picked.some((x) => x.key === key)
     if (!many) setPicks([])
-    if (many && picked.length > 1) void popup(stashFileItems(tab, picked.map((x) => x.f)))
+    if (many && picked.length > 1) void popup(pickedItems(tab, picked))
     else workFileMenu(tab, f, kind)
   }
 
@@ -117,7 +141,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
           const on = !!dreq && dreq.path === f.path && dreq.staged === (kind === 's')
           const discard = kind === 'u' ? discardAction(f) : null
           // Stays as hovered while it asks, so it is clear which file the question is about.
-          const going = !!discard && asked?.kind === discard.kind && asked.paths.includes(f.path)
+          const going = !!discard && asked.some((a) => a.kind === discard.kind && a.paths.includes(f.path))
           return (
             <li
               key={`${kind}:${f.path}`}
@@ -127,7 +151,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
               className={['op', on && 'on', picks.includes(`${kind}:${f.path}`) && 'pick', going && 'going'].filter(Boolean).join(' ')}
               onClick={(e) => click(e, `${kind}:${f.path}`, () => show(f, kind))}
               onContextMenu={(e) => fileMenu(e, `${kind}:${f.path}`, f, kind)}
-              {...fileKeys(() => show(f, kind))}
+              {...fileKeys(() => show(f, kind), () => void move(`${kind}:${f.path}`))}
             >
               <b className={`stl ${l === 'N' ? 'A' : l}`}>{l}</b>
               <FilePath path={f.path} from={f.from} />
@@ -150,7 +174,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
               <button
                 className="sbtn"
                 aria-label={t(kind === 'u' ? 'commit.stageFile' : 'commit.unstageFile', { path: f.path })}
-                title={t(kind === 'u' ? 'commit.stage' : 'commit.unstage')}
+                title={`${t(kind === 'u' ? 'commit.stage' : 'commit.unstage')} · Space`}
                 disabled={busy}
                 onClick={(e) => {
                   e.stopPropagation()
