@@ -146,6 +146,14 @@ describe.skipIf(!run)('Electron flow — 계정 (시작 화면 · 로그인 · �
     await ask.first().waitFor({ timeout: 10000 })
     expect(await page.getByRole('textbox', { name: 'git 이메일', exact: true }).inputValue()).toBe('')
     await page.getByLabel('커밋 요약').fill('fix: 결제 2')
+    // ⌘↵ asks too (0.1.11): it used to commit with a name git made up. It goes to the empty field.
+    for (const box of ['커밋 요약', '커밋 본문']) {
+      await page.getByLabel(box).focus()
+      await page.keyboard.press('Meta+Enter')
+      await page.waitForTimeout(700)
+      expect(git(work, 'log', '-1', '--format=%s'), box).not.toBe('fix: 결제 2')
+      expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), box).toBe('git 이름')
+    }
     await page.getByRole('textbox', { name: 'git 이름', exact: true }).fill('민아')
     await page.getByRole('textbox', { name: 'git 이메일', exact: true }).fill('mina@shop-web.test')
     await page.getByRole('button', { name: '저장하고 커밋' }).click()

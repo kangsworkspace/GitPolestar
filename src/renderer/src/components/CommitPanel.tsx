@@ -11,7 +11,7 @@ import { useAccount } from '../account'
 import { identityMissing } from '@shared/account'
 import { t } from '@shared/i18n'
 import { tipAttrs } from '../tip'
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { popup } from '../menuKit'
 import { stashAction, stashFileItems, stashNow, stashOff, stashWorkItems } from '../stash'
 import { FilePath } from './FilePath'
@@ -62,6 +62,13 @@ export function CommitPanel({ tab }: { tab: Tab }) {
     onMouseLeave: () => setPreview(null)
   })
   const act = (a: WriteAction) => () => !busy && void run(tab.root, a)
+
+  // ⌘↵ is the button: with no name · email there is none, and it goes to the fields that ask.
+  const submit = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || !e.metaKey || !can) return
+    if (noIdentity) pane.current?.querySelector<HTMLInputElement>('.cpid input')?.focus()
+    else void run(tab.root, commit)
+  }
 
   const amend = async (on: boolean) => {
     setDraft(tab.root, { amend: on })
@@ -205,7 +212,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
             aria-label={t('commit.summary.aria')}
             value={d.summary}
             onChange={(e) => setDraft(tab.root, { summary: e.target.value })}
-            onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
+            onKeyDown={submit}
           />
           <div className="mlh">
             <label htmlFor="commit-body">{t('commit.body')}</label>
@@ -216,7 +223,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
             aria-label={t('commit.body.aria')}
             value={d.body}
             onChange={(e) => setDraft(tab.root, { body: e.target.value })}
-            onKeyDown={(e) => e.key === 'Enter' && e.metaKey && can && void run(tab.root, commit)}
+            onKeyDown={submit}
           />
         </div>
         <label className="chk">
