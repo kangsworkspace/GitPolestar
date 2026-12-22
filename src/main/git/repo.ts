@@ -132,12 +132,12 @@ async function newFilesOfStash(repo: string, hash: string): Promise<CommitDetail
 }
 
 /** One file's diff (M3). `git diff --no-index` exits 1 when files differ — that is success. */
-export async function readDiff(repo: string, req: DiffReq): Promise<Result<DiffResult>> {
+export async function readDiff(repo: string, req: DiffReq, quiet = false): Promise<Result<DiffResult>> {
   if (req.kind === 'commit' && ![req.hash, req.at ?? req.hash].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
   if (req.kind === 'range' && ![req.base, req.tip].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
   if (req.kind === 'against' && !isHash(req.hash)) return fail(t('err.badHash'))
   if (!req.path) return fail(t('err.noFile'))
-  const r = await runGit(repo, diffArgs(req), { maxBytes: DIFF_MAX_BYTES, raw: true })
+  const r = await runGit(repo, diffArgs(req), { maxBytes: DIFF_MAX_BYTES, raw: true, quiet })
   const okCode = r.code === 0 || (req.kind === 'work' && req.untracked && r.code === 1)
   if (!okCode && !r.truncated) return fail(r.stderr)
   // Lines picked from it are written back: no byte may be lost.
@@ -153,9 +153,9 @@ const FILE_LOG = 500
 const BLAME_MAX_BYTES = 16 * 1024 * 1024
 
 /** 「작업 폴더와 비교」: what differs between a commit and the files on disk (12-16). */
-export async function readCompare(repo: string, hash: string): Promise<Result<ChangedFile[]>> {
+export async function readCompare(repo: string, hash: string, quiet = false): Promise<Result<ChangedFile[]>> {
   if (!isHash(hash)) return fail(t('err.badHash'))
-  const [r, n] = await Promise.all([runGit(repo, compareArgs(hash, '--name-status')), runGit(repo, compareArgs(hash, '--numstat'), { quiet: true })])
+  const [r, n] = await Promise.all([runGit(repo, compareArgs(hash, '--name-status'), { quiet }), runGit(repo, compareArgs(hash, '--numstat'), { quiet: true })])
   if (r.code !== 0) return fail(r.stderr)
   const files = parseNameStatusZ(r.stdout)
   return ok(n.code === 0 ? mergeNumstat(files, parseNumstatZ(n.stdout)) : files)
@@ -177,8 +177,8 @@ export async function readBlame(repo: string, path: string, rev?: string): Promi
   return ok(parseBlame(r.stdout))
 }
 
-export async function readStatus(repo: string): Promise<Result<WorkStatus>> {
-  const r = await runGit(repo, STATUS_ARGS)
+export async function readStatus(repo: string, quiet = false): Promise<Result<WorkStatus>> {
+  const r = await runGit(repo, STATUS_ARGS, { quiet })
   if (r.code !== 0) return fail(r.stderr)
   return ok(parseStatusV2(r.stdout))
 }

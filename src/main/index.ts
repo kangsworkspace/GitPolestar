@@ -365,7 +365,7 @@ function registerIpc(): void {
   ipcMain.handle('git:log', (_e, repo: string, skip: number, limit: number, view?: GraphView) => hub.log.page(repo, skip, limit, view))
   ipcMain.handle('git:write', (_e, repo: string, action: WriteAction) => hub.write(repo, action))
   ipcMain.handle('git:undo', (_e, repo: string) => hub.undo(repo))
-  ipcMain.handle('git:diff', (_e, repo: string, req: DiffReq) => readDiff(repo, req))
+  ipcMain.handle('git:diff', (_e, repo: string, req: DiffReq, quiet?: boolean) => readDiff(repo, req, !!quiet))
   ipcMain.handle('git:conflict', (_e, repo: string) => hub.conflict(repo))
   ipcMain.handle('git:merge-doc', (_e, repo: string, path: string) => hub.mergeDoc(repo, path))
   ipcMain.handle('git:rebase-plan', (_e, repo: string, from: string) => readRebasePlan(repo, from))
@@ -419,7 +419,7 @@ function registerIpc(): void {
   ipcMain.handle('git:refs', (_e, repo: string) => readRefs(repo))
   ipcMain.handle('git:predict', (_e, repo: string, picked?: string) => predict(repo, { picked }))
   ipcMain.handle('git:show', (_e, repo: string, hash: string) => readCommit(repo, hash))
-  ipcMain.handle('git:status', (_e, repo: string) => readStatus(repo))
+  ipcMain.handle('git:status', (_e, repo: string, quiet?: boolean) => readStatus(repo, !!quiet))
   ipcMain.handle('settings:get', () => loadSettings())
   ipcMain.handle('settings:set', async (_e, patch: Partial<Settings>) => {
     const s = await saveSettings(patch)
@@ -540,7 +540,7 @@ function registerIpc(): void {
   ipcMain.handle('git:find', (_e, repo: string, query: string) => findInRepo(repo, query))
   ipcMain.handle('git:files', (_e, repo: string) => listFiles(repo))
   ipcMain.handle('git:last-touch', (_e, repo: string, path: string) => lastTouch(repo, path))
-  ipcMain.handle('git:compare', (_e, repo: string, hash: string) => readCompare(repo, hash))
+  ipcMain.handle('git:compare', (_e, repo: string, hash: string, quiet?: boolean) => readCompare(repo, hash, !!quiet))
   ipcMain.handle('git:file-log', (_e, repo: string, path: string, rev?: string) => readFileLog(repo, path, rev))
   ipcMain.handle('git:blame', (_e, repo: string, path: string, rev?: string) => readBlame(repo, path, rev))
   ipcMain.on('repo:reveal-file', (_e, repo: string, path: string) => {

@@ -34,6 +34,8 @@ import { getLang, setLang, t, type Lang } from '@shared/i18n'
 import type { ChangeReason, OpenFailCode } from '@shared/types'
 
 export const PAGE = 500
+/** Two answers of git that say the same. */
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 /** A reload re-reads as many commits as were loaded (so a watcher reload keeps your scroll), up to this. */
 export const RELOAD_CAP = 20_000
 /** motion.css: the last of the new commits has lit up by then. */
@@ -198,6 +200,8 @@ interface State {
   /** 새로고침 by hand (button · ⌘R · find): reload, and the icon turns */
   refresh(root?: string): Promise<void>
   refreshStatus(root?: string): Promise<void>
+  /** The files of the tab in front, looked at in passing (follow.ts): only what differs is put in */
+  look(): Promise<void>
   loadMore(root: string): Promise<void>
   select(root: string, hash: string | null): Promise<void>
   reveal(root: string, hash: string): Promise<boolean>
@@ -227,7 +231,7 @@ interface State {
   closeDiff(root: string): void
   /** A file in a list: opens its diff, and the same file again closes it (결정 12-16) */
   toggleDiff(root: string, req: DiffReq): void
-  refreshDiff(root: string): Promise<void>
+  refreshDiff(root: string, quiet?: boolean): Promise<void>
   openFile(root: string, file: FileView | undefined): void
   /** 「지금 작업과 비교」: go to the commit, then compare. undefined = back to the commit */
   compareWith(root: string, hash: string | undefined): Promise<void>
@@ -575,6 +579,18 @@ export const useStore = create<State>((set, get) => {
       await get().refreshDiff(root)
     },
 
+    async look() {
+      const root = get().active
+      const t = root ? tab(root) : undefined
+      if (!root || !t || t.loading || t.repo?.running) return
+      const r = await api().status(root, true)
+      const now = tab(root)
+      // Read again or written to meanwhile: that brings its own status.
+      if (!r.ok || !now || now.gen !== t.gen || now.repo?.running) return
+      if (!same(r.value, now.status)) await applyStatus(root, t.gen, r.value)
+      await get().refreshDiff(root, true)
+    },
+
     async loadMore(root) {
       const t = tab(root)
       if (!t || t.loading || t.end) return
@@ -809,11 +825,12 @@ export const useStore = create<State>((set, get) => {
       else void get().openDiff(root, req)
     },
 
-    async refreshDiff(root) {
+    async refreshDiff(root, quiet) {
       const c = tab(root)?.compare
       if (c) {
-        const r = await api().compare(root, c.hash)
-        patchTab(root, null, (t) => (t.compare?.hash === c.hash ? { compare: r.ok ? { hash: c.hash, files: r.value } : { hash: c.hash, error: r.error } } : {}))
+        const r = await api().compare(root, c.hash, quiet)
+        const kept = quiet && r.ok && same(r.value, c.files)
+        patchTab(root, null, (t) => (!kept && t.compare?.hash === c.hash ? { compare: r.ok ? { hash: c.hash, files: r.value } : { hash: c.hash, error: r.error } } : {}))
       }
       const d = tab(root)?.diff
       if (!d || (d.req.kind !== 'work' && d.req.kind !== 'against')) return
@@ -831,11 +848,13 @@ export const useStore = create<State>((set, get) => {
         else if (!req.staged && !hasUnstaged && hasStaged) next = { kind: 'work', path: f.path, staged: true, from: f.from }
         else if (req.untracked) next = { kind: 'work', path: f.path, staged: hasStaged, from: f.from }
       }
-      const r = await api().diff(root, next)
+      const r = await api().diff(root, next, quiet)
+      // Nothing new: what is picked, scrolled or selected in it stays as it is.
+      if (quiet && r.ok && diffKey(next) === key && !d.error && same(r.value.file, d.value)) return
       patchTab(root, null, (t) => {
         if (!t.diff || diffKey(t.diff.req) !== key) return {}
         if (!r.ok) return { diff: { ...t.diff, error: r.error } }
-        const same = diffKey(next) === key
+        const stays = diffKey(next) === key
         // Keep picks only if the lines are still there.
         const valid = new Set(r.value.file ? changeKeys(r.value.file) : [])
         return {
@@ -843,7 +862,7 @@ export const useStore = create<State>((set, get) => {
             req: next,
             value: r.value.file,
             truncated: r.value.truncated,
-            sel: same ? t.diff.sel.filter((k) => valid.has(k)) : [],
+            sel: stays ? t.diff.sel.filter((k) => valid.has(k)) : [],
             anchor: undefined
           }
         }

@@ -20,6 +20,7 @@ import { Splitter } from './components/Splitter'
 import { TitleBar } from './components/TitleBar'
 import { runTool, Toolbar } from './components/Toolbar'
 import { applyTheme, FOLLOW_SYSTEM, getTheme, themeName, THEMES } from './theme'
+import { followFiles } from './follow'
 import { selectThemeId, useStore } from './store'
 import { MergeView } from './components/MergeView'
 import { askAbort, useConflict } from './conflict'
@@ -137,6 +138,7 @@ export function App() {
     // .git changed (our own write finished, or a terminal / another app): read again.
     const offChanged = window.tail.onChanged((root, why) => void s().reload(root, false, why))
     const offState = window.tail.onRepoState((root, st) => s().setRepoState(root, st))
+    const offLook = followFiles(() => s().look())
     const offMenu = window.tail.onMenu((a) => {
       const cur = () => s().tabs.find((t) => t.root === s().active)
       if (a.type === 'git') {
@@ -193,6 +195,7 @@ export function App() {
       offChanged()
       offState()
       offMenu()
+      offLook()
       window.removeEventListener('keydown', esc)
     }
   }, [init])
