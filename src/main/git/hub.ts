@@ -8,6 +8,7 @@ import { fetchDue, fetchMinutes, ruleBlock } from '../../shared/rules'
 import { classifyFailure, keyLine, parseProgress, type Progress } from '../../shared/gitErrors'
 import type { ChangeReason, RepoRules, RepoState, WriteResult } from '../../shared/types'
 import { bytesOf } from './bytes'
+import { shellPathReady } from '../shellPath'
 import { LogReader } from './logStream'
 import { Queues } from './queue'
 import { newCommandId, report, runGit } from './runGit'
@@ -309,6 +310,8 @@ export class Hub {
 
     const q = this.queues.get(root)
     return q.write(spec.label, async (): Promise<WriteResult> => {
+      // Its hooks need the terminal's PATH (opened from Finder: read at start).
+      await shellPathReady()
       const s = this.session(root)
       const there = await locate(root, action)
       if (!there) {
