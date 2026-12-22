@@ -174,7 +174,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       if (a.start !== undefined) needRev(a.start)
       // From a remote branch git would follow it (「origin/develop」), and Pull would bring that one in. Its first Push
       // makes its own — unless it is that very branch.
-      return { args: ['switch', '-c', a.name, ...(a.start?.includes('/') && !a.start.endsWith(`/${a.name}`) ? ['--no-track'] : []), ...(a.start ? [headOf(a, a.start)] : [])], label: t('cmd.branchCreate.label', { name: a.name }), remote: false }
+      return { args: ['switch', '-c', a.name, ...(a.start?.includes('/') && a.start.slice(a.start.indexOf('/') + 1) !== a.name ? ['--no-track'] : []), ...(a.start ? [headOf(a, a.start)] : [])], label: t('cmd.branchCreate.label', { name: a.name }), remote: false }
     case 'switch':
       needBranch(a.name)
       return { args: ['switch', a.name], label: t('cmd.switch.label', { name: a.name }), remote: false }

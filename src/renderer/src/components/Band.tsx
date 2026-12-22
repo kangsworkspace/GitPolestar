@@ -573,15 +573,15 @@ function Lost({ tab, a }: { tab: Tab; a: Extract<WriteAction, { kind: 'push-forc
   if (!gap?.lost || !n) return null
   return (
     <ul className="lost" aria-label={t('band.lost', { n })}>
-      <li className="lh">{t('band.lost', { n })}</li>
+      <li className="lost-lh">{t('band.lost', { n })}</li>
       {gap.lost.map((c) => (
         <li key={c.hash} title={c.hash.slice(0, 7)}>
           <i aria-hidden="true" />
-          <span className="ls">{c.subject}</span>
-          <span className="lb">{c.author}</span>
+          <span className="lost-ls">{c.subject}</span>
+          <span className="lost-lb">{c.author}</span>
         </li>
       ))}
-      {n > gap.lost.length && <li className="lb">+{n - gap.lost.length}</li>}
+      {n > gap.lost.length && <li className="lost-lb">+{n - gap.lost.length}</li>}
     </ul>
   )
 }

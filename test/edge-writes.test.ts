@@ -37,6 +37,12 @@ describe('a branch started from a remote one', () => {
     expect((await hub.write(work, { kind: 'branch-create', name: 'feature/a', start: 'origin/main' })).ok).toBe(true)
     expect(follows(work, 'feature/a')).toBe('')
   })
+  it('named like its last part only: another branch', async () => {
+    const { work } = repoWithOrigin()
+    git(work, 'push', '-q', 'origin', 'main:refs/heads/feature/login')
+    expect((await hubFor().write(work, { kind: 'branch-create', name: 'login', start: 'origin/feature/login' })).ok).toBe(true)
+    expect(follows(work, 'login')).toBe('')
+  })
   it('of the same name: follows it, that is the same branch', async () => {
     const { work } = repoWithOrigin()
     git(work, 'push', '-q', 'origin', 'main:refs/heads/feature/b')
@@ -278,6 +284,10 @@ describe('leaving while something is written', () => {
   })
 })
 
+it('a squash whose comments are not #: they are not kept either, #1 is', () => {
+  expect(cleanMessage('; This is a combination of 2 commits.\n; This is the 1st commit message:\n\n#1 first\n\n; This is the commit message #2:\n\n#2 second\n')).toBe('#1 first\n\n#2 second')
+})
+
 it('amend: not when another commit is on top by now', async () => {
   const r = repo()
   const hub = hubFor()
@@ -338,11 +348,14 @@ it('auto-fetch on a line that hangs gives way to a click, and comes again', asyn
   const slow = createServer(() => undefined)
   await new Promise<void>((ok) => slow.listen(0, '127.0.0.1', ok))
   git(r, 'remote', 'add', 'origin', `http://127.0.0.1:${(slow.address() as AddressInfo).port}/x.git`)
-  const hub = hubFor()
+  const states: unknown[] = []
+  const hub = new Hub({ changed: () => undefined, state: (_r, s) => states.push(s) })
+  hubs.push(hub)
   hub.setAutoFetch(5, () => [r])
   const at = Date.now() + 6 * 60_000
   expect(await hub.tickAutoFetch(at)).toEqual([r])
   await sleep(500)
+  expect(states.at(-1)).toMatchObject({ running: null, auto: true })
   write(r, 'a.ts', 'a')
   const t0 = Date.now()
   expect((await hub.write(r, { kind: 'stage', paths: ['a.ts'] })).ok).toBe(true)

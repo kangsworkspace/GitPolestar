@@ -115,10 +115,10 @@ export function cleanMessage(raw: string): string {
   // git's own lines only: 「#123 fix」 or a heading is the user's. The character is # unless it had to be another.
   const files = lines.findIndex((l) => /^\S Conflicts:$/.test(l))
   const end = Math.min(cut < 0 ? lines.length : cut, files < 0 ? lines.length : files)
-  const squash = /^\S This is a combination of \d+ commits\.$/m.test(raw)
+  const squash = /^(\S) This is a combination of \d+ commits\.$/m.exec(raw)?.[1]
   return lines
     .slice(0, end)
-    .filter((l) => !(squash && /^#(\s|$)/.test(l)))
+    .filter((l) => !(squash && l[0] === squash && /^.(\s|$)/.test(l)))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()

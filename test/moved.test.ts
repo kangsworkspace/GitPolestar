@@ -44,7 +44,7 @@ describe('the rebase list follows HEAD', () => {
   const P = (head: string, hashes: string[], branch = 'main') => ({ ok: true, value: { base: 'b', baseName: 'b', branch, head, commits: hashes.map(c) } })
   const ops = () => useRebase.getState().edits[ROOT]?.items.map((i) => `${i.op} ${i.hash}`)
   const move = async (hash: string) => {
-    useStore.setState({ tabs: [{ root: ROOT, list: [], refs: { head: { hash }, refs: [] } }] as never })
+    useStore.setState({ tabs: [{ root: ROOT, list: [], refs: { head: { hash, branch: 'main' }, refs: [] } }] as never })
     await new Promise((r) => setTimeout(r, 5))
   }
   beforeEach(async () => {
@@ -64,6 +64,12 @@ describe('the rebase list follows HEAD', () => {
     expect(ops()).toEqual(['pick 1', 'pick 9'])
     plan = P('8', ['1', '8'], 'other')
     await move('8')
+    expect(ops()).toBeUndefined()
+  })
+  it('another branch on the same commit: closes', async () => {
+    plan = P('2', ['1', '2'], 'y')
+    useStore.setState({ tabs: [{ root: ROOT, list: [], refs: { head: { hash: '2', branch: 'y' }, refs: [] } }] as never })
+    await new Promise((r) => setTimeout(r, 5))
     expect(ops()).toBeUndefined()
   })
 })

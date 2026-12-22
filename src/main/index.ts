@@ -167,8 +167,9 @@ function send(action: MenuAction): void {
 
 /** From the menu bar, which stays when the window is closed: open one, then do it. */
 function summon(action: MenuAction): void {
-  if (win) send(action)
-  else void showWindow().then(() => send(action))
+  if (win && listening) return send(action)
+  early.push(action)
+  if (!win) void showWindow()
 }
 
 /** The window asked for its settings: it listens from now on. */

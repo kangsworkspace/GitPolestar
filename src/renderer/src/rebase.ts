@@ -163,7 +163,7 @@ useStore.subscribe((s, was) => {
     const e = useRebase.getState().edits[t.root]
     if (!e?.plan || t.repo?.running) continue
     const old = was.tabs.find((x) => x.root === t.root)
-    if (old?.refs !== t.refs && t.refs && t.refs.head.hash !== e.plan.head) void useRebase.getState().follow(t.root)
+    if (old?.refs !== t.refs && t.refs && (t.refs.head.hash !== e.plan.head || (t.refs.head.branch ?? null) !== (e.plan.branch ?? null))) void useRebase.getState().follow(t.root)
   }
 })
 

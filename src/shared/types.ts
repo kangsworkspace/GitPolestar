@@ -299,6 +299,8 @@ export interface RepoState {
   running: string | null
   /** What it is, whatever the language of the label (WriteKind · 'publish') */
   kind?: string
+  /** The clock's own fetch runs (then `running` is null: a click may come before it) */
+  auto?: boolean
   /** Writes waiting behind it */
   waiting: number
   /** The running write passed 30 s: offer 「터미널에서 이어서」 */

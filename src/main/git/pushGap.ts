@@ -37,7 +37,7 @@ export async function pushGap(root: string, remote: string, branch: string): Pro
   }
   const gone = [...remoteOnly.filter((c) => !c.same && !old.has(c.hash)), ...remoteOnly.filter((c) => !c.same && old.has(c.hash))].map((c) => c.hash)
   if (gone.length) {
-    const r = await runGit(root, ['log', '--no-walk=unsorted', '--format=%H%x1f%s%x1f%an', ...gone.slice(0, LOST), '--'], q)
+    const r = await runGit(root, ['-c', 'log.showSignature=false', 'log', '--no-walk=unsorted', '--format=%H%x1f%s%x1f%an', ...gone.slice(0, LOST), '--'], q)
     gap.lost = r.stdout.split('\n').filter(Boolean).map((l) => l.split('\x1f')).map(([hash, subject, author]) => ({ hash, subject, author }))
     gap.lostCount = gone.length
   }

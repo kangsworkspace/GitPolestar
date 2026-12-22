@@ -209,6 +209,8 @@ describe('rebase -i in a temp repository', () => {
     git(d, 'switch', '-q', '-c', 'else', h['wip: 로그'])
     expect((await h1.write(d, a)).failure?.kind).toBe('moved')
     expect(git(d, 'rev-parse', 'main').trim()).toBe(now)
+    // Listed on no branch, one is out now at the same commit: it would be rewritten.
+    expect((await h1.write(d, { ...a, branch: undefined })).failure?.kind).toBe('moved')
     await h1.closeAll()
   })
 

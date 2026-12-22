@@ -117,6 +117,8 @@ export class Hub {
     const s = this.session(root)
     this.events.state(root, {
       ...this.queues.get(root).state,
+      // The clock's own fetch keeps no button waiting: it gives way.
+      ...(s.autoFetching ? { running: null, auto: true } : {}),
       slow: s.slow,
       progress: s.progress,
       autoFetchError: s.autoFetchError,
@@ -352,9 +354,12 @@ export class Hub {
     if (!opt.auto) this.passFetch(root)
     let was = ''
     return q.write(spec.label, async (): Promise<WriteResult> => {
+      const s = this.session(root)
+      s.autoFetching = !!opt.auto
+      s.gaveWay = false
+      if (opt.auto) this.emitState(root)
       // Its hooks need the terminal's PATH (opened from Finder: read at start).
       await shellPathReady()
-      const s = this.session(root)
       const at = await locate(root, action)
       const there = at && (await exactName(root, at))
       if (!there) {
@@ -369,7 +374,7 @@ export class Hub {
       if (since) {
         // Made for the commit that was on top then. Another one now (a terminal, an agent): it would be dropped · overwritten.
         const now = await readHead(root)
-        if (now.head !== since || (action.kind === 'rebase-i' && action.branch && now.branch !== action.branch)) {
+        if (now.head !== since || (action.kind === 'rebase-i' && (now.branch || undefined) !== action.branch)) {
           return { ok: false, args: spec.args, code: null, ms: 0, stdout: '', stderr: '', failure: { kind: 'moved', title: t('err.headMoved') } }
         }
       }
@@ -380,8 +385,7 @@ export class Hub {
       if (action.kind === 'fetch') was = await refsNow(root)
       const abort = new AbortController()
       s.abort = abort
-      s.autoFetching = !!opt.auto
-      s.gaveWay = false
+      if (s.gaveWay) abort.abort()
       s.slow = false
       s.progress = undefined
       s.watcher?.beginWrite()
