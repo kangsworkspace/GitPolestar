@@ -19,6 +19,7 @@ describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
   const list = () => git(repo, 'stash', 'list').split('\n').filter(Boolean).map((l) => l.replace(/^stash@\{\d+\}: On main: /, ''))
   const pop = () => page.locator('.tools').getByRole('button', { name: '꺼내기 (Pop)', exact: true })
   const menu = () => page.getByRole('menu', { name: '꺼내기 (Pop)' })
+  const card = () => page.getByRole('tooltip')
   const ask = () => page.locator('.popask')
   const on = () => page.locator('.popi.on .nm').textContent().catch(() => null)
   const focused = () => page.evaluate(() => document.activeElement?.querySelector('.nm')?.textContent ?? null)
@@ -70,6 +71,32 @@ describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
 
   it('each row says which branch, when, and how many files', async () => {
     await expect.poll(() => menu().locator('.mono').allTextContents()).toEqual([1, 1, 2, 1].map((n) => expect.stringMatching(new RegExp(`^main · 오늘 \\d\\d:\\d\\d · 파일 ${n}개$`))))
+  })
+
+  it('resting on a row → the card beside the list: its files and the lines that changed, not in 기록', async () => {
+    const row = menu().locator('.popi').nth(2)
+    await row.hover()
+    await card().waitFor({ timeout: 5000 })
+    const text = await card().innerText()
+    for (const x of ['pay try', 'pay.ts', 'pay new.ts', 'pay 1', 'pay 2']) expect(text).toContain(x)
+    const [c, m] = [await card().boundingBox(), await menu().boundingBox()]
+    expect(c!.x >= m!.x + m!.width || c!.x + c!.width <= m!.x).toBe(true)
+    await shot('pop-peek', 250)
+    // The next row answers too, though the focus moved with the pointer.
+    await menu().locator('.popi').nth(1).hover()
+    await expect.poll(() => card().innerText().catch(() => ''), { timeout: 5000 }).toContain('mail 2')
+    // The × says what it does, and the command line which command.
+    await menu().locator('.popx').hover()
+    await expect.poll(() => card().innerText().catch(() => ''), { timeout: 5000 }).toContain('필요 없는 임시 보관을 지운다')
+    expect(await page.locator('.cmdl').textContent()).toContain('git stash drop stash@{1}')
+    await shot('pop-x-tip', 250)
+    await page.mouse.move(700, 700)
+    await expect.poll(() => card().count()).toBe(0)
+    await page.keyboard.press('Home')
+    await expect.poll(focused).toBe('coupon try')
+    // Resting on a row with the keys shows it as well.
+    await card().waitFor({ timeout: 5000 })
+    expect(await card().innerText()).toContain('coupon 2')
   })
 
   it('↓ ↑ End go along, the star with them; Esc closes, back on the button, nothing done', async () => {

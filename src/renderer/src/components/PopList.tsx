@@ -10,6 +10,7 @@ import { popup } from '../menuKit'
 import { flightPath, GATHER, SPARKS, starAt, step, usePopList, type Mote, type Point } from '../popList'
 import { stashItems } from '../stash'
 import { useStore, type Tab } from '../store'
+import { tipAttrs } from '../tip'
 import '../pop.css'
 import { Icon } from './Icon'
 import { tx } from './Term'
@@ -189,7 +190,7 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
               <Fragment key={x.hash}>
                 {gap?.i === i && <i key={gap.key} className="popgap" aria-hidden="true" />}
                 <div className={on ? (asking ? 'popr on ask' : 'popr on') : 'popr'} role="none" data-dust={x.hash} data-name={stashTitle(x)} style={{ '--x': starAt(i), '--step': Math.min(i, 9) } as CSSProperties} onMouseMove={() => choose(x)}>
-                  <button role="menuitem" tabIndex={on ? 0 : -1} className={on ? 'popi on' : 'popi'} onClick={() => void take(x, i)} onContextMenu={(e) => menu(e, x)} title={`${x.raw}\n${fullDate(x.time)}`}>
+                  <button role="menuitem" tabIndex={on ? 0 : -1} className={on ? 'popi on' : 'popi'} onClick={() => void take(x, i)} onContextMenu={(e) => menu(e, x)} {...tipAttrs({ title: stashTitle(x), does: [fullDate(x.time), x.branch].filter(Boolean).join(' · '), peek: { root: tab.root, hash: x.hash } })}>
                     <span className="popc" aria-hidden="true">
                       {i + 1 < stashes.length && (
                         <svg className="popw" viewBox="0 0 1 1" preserveAspectRatio="none">
@@ -203,7 +204,7 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
                     <span className="popgo">{tx('toolbar.pop')}</span>
                   </button>
                   {on && !asking && (
-                    <button role="menuitem" tabIndex={-1} className="popx" aria-label={t('stash.drop')} title={t('stash.drop')} onClick={() => !busy() && setAsk(x.hash)}>
+                    <button role="menuitem" tabIndex={-1} className="popx" aria-label={t('stash.drop')} onClick={() => !busy() && setAsk(x.hash)} onMouseEnter={() => setPreview(preview(dropOf(x)), t('stash.drop'))} onMouseLeave={() => setPreview(preview(popOf(x)), t('toolbar.pop'))} {...tipAttrs({ title: t('stash.drop'), does: t('tip.drop'), keys: '⌫', fx: 'delete' })}>
                       <Icon name="x" small />
                     </button>
                   )}

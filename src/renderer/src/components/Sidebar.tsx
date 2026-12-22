@@ -6,6 +6,7 @@ import { colorVar } from '../graph/render'
 import { parseTrack } from '../format'
 import { groupMenu } from '../menuPlaces'
 import { worktreeOf } from '../actions'
+import { tipAttrs } from '../tip'
 import { shortHome } from '@shared/home'
 import { branchMenu, stashMenu, switchToRef } from '../menus'
 import { stashTitle } from '@shared/stash'
@@ -181,7 +182,7 @@ function Groups({ tab, laneCount }: { tab: Tab; laneCount: number }) {
                     </span>
                   )}
                   {r.kind === 'local' && folder && (
-                    <span className="mt wtree">
+                    <span className="mt wtree" title="" role="img" aria-label={t('sidebar.elsewhere')} {...tipAttrs({ title: t('sidebar.elsewhere'), does: t('tip.elsewhere'), note: shortHome(folder) })}>
                       <Icon name="folder" small />
                     </span>
                   )}

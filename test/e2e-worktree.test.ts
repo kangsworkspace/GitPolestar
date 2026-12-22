@@ -50,7 +50,12 @@ describe.skipIf(!run)('Electron flow — 다른 폴더에 열린 브랜치', () 
     expect(await branch('feature/coupon').locator('.wtree').count()).toBe(1)
     expect(await branch('feature/coupon').getAttribute('title')).toContain('shop-coupon · 두 번 눌러 열기')
     expect(await branch('plain').getAttribute('title')).toContain('두 번 눌러 전환')
+    await page.locator('.wtree').hover()
+    const card = page.getByRole('tooltip')
+    await card.waitFor({ timeout: 5000 })
+    expect(await card.innerText()).toMatch(/다른 폴더에서 열림[^]*shop-coupon/)
     if (process.env.TAIL_SHOTS) await page.screenshot({ path: join(process.env.TAIL_SHOTS, 'worktree.png') })
+    await page.mouse.move(700, 600)
   })
 
   it('right click: open it; what git refuses is off', async () => {

@@ -1025,6 +1025,13 @@ html[data-motion='on'] .replay .rpe { animation: replay-in 0.32s cubic-bezier(0.
 .tip .tiph { display: flex; align-items: center; gap: var(--sp-4); }
 .tip .tiph b { font: 700 var(--fs) var(--display); color: var(--ink); white-space: nowrap; }
 .tip p { margin: 0; font-size: var(--fs-sm); color: var(--ink2); }
+.tip.peek { width: calc(var(--col-ref) * 1.9); align-items: stretch; padding-right: var(--sp-4); }
+.tip.peek .tipt { flex: 1; }
+.tip.peek .tiph b { overflow: hidden; text-overflow: ellipsis; }
+.tip.peek .fl { margin: var(--sp-2) 0 0; }
+.tip .peekd { margin-top: var(--sp-2); overflow: hidden; border-radius: var(--r-sm); font-size: var(--fs-xs); line-height: 1.6; }
+.tip .peekd .dl { grid-template-columns: var(--sp-8) minmax(0, 1fr); }
+.tip .peekd .tx { overflow: hidden; text-overflow: ellipsis; }
 .tip p.note { color: var(--mute); font-size: var(--fs-xs); white-space: pre-line; }
 html[data-motion='on'] .tip { animation: tip-in 0.14s ease-out; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(calc(var(--sp-2) * -1)); } to { opacity: 1; transform: none; } }

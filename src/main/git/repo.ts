@@ -112,9 +112,9 @@ async function otherFolders(repo: string, all: Worktree[]): Promise<Worktree[]> 
   return all.filter((_, i) => paths[i] !== null && paths[i] !== here)
 }
 
-export async function readCommit(repo: string, hash: string): Promise<Result<CommitDetail>> {
+export async function readCommit(repo: string, hash: string, quiet = false): Promise<Result<CommitDetail>> {
   if (!/^[0-9a-f]{4,64}$/i.test(hash)) return fail(t('err.badHash'))
-  const [r, n] = await Promise.all([runGit(repo, showArgs(hash)), runGit(repo, numstatArgs(hash), { quiet: true })])
+  const [r, n] = await Promise.all([runGit(repo, showArgs(hash), { quiet }), runGit(repo, numstatArgs(hash), { quiet: true })])
   if (r.code !== 0) return fail(r.stderr)
   const d = parseShow(r.stdout)
   if (n.code === 0) d.files = mergeNumstat(d.files, parseNumstatZ(n.stdout))
