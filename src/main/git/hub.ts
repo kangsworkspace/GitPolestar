@@ -7,6 +7,7 @@ import { commandFor, verbOf, type CommandSpec, type WriteAction } from '../../sh
 import { fetchDue, fetchMinutes, ruleBlock } from '../../shared/rules'
 import { classifyFailure, keyLine, parseProgress, type Progress } from '../../shared/gitErrors'
 import type { ChangeReason, RepoRules, RepoState, WriteResult } from '../../shared/types'
+import { bytesOf } from './bytes'
 import { LogReader } from './logStream'
 import { Queues } from './queue'
 import { newCommandId, report, runGit } from './runGit'
@@ -343,7 +344,7 @@ export class Hub {
         } else if (action.kind === 'apply') {
           dir = await mkdtemp(join(tmpdir(), 'tail-msg-'))
           const file = join(dir, 'hunk.patch')
-          await writeFile(file, action.patch)
+          await writeFile(file, bytesOf(action.patch))
           args = commandFor(action, undefined, file).args
         } else if (action.kind === 'rebase-i') {
           // The todo the window previewed, copied in by GIT_SEQUENCE_EDITOR; reword messages as files
