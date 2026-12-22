@@ -20,6 +20,17 @@ describe('pickedActions', () => {
     expect(a).toEqual({ stage: null, unstage: { kind: 'unstage', paths: ['new.ts', 'old.ts', 'c.ts'], unborn: true }, discard: [] })
   })
 
+  it('renamed and edited again (RM): only the staged half has an old name', () => {
+    const rm = file('new.ts', 'RM', { from: 'old.ts' })
+    expect(pickedActions([u(rm), u(file('b.ts', '.M'))], false).stage).toEqual({ kind: 'stage', paths: ['new.ts', 'b.ts'] })
+    expect(pickedActions([s(rm)], false).unstage).toEqual({ kind: 'unstage', paths: ['new.ts', 'old.ts'], unborn: false })
+    expect(pickedActions([u(file('new.ts', '.R', { from: 'old.ts' }))], false).stage).toEqual({ kind: 'stage', paths: ['new.ts', 'old.ts'] })
+  })
+
+  it('a copy: the file it was copied from is left alone', () => {
+    expect(pickedActions([s(file('copy.ts', 'C.', { from: 'src.ts' }))], false).unstage).toEqual({ kind: 'unstage', paths: ['copy.ts'], unborn: false })
+  })
+
   it('both lists: each command only takes its own rows', () => {
     const both = file('both.ts', 'MM')
     const a = pickedActions([u(both), s(both), s(file('c.ts', 'M.'))], false)

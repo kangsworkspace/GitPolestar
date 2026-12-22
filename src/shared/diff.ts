@@ -234,6 +234,39 @@ export function changeKeys(f: FileDiff, hunk?: number): string[] {
 }
 
 /**
+ * The picked lines after the file was read again: each pick goes with its line. The old side says where a line is:
+ * a removed one is the same line of it with the same words, added ones stand together before one of its lines. Among
+ * those, what is the same from the top down and from the bottom up is the same line; what lies in between was touched
+ * and is not picked any more — a pick must never slide onto a line nobody chose.
+ */
+export function keepPicks(was: FileDiff | null | undefined, picks: string[], now: FileDiff | null): string[] {
+  if (!was || !now || !picks.length) return []
+  const [a, b] = [runs(was), runs(now)]
+  const to = new Map<string, string>()
+  for (const [at, x] of a) {
+    const y = b.get(at) ?? []
+    const n = Math.min(x.length, y.length)
+    let top = 0
+    while (top < n && x[top].is === y[top].is) to.set(x[top].key, y[top++].key)
+    for (let e = 1; e <= n - top && x[x.length - e].is === y[y.length - e].is; e++) to.set(x[x.length - e].key, y[y.length - e].key)
+  }
+  return picks.flatMap((k) => to.get(k) ?? [])
+}
+
+/** Changed lines by where they are on the old side: 「-12」 the removed line 12, 「+12」 those added before it. */
+function runs(f: FileDiff): Map<string, { key: string; is: string }[]> {
+  const out = new Map<string, { key: string; is: string }[]>()
+  f.hunks.forEach((h, hi) => {
+    let old = h.oldStart
+    h.lines.forEach((l, li) => {
+      const at = l.t + (l.t === '+' ? old : old++)
+      if (l.t !== ' ') out.set(at, [...(out.get(at) ?? []), { key: lineKey(hi, li), is: `${l.noEol ? 1 : 0}${l.text}` }])
+    })
+  })
+  return out
+}
+
+/**
  * Can hunks / lines of this file be applied on their own? Only plain modifications:
  * new / deleted / renamed / binary files go as whole files (git apply refuses partial ones).
  */

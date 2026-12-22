@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -71,6 +71,22 @@ describe.skipIf(!run)('Electron flow — 뒤에 있어도 바뀐 파일을 따�
     await page.waitForTimeout(4000)
     expect(await diff.locator('.pick').count()).toBeGreaterThan(0)
     expect(await diff.locator('[data-same]').count()).toBe(1)
+  })
+
+  it('a line written above the picked one: the pick stays on its own line, and only that one is thrown away', async () => {
+    const diff = page.locator('.detail .dft')
+    const picked = () => diff.locator('.pick .tx').allTextContents()
+    put('cart.ts', 'one\ndebug\n')
+    await expect.poll(() => diff.textContent().catch(() => ''), { timeout: 10000 }).toContain('debug')
+    await page.waitForTimeout(300)
+    await diff.locator('.dl', { hasText: 'debug' }).click()
+    await expect.poll(picked).toEqual(['debug'])
+    put('cart.ts', 'one\nIMPORTANT\ndebug\n')
+    await expect.poll(() => diff.textContent(), { timeout: 10000 }).toContain('IMPORTANT')
+    expect(await picked()).toEqual(['debug'])
+    await page.getByRole('button', { name: /줄 버리기/ }).click()
+    await page.getByRole('alertdialog').locator('button.danger').click()
+    await expect.poll(() => readFileSync(join(repo, 'cart.ts'), 'utf8'), { timeout: 10000 }).toBe('one\nIMPORTANT\n')
   })
 
   it('hidden: it waits; seen again: at once', async () => {

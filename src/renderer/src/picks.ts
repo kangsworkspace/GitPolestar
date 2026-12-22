@@ -25,8 +25,8 @@ export function pickedActions(picked: Picked[], unborn: boolean): { stage: Write
   // With a conflicted file among them there is no throwing away: its sides are chosen elsewhere.
   const kinds = gone.includes(null) ? [] : (['discard', 'clean'] as const).filter((k) => paths(k).length)
   return {
-    stage: before.length ? { kind: 'stage', paths: before.flatMap(bothPaths) } : null,
-    unstage: staged.length ? { kind: 'unstage', paths: staged.flatMap(bothPaths), unborn } : null,
+    stage: before.length ? { kind: 'stage', paths: before.flatMap((f) => bothPaths(f, 'u')) } : null,
+    unstage: staged.length ? { kind: 'unstage', paths: staged.flatMap((f) => bothPaths(f, 's')), unborn } : null,
     discard: kinds.map((kind) => ({ kind, paths: paths(kind) }))
   }
 }

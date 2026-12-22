@@ -188,6 +188,42 @@ describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
     await expect.poll(list, { timeout: 10000 }).toEqual(['pay try', 'coupon try'])
   })
 
+  it('Enter pressed twice at 「버리기」: one is dropped, and the next one is not taken out', async () => {
+    const before = git(repo, 'status', '--porcelain')
+    // Right after its own Undo the app takes what happens in .git for its own.
+    await page.waitForTimeout(1500)
+    git(repo, 'stash', 'store', '-m', 'On main: twice', git(repo, 'commit-tree', 'stash@{0}^{tree}', '-p', 'stash@{0}^1', '-p', 'stash@{0}^2', '-m', 'On main: twice'))
+    await expect.poll(() => list().length).toBe(3)
+    await page.locator('[data-group="stash"] .nm', { hasText: 'twice' }).waitFor({ timeout: 10000 })
+    await pop().click()
+    await menu().waitFor({ timeout: 5000 })
+    await expect.poll(focused).toBe('twice')
+    await page.keyboard.press('Delete')
+    await ask().waitFor({ timeout: 5000 })
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(60)
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(200)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => menu().locator('.nm').count()).toBe(2)
+    await page.waitForTimeout(800)
+    expect(list()).toEqual(['pay try', 'coupon try'])
+    expect(git(repo, 'status', '--porcelain')).toBe(before)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => menu().count()).toBe(0)
+  })
+
+  it('a new tab puts it away: back here it is closed', async () => {
+    await pop().click()
+    await menu().waitFor({ timeout: 5000 })
+    await page.evaluate(() => (document.querySelector('.tbar [aria-label^="새 탭"]') as HTMLElement).click())
+    await expect.poll(() => menu().count()).toBe(0)
+    await page.locator('.tbar').getByText('shop-web', { exact: true }).click()
+    await pop().waitFor({ timeout: 5000 })
+    await page.waitForTimeout(500)
+    expect(await menu().count()).toBe(0)
+  })
+
   it('pressing beside it closes it', async () => {
     await pop().click()
     await menu().waitFor({ timeout: 5000 })

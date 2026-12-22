@@ -21,7 +21,7 @@ describe('command previews (one button = one git command)', () => {
 
   it('force push is always --force-with-lease, never --force, and asks first', () => {
     const spec = commandFor({ kind: 'push-force', remote: 'origin', branch: 'main' })
-    expect(formatCommand(spec.args)).toBe('git push --force-with-lease --progress origin main')
+    expect(formatCommand(spec.args)).toBe('git push --force-with-lease --force-if-includes --progress origin main')
     expect(spec.args).not.toContain('--force')
     expect(spec.danger).toBeTruthy()
     expect(spec.rule).toBe('forcePush')

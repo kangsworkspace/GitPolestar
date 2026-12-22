@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { buildPatch, changedSpan, changeKeys, lineKey, parseDiff, partialOk, splitRows, unquotePath } from '../src/shared/diff'
+import { buildPatch, changedSpan, changeKeys, keepPicks, lineKey, parseDiff, partialOk, splitRows, unquotePath } from '../src/shared/diff'
 import { diffArgs, mergeNumstat, parseNumstatZ } from '../src/shared/gitParse'
 import { readDiff } from '../src/main/git/repo'
 import { Hub } from '../src/main/git/hub'
@@ -302,5 +302,44 @@ describe('readDiff', () => {
     const t = await readDiff(big, { kind: 'work', path: 'big.txt', staged: false })
     expect(t.ok && t.value.truncated).toBe(true)
     expect(t.ok && t.value.file!.adds).toBeGreaterThan(1000)
+  })
+})
+
+describe('keepPicks — the file changed while lines were picked (0.1.12)', () => {
+  const HEAD = 'diff --git a/x.ts b/x.ts\nindex 1..2 100644\n--- a/x.ts\n+++ b/x.ts\n'
+  const file = (...hunks: string[]) => parseDiff(HEAD + hunks.join('\n') + '\n')[0]
+  const at = (f: ReturnType<typeof file>, ...texts: string[]) => changeKeys(f).filter((k) => texts.includes(textOf(f, k)))
+  const textOf = (f: ReturnType<typeof file>, k: string) => {
+    const [h, i] = k.split(':').map(Number)
+    return f.hunks[h].lines[i].text
+  }
+  const was = file('@@ -1,4 +1,5 @@\n l1\n l2\n+debug\n l3\n l4')
+
+  it('a new line above: the pick goes with its line, not with its place', () => {
+    const now = file('@@ -1,4 +1,6 @@\n l1\n l2\n+IMPORTANT\n+debug\n l3\n l4')
+    expect(keepPicks(was, at(was, 'debug'), now).map((k) => textOf(now, k))).toEqual(['debug'])
+  })
+
+  it('a new hunk above and one below: still the same line', () => {
+    const old = file('@@ -20,3 +20,4 @@\n a\n+debug\n b\n c')
+    const now = file('@@ -1,3 +1,4 @@\n x\n+top\n y\n z', '@@ -20,3 +21,4 @@\n a\n+debug\n b\n c', '@@ -40,3 +42,4 @@\n p\n+end\n q\n r')
+    expect(keepPicks(old, at(old, 'debug'), now)).toEqual(['1:1'])
+  })
+
+  it('the picked line itself was edited or taken away: it is not picked any more', () => {
+    expect(keepPicks(was, at(was, 'debug'), file('@@ -1,4 +1,5 @@\n l1\n l2\n+debug 2\n l3\n l4'))).toEqual([])
+    expect(keepPicks(was, at(was, 'debug'), file('@@ -1,4 +1,4 @@\n l1\n l2\n-l3\n+other\n l4'))).toEqual([])
+    expect(keepPicks(was, at(was, 'debug'), null)).toEqual([])
+  })
+
+  it('the same words in another place are another line', () => {
+    const two = file('@@ -1,3 +1,4 @@\n {\n+  log()\n }\n ', '@@ -30,3 +31,4 @@\n {\n+  log()\n }\n ')
+    const second = file('@@ -30,3 +30,4 @@\n {\n+  log()\n }\n ')
+    expect(keepPicks(two, ['0:1'], second)).toEqual([])
+    expect(keepPicks(two, ['1:1'], second)).toEqual(['0:1'])
+  })
+
+  it('nothing changed: nothing changes', () => {
+    expect(keepPicks(was, at(was, 'debug'), was)).toEqual(at(was, 'debug'))
   })
 })

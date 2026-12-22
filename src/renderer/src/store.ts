@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { commandFor, type WriteAction } from '@shared/commands'
-import { changeKeys, lineKey, type FileDiff } from '@shared/diff'
+import { changeKeys, keepPicks, lineKey, type FileDiff } from '@shared/diff'
 import { prune } from '@shared/graphView'
 import type {
   ChangedFile,
@@ -519,12 +519,15 @@ export const useStore = create<State>((set, get) => {
       const commits = page.value.commits
       // As drawnHead, for the commits just read.
       const head = view?.only && !commits.some((x) => x.hash === refList?.head.hash) ? undefined : refList?.head.hash
-      const c = compose(commits, stashesIn(root, refList), statusDone ? status : undefined, head, page.value.end)
+      // Asked once: an answer that lands during the layout below is one that is still to come.
+      const inTime = statusDone
+      // Until then the row stays as it was: gone and back would flicker, and with many files that is a second.
+      const c = compose(commits, stashesIn(root, refList), inTime ? status : tab(root)?.status, head, page.value.end)
       const lay = await layoutAll(c.list, c.wip)
       // What is selected now, not when the reading began: a click meanwhile counts.
       const keepSel = tab(root)?.selected
       // Also kept: the uncommitted row while `git status` is still on its way, a stash the graph doesn't show.
-      const stays = !!keepSel && (lay.index.has(keepSel) || (keepSel === WIP && !statusDone) || !!refList?.stashes?.some((s) => s.hash === keepSel))
+      const stays = !!keepSel && (lay.index.has(keepSel) || (keepSel === WIP && !inTime) || !!refList?.stashes?.some((s) => s.hash === keepSel))
       const selected = stays ? keepSel! : null
       const arrived = quiet ? new Map<string, number>() : arrivals(commits, tab(root)?.index ?? new Map(), refList)
       // 바깥 작업 재생 (12-21): not the app's own write — what a terminal or an agent did, or an automatic fetch brought.
@@ -540,7 +543,7 @@ export const useStore = create<State>((set, get) => {
         loading: false,
         end: page.value.end,
         refs: refList,
-        status: statusDone ? status : t.status,
+        status: inTime ? status : t.status,
         selected,
         detail: selected ? t.detail : undefined,
         focus: null
@@ -548,7 +551,7 @@ export const useStore = create<State>((set, get) => {
       if (arrived.size) setTimeout(() => patchTab(root, null, (t) => (t.arrived === arrived ? { arrived: undefined } : {})), ARRIVED_MS)
       // Only what this read put on screen: a read that was overtaken tells nothing, the next one sees the same step.
       if (told.length && tab(root)?.gen === gen) useReplay.getState().add(root, told, get().tabs.map((x) => x.root))
-      if (!statusDone) void stP.then(() => applyStatus(root, gen, status)).then(() => get().refreshDiff(root))
+      if (!inTime) void stP.then(() => applyStatus(root, gen, status)).then(() => get().refreshDiff(root))
       else void get().refreshDiff(root)
       const t = tab(root)
       if (t && t.gen === gen) {
@@ -855,14 +858,12 @@ export const useStore = create<State>((set, get) => {
         if (!t.diff || diffKey(t.diff.req) !== key) return {}
         if (!r.ok) return { diff: { ...t.diff, error: r.error } }
         const stays = diffKey(next) === key
-        // Keep picks only if the lines are still there.
-        const valid = new Set(r.value.file ? changeKeys(r.value.file) : [])
         return {
           diff: {
             req: next,
             value: r.value.file,
             truncated: r.value.truncated,
-            sel: stays ? t.diff.sel.filter((k) => valid.has(k)) : [],
+            sel: stays ? keepPicks(t.diff.value, t.diff.sel, r.value.file) : [],
             anchor: undefined
           }
         }

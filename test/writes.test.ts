@@ -200,6 +200,28 @@ describe('fetch · pull · push against a local bare origin', () => {
     expect(git(work, 'rev-parse', 'origin/main').trim()).toBe(git(work, 'rev-parse', 'HEAD').trim())
   })
 
+  it('force push: a commit of someone else that was only fetched is not thrown away', async () => {
+    const { work, bare } = repoWithOrigin()
+    commit(work, 'mine.ts', 'mine')
+    git(work, 'push', '-q')
+    const mate = join(tmp(), 'mate')
+    git(work, 'clone', '-q', bare, mate)
+    commit(mate, 'mate.ts', 'TEAMMATE')
+    git(mate, 'push', '-q')
+    git(work, 'commit', '-q', '--amend', '-m', 'mine, reworded')
+    // What the automatic fetch does: from here the lease alone knows their commit and lets it be overwritten.
+    git(work, 'fetch', '-q')
+    const force = { kind: 'push-force', remote: 'origin', branch: 'main' } as const
+    expect((await hub.write(work, force)).failure?.kind).toBe('unseen')
+    expect(git(bare, 'log', '--format=%s', 'main')).toContain('TEAMMATE')
+    // Taken in first, it goes — with their commit.
+    git(work, 'pull', '-q', '--rebase')
+    commit(work, 'more.ts', 'mine, once more')
+    const ok = await hub.write(work, force)
+    expect(ok.ok, ok.stderr).toBe(true)
+    expect(git(bare, 'log', '--format=%s', 'main')).toContain('TEAMMATE')
+  })
+
   describe('authentication', () => {
     let server: Server
     let url = ''

@@ -50,6 +50,10 @@ export function PopList({ tab }: { tab: Tab }) {
   useEffect(() => {
     if (root && !on) close()
   }, [root, on, close])
+  // A new tab, or the last one closed: this goes away without having seen `on` turn.
+  useEffect(() => () => {
+    if (usePopList.getState().root === tab.root) close()
+  }, [tab.root, close])
   const shown = useLinger(on ? stashes : undefined, tab.root)
   return (
     <>
@@ -58,6 +62,9 @@ export function PopList({ tab }: { tab: Tab }) {
     </>
   )
 }
+
+/** After a drop the next row stands under the same finger: a second press that soon is not meant for it. */
+const TWICE_MS = 700
 
 function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leaving: boolean }) {
   const close = usePopList((s) => s.close)
@@ -70,6 +77,8 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
   const back = useRef<Element | null>(null)
   /** 「버리기」 was pressed on this one: its row asks */
   const [ask, setAsk] = useState<string | null>(null)
+  /** Until when a press is still the one that dropped the last one, pressed twice */
+  const deaf = useRef(0)
   const asking = !leaving && ask === stashes[at].hash
   useFiles(tab.root, stashes)
 
@@ -129,7 +138,7 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
   const take = async (x: StashEntry, i: number) => {
     // While the row asks, pressing it anywhere else is a no.
     if (asking) return setAsk(null)
-    if (busy()) return
+    if (busy() || performance.now() < deaf.current) return
     const star = row(i)?.querySelector('.pops')
     const from = star && middle(star)
     close()
@@ -137,8 +146,10 @@ function Menu({ tab, stashes, leaving }: { tab: Tab; stashes: StashEntry[]; leav
   }
   /** The list stays: whoever drops one is tidying up. */
   const drop = async (x: StashEntry, i: number) => {
-    if (busy()) return
+    if (busy() || performance.now() < deaf.current) return
+    deaf.current = Infinity
     const ok = await useStore.getState().run(tab.root, dropOf(x), { confirmed: true })
+    deaf.current = performance.now() + TWICE_MS
     if (!ok) return close()
     setAsk(null)
     const next = stashes[i + 1] ?? stashes[i - 1]

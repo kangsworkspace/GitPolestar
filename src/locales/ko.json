@@ -408,6 +408,8 @@
   "fail.stale-lease.hint": "원격 확인 뒤 다시 보기",
   "fail.timeout": "시간 초과로 멈춤",
   "fail.timeout.hint": "입력을 기다리는 명령일 수 있음 (훅 · 서명 · 자격 증명)",
+  "fail.unseen": "강제 올리기 멈춤 · 원격에 받은 적 없는 커밋 있음",
+  "fail.unseen.hint": "내려받은 뒤 다시 강제 올리기",
   "file.blame": "줄별 기록 (Blame)",
   "file.close": "파일 기록 닫기",
   "file.log": "파일 기록",

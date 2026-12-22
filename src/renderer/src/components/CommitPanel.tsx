@@ -136,7 +136,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
       <ul className="fl">
         {arr.map((f) => {
           const a: WriteAction =
-            kind === 'u' ? { kind: 'stage', paths: paths(f) } : { kind: 'unstage', paths: paths(f), unborn }
+            kind === 'u' ? { kind: 'stage', paths: paths(f, 'u') } : { kind: 'unstage', paths: paths(f, 's'), unborn }
           const l = kind === 'u' ? letter(f.y) : f.x
           const on = !!dreq && dreq.path === f.path && dreq.staged === (kind === 's')
           const discard = kind === 'u' ? discardAction(f) : null

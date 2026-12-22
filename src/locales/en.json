@@ -408,6 +408,8 @@
   "fail.stale-lease.hint": "Fetch and look again",
   "fail.timeout": "Stopped · took too long",
   "fail.timeout.hint": "The command may be waiting for input (hook · signing · credentials)",
+  "fail.unseen": "Force push stopped · the remote has commits this branch never had",
+  "fail.unseen.hint": "Pull, then force push again",
   "file.blame": "Blame",
   "file.close": "Close file history",
   "file.log": "File history",
