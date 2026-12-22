@@ -28,6 +28,7 @@ export type FailKind =
   | 'exists' //       branch already exists
   | 'timeout' //      waited too long (killed)
   | 'canceled' //     user pressed 중단
+  | 'moved' //        HEAD is not the commit the action was made for (not run)
   | 'blocked' //      repository rule (not run)
   | 'other'
 

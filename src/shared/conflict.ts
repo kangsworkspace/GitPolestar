@@ -9,7 +9,7 @@
 import { t } from './i18n'
 
 /** The operation that stopped. 'stash' = stash pop / apply left conflicts (no state file in .git). */
-export type ConflictOp = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'stash' | 'unknown'
+export type ConflictOp = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'am' | 'stash' | 'unknown'
 
 /** One side, as the user sees it. `stage` is git's index stage (2 = --ours, 3 = --theirs). */
 export interface ConflictSide {
@@ -44,8 +44,8 @@ export interface ConflictState {
 }
 
 /** git operation word for --continue / --skip / --abort. null = stash / unknown (no sequencer). */
-export function seqOp(op: ConflictOp): 'merge' | 'rebase' | 'cherry-pick' | 'revert' | null {
-  return op === 'merge' || op === 'rebase' || op === 'cherry-pick' || op === 'revert' ? op : null
+export function seqOp(op: ConflictOp): 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'am' | null {
+  return op === 'merge' || op === 'rebase' || op === 'cherry-pick' || op === 'revert' || op === 'am' ? op : null
 }
 
 export const opWord = (op: ConflictOp): string => (op === 'unknown' ? t('conflict.op.unknown') : t(`cmd.op.${op === 'stash' ? 'pop' : op}`))
@@ -61,6 +61,8 @@ export function conflictTitle(c: ConflictState): string {
       return t('conflict.title.cherryPick', { from: c.incoming.name, to: c.mine.name })
     case 'revert':
       return t('conflict.title.revert', { from: c.incoming.name })
+    case 'am':
+      return t('conflict.title.am', { to: c.mine.name })
     case 'stash':
       return t('conflict.title.stash', { ref: c.stashRef ?? 'stash' })
     default:
@@ -105,13 +107,18 @@ export function checkoutFlag(side: 'mine' | 'incoming', c: Pick<ConflictState, '
   return stage === 2 ? '--ours' : '--theirs'
 }
 
-/** Remove git's comment lines (「# Conflicts: …」) and trailing blank lines from a prepared message. */
+/** Remove git's comment lines (「# Conflicts: …」 is always last) and trailing blank lines from a prepared message. */
 export function cleanMessage(raw: string): string {
   const lines = raw.replace(/\r\n/g, '\n').split('\n')
   // Everything after a scissors line is dropped by git too.
-  const cut = lines.findIndex((l) => /^# -+ >8 -+$/.test(l))
-  return (cut >= 0 ? lines.slice(0, cut) : lines)
-    .filter((l) => !l.startsWith('#'))
+  const cut = lines.findIndex((l) => /^\S -+ >8 -+$/.test(l))
+  // git's own lines only: 「#123 fix」 or a heading is the user's. The character is # unless it had to be another.
+  const files = lines.findIndex((l) => /^\S Conflicts:$/.test(l))
+  const end = Math.min(cut < 0 ? lines.length : cut, files < 0 ? lines.length : files)
+  const squash = /^(\S) This is a combination of \d+ commits\.$/m.exec(raw)?.[1]
+  return lines
+    .slice(0, end)
+    .filter((l) => !(squash && l[0] === squash && /^.(\s|$)/.test(l)))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
@@ -128,6 +135,8 @@ export type Chunk =
   | { k: 'conflict'; base: string[]; mine: string[]; inc: string[] }
 
 export interface ThreeWay {
+  /** Sides whose file does not end with a newline: it matters when the last lines are theirs */
+  noEol?: { m: boolean; i: boolean }
   chunks: Chunk[]
   /** The file ends with a newline (the last line had one) */
   finalNewline: boolean
@@ -287,7 +296,21 @@ export function resultRows(w: ThreeWay, picks: ChunkPick[]): ResultRow[] {
 export function buildResult(w: ThreeWay, picks: ChunkPick[]): string {
   const lines = resultRows(w, picks).flatMap((r) => ('gap' in r ? [] : [r.text]))
   if (!lines.length) return ''
-  return lines.join('\n') + (w.finalNewline ? '\n' : '')
+  return lines.join('\n') + (endsWithNewline(w, picks) ? '\n' : '')
+}
+
+function endsWithNewline(w: ThreeWay, picks: ChunkPick[]): boolean {
+  const last = w.chunks[w.chunks.length - 1]
+  const from = last?.k === 'conflict' && picks.length ? pickedLines(last, picks[picks.length - 1]).pop()?.from : undefined
+  return w.noEol && (from === 'm' || from === 'i') ? !w.noEol[from] : w.finalNewline
+}
+
+/** Text from a text field (it only knows \n) in the line endings of the file. */
+export function keepEol(text: string, w: ThreeWay): string {
+  if (text.includes('\r')) return text
+  const lines = w.chunks.flatMap((c) => (c.k === 'same' ? c.lines : [...c.mine, ...c.inc]))
+  const crlf = lines.filter((l) => l.endsWith('\r')).length
+  return crlf * 2 > lines.length ? text.replace(/\n/g, '\r\n') : text
 }
 
 export function remaining(picks: ChunkPick[]): number {

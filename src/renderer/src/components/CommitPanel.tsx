@@ -48,7 +48,7 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   const d = tab.draft
   const busy = !!tab.repo?.running
   const message = d.body.trim() ? `${d.summary.trim()}\n\n${d.body.trim()}\n` : d.summary.trim()
-  const commit: WriteAction = { kind: 'commit', message, amend: d.amend }
+  const commit: WriteAction = { kind: 'commit', message, amend: d.amend, ...(d.amend && d.of ? { of: d.of } : {}) }
   const can = !busy && (d.amend || (staged.length > 0 && !!d.summary.trim()))
   const st = tab.status
   const asked = (tab.band?.k === 'confirm' ? [tab.band.action, ...(tab.band.then ?? [])] : []).filter((a) => a.kind === 'discard' || a.kind === 'clean')
@@ -71,15 +71,18 @@ export function CommitPanel({ tab }: { tab: Tab }) {
   }
 
   const amend = async (on: boolean) => {
-    setDraft(tab.root, { amend: on })
     const head = tab.refs?.head.hash
+    setDraft(tab.root, { amend: on, of: on ? head : undefined, filled: undefined })
     if (!on || !head || d.summary.trim() || d.body.trim()) return
     // Fill in the last commit's message (2판).
     const r = await window.tail.show(tab.root, head)
     if (!r.ok) return
     const msg = r.value.message
     const i = msg.indexOf('\n')
-    setDraft(tab.root, { summary: i < 0 ? msg : msg.slice(0, i), body: i < 0 ? '' : msg.slice(i + 1).trim() })
+    const [summary, body] = [i < 0 ? msg : msg.slice(0, i), i < 0 ? '' : msg.slice(i + 1).trim()]
+    // Moved on while it was read.
+    if (useStore.getState().tabs.find((x) => x.root === tab.root)?.draft.of !== head) return
+    setDraft(tab.root, { summary, body, filled: body ? `${summary}\n${body}` : summary })
   }
 
   // amend of a commit already on the remote: the next push has to be forced.

@@ -9,7 +9,7 @@ import { buildTodo, isUnchanged, moveItem, resultCommits, summary, todoProblem, 
 import { Hub } from '../src/main/git/hub'
 import { readRebasePlan } from '../src/main/git/rebase'
 import { readConflictState } from '../src/main/git/conflict'
-import { cleanup, git, repo, tmp } from './helpers/repo'
+import { cleanup, commit, git, repo, tmp } from './helpers/repo'
 
 afterAll(cleanup)
 
@@ -180,6 +180,37 @@ describe('rebase -i in a temp repository', () => {
     expect(u && 'entry' in u && u.entry.label).toBe('커밋 정리')
     expect((await h1.undo(d)).ok).toBe(true)
     expect(git(d, 'rev-parse', 'HEAD').trim()).toBe(before)
+    await h1.closeAll()
+  })
+
+  it('「건너뛰기」 on a reworded commit: the one before keeps its name; the step count is of commits', async () => {
+    const { d, h } = shop()
+    const h1 = hub()
+    const todo = items(h, [
+      ['feat: 사유 저장', 'pick'],
+      ['fixup: 오타', 'reword', 'fix: 오타'],
+      ['refactor: 계산', 'reword', 'refactor: 나눔']
+    ])
+    const r = await h1.write(d, { kind: 'rebase-i', base: git(d, 'rev-parse', 'main~5').trim(), branch: 'main', items: todo })
+    expect(r.failure?.kind).toBe('conflict')
+    expect((await h1.conflict(d))?.step).toMatchObject({ n: 2, m: 3 })
+    expect((await h1.write(d, { kind: 'seq', op: 'rebase', step: 'skip' })).ok).toBe(true)
+    expect(subjects(d)).toEqual(['refactor: 나눔', 'feat: 사유 저장', 'init'])
+    await h1.closeAll()
+  })
+
+  it('a commit that came while the list was open is not dropped: refused', async () => {
+    const { d, h } = shop()
+    const h1 = hub()
+    const a = { kind: 'rebase-i' as const, base: git(d, 'rev-parse', 'main~1').trim(), branch: 'main', head: h['wip: 로그'], items: items(h, [['wip: 로그', 'reword', 'x']]) }
+    commit(d, 'late.ts', 'from a terminal')
+    const now = git(d, 'rev-parse', 'HEAD').trim()
+    expect((await h1.write(d, a)).failure?.kind).toBe('moved')
+    git(d, 'switch', '-q', '-c', 'else', h['wip: 로그'])
+    expect((await h1.write(d, a)).failure?.kind).toBe('moved')
+    expect(git(d, 'rev-parse', 'main').trim()).toBe(now)
+    // Listed on no branch, one is out now at the same commit: it would be rewritten.
+    expect((await h1.write(d, { ...a, branch: undefined })).failure?.kind).toBe('moved')
     await h1.closeAll()
   })
 

@@ -6,6 +6,8 @@ import { shortRemoteBranch, type PushGap } from '../../shared/pushGap'
 
 const q = { quiet: true, timeoutMs: 20_000 }
 const REFLOG = 200
+/** Named in the band; the rest are counted */
+const LOST = 4
 
 export async function pushGap(root: string, remote: string, branch: string): Promise<PushGap> {
   const local = `refs/heads/${branch}`
@@ -32,6 +34,12 @@ export async function pushGap(root: string, remote: string, branch: string): Pro
   if (before.length) {
     const r = await runGit(root, ['rev-list', ...before, '--not', local], q)
     if (r.code === 0) old = new Set(r.stdout.split('\n').map((s) => s.trim()).filter(Boolean))
+  }
+  const gone = [...remoteOnly.filter((c) => !c.same && !old.has(c.hash)), ...remoteOnly.filter((c) => !c.same && old.has(c.hash))].map((c) => c.hash)
+  if (gone.length) {
+    const r = await runGit(root, ['-c', 'log.showSignature=false', 'log', '--no-walk=unsorted', '--format=%H%x1f%s%x1f%an', ...gone.slice(0, LOST), '--'], q)
+    gap.lost = r.stdout.split('\n').filter(Boolean).map((l) => l.split('\x1f')).map(([hash, subject, author]) => ({ hash, subject, author }))
+    gap.lostCount = gone.length
   }
   for (const c of remoteOnly) {
     if (c.same || old.has(c.hash)) gap.rewritten++

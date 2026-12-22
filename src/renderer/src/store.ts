@@ -89,6 +89,9 @@ export interface Draft {
   summary: string
   body: string
   amend: boolean
+  /** amend: the commit it was ticked for, and the message taken from it */
+  of?: string
+  filled?: string
 }
 
 export interface OpenError {
@@ -255,6 +258,12 @@ interface State {
 
 const api = () => window.tail
 
+/** 「마지막 커밋 수정」 is off again: HEAD is another commit now. Its message goes, unless it was edited. */
+export const unamend = (d: Draft): Draft => {
+  const own = d.filled !== undefined && (d.body ? `${d.summary}\n${d.body}` : d.summary) === d.filled
+  return own ? { summary: '', body: '', amend: false } : { summary: d.summary, body: d.body, amend: false }
+}
+
 function emptyTab(root: string, name: string): Tab {
   return {
     root,
@@ -376,7 +385,9 @@ export const useStore = create<State>((set, get) => {
       }
       const want = settings.activeTab ? (asSaved.get(settings.activeTab) ?? settings.activeTab) : settings.activeTab
       const act = want === '' ? null : want && tab(want) ? want : (get().tabs[0]?.root ?? null)
-      set({ active: act })
+      // Opened meanwhile (from the Dock, at start): that one stays in front.
+      if (get().active) persistTabs()
+      else set({ active: act })
       // 확대 is applied by the main process before the first paint; nothing to do here.
     },
 
@@ -546,7 +557,8 @@ export const useStore = create<State>((set, get) => {
         status: inTime ? status : t.status,
         selected,
         detail: selected ? t.detail : undefined,
-        focus: null
+        focus: null,
+        ...(t.draft?.amend && t.draft.of && t.draft.of !== refList?.head.hash ? { draft: unamend(t.draft) } : {})
       }))
       if (arrived.size) setTimeout(() => patchTab(root, null, (t) => (t.arrived === arrived ? { arrived: undefined } : {})), ARRIVED_MS)
       // Only what this read put on screen: a read that was overtaken tells nothing, the next one sees the same step.
@@ -746,6 +758,7 @@ export const useStore = create<State>((set, get) => {
       get().setHint(null)
       // Where the rows are now: by the time git is done the list may already be drawn without them.
       const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : action.kind === 'stash-drop' && action.hash ? dustRows([action.hash]) : []
+      const sent = t0?.draft
       const r = await api().write(root, action)
       if (!r.ok) {
         // The file had something to lose that `git status` here did not show: ask again, saying so.
@@ -764,7 +777,8 @@ export const useStore = create<State>((set, get) => {
       if (rows.length) patchTab(root, null, (s) => ({ dust: addDust(s.dust, rows, Date.now()) }))
       // What came out of a stash is uncommitted work: show it.
       if (/^stash-(pop|apply|branch|file)$/.test(action.kind)) void get().select(root, WIP)
-      if (action.kind === 'commit') patchTab(root, null, { draft: { summary: '', body: '', amend: false } })
+      // Written while a slow hook ran: that is the next commit's message.
+      if (action.kind === 'commit') patchTab(root, null, (t) => ({ draft: t.draft.summary === sent?.summary && t.draft.body === sent.body ? { summary: '', body: '', amend: false } : { ...t.draft, amend: false } }))
       for (const next of opt.then ?? []) {
         if (!(await get().run(root, next, { confirmed: true }))) return false
       }
@@ -810,7 +824,9 @@ export const useStore = create<State>((set, get) => {
       const cur = tab(root)?.diff
       if (cur && diffKey(cur.req) === key && cur.value !== undefined && !cur.error) return
       patchTab(root, null, { diff: { req, sel: [] } })
-      const r = await api().diff(root, req)
+      const ws = get().settings.diff?.ws
+      const r = await api().diff(root, req, false, ws)
+      if (!get().settings.diff?.ws !== !ws) return
       patchTab(root, null, (t) =>
         t.diff && diffKey(t.diff.req) === key
           ? { diff: r.ok ? { ...t.diff, value: r.value.file, truncated: r.value.truncated } : { ...t.diff, error: r.error } }
@@ -851,7 +867,9 @@ export const useStore = create<State>((set, get) => {
         else if (!req.staged && !hasUnstaged && hasStaged) next = { kind: 'work', path: f.path, staged: true, from: f.from }
         else if (req.untracked) next = { kind: 'work', path: f.path, staged: hasStaged, from: f.from }
       }
-      const r = await api().diff(root, next, quiet)
+      const ws = get().settings.diff?.ws
+      const r = await api().diff(root, next, quiet, ws)
+      if (!get().settings.diff?.ws !== !ws) return
       // Nothing new: what is picked, scrolled or selected in it stays as it is.
       if (quiet && r.ok && diffKey(next) === key && !d.error && same(r.value.file, d.value)) return
       patchTab(root, null, (t) => {
@@ -922,6 +940,13 @@ export const useStore = create<State>((set, get) => {
       const diff = { ...cur, ...patch }
       set((s) => ({ settings: { ...s.settings, diff } }))
       void api().setSettings({ diff })
+      if (!patch.ws === !cur.ws || !('ws' in patch)) return
+      // Another reading of the same file: lines picked in the old one mean nothing in it.
+      for (const x of get().tabs) {
+        if (!x.diff) continue
+        patchTab(x.root, null, { diff: undefined })
+        void get().openDiff(x.root, x.diff.req)
+      }
     },
 
     setRepoRules(root, patch) {

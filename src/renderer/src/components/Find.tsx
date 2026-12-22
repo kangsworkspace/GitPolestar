@@ -131,9 +131,9 @@ export function FindBox({ tab }: { tab: Tab | null }) {
     }
     for (const c of tab.list) {
       if (c.hash === WIP || c.stash) continue
-      out.push({ kind: 'commit', id: c.hash, text: c.subject, sub: `${c.hash.slice(0, 7)} · ${c.author}`, hash: c.hash })
+      out.push({ kind: 'commit', id: c.hash, text: c.subject, sub: `${c.hash.slice(0, 7)} · ${c.author}`, hash: c.hash, by: c.author })
     }
-    for (const c of found) out.push({ kind: 'commit', id: c.hash, text: c.subject, sub: `${c.hash.slice(0, 7)} · ${c.author}`, hash: c.hash })
+    for (const c of found) out.push({ kind: 'commit', id: c.hash, text: c.subject, sub: `${c.hash.slice(0, 7)} · ${c.author}`, hash: c.hash, by: c.author })
     const changed = new Set((tab.status?.files ?? []).filter((f) => f.kind !== 'ignored').map((f) => f.path))
     for (const p of changed) out.push({ kind: 'file', id: p, text: p, sub: t('find.changed') })
     for (const p of files) if (!changed.has(p)) out.push({ kind: 'file', id: p, text: p })

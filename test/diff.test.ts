@@ -124,7 +124,7 @@ describe('side by side', () => {
 describe('diffArgs', () => {
   it('commit · staged · unstaged · untracked', () => {
     expect(diffArgs({ kind: 'commit', hash: 'abc1234', path: 'b.ts', from: 'a.ts' }).join(' ')).toBe(
-      '-c core.quotePath=false -c diff.noprefix=false show --format= --diff-merges=first-parent -M --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ -U3 abc1234 -- a.ts b.ts'
+      '-c core.quotePath=false -c diff.noprefix=false -c log.showSignature=false -c log.showRoot=true show --format= --diff-merges=first-parent -M --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ -U3 abc1234 -- a.ts b.ts'
     )
     expect(diffArgs({ kind: 'work', path: 'x.ts', staged: true })).toContain('--cached')
     expect(diffArgs({ kind: 'work', path: 'x.ts', staged: false })).not.toContain('--cached')

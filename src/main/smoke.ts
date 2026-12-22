@@ -390,7 +390,7 @@ async function smokeConflicts(
   await each('03-both', 400)
   await ui(`await C.save(R)`)
   await wait(800)
-  await ui(`C.closeMerge(R); await S.run(R,{kind:'checkout-side',path:'public/refund-badge.png',flag:'--theirs',who:${JSON.stringify(words('merge.incoming'))}},{confirmed:true,then:[{kind:'stage',paths:['public/refund-badge.png']}]})`)
+  await ui(`C.closeMerge(R); await S.run(R,{kind:'checkout-side',path:'public/refund-badge.png',flag:'--theirs',who:${JSON.stringify(words('merge.incoming'))}},{confirmed:true})`)
   await wait(800)
   await ui(`await S.run(R,{kind:'resolve-delete',path:'docs/refund.md'},{confirmed:true})`)
   await wait(1200)

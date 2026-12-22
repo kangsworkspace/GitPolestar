@@ -29,6 +29,7 @@ import { Updates } from './update'
 import { canUpdate, fakeEngine, loadEngine } from './updateEngine'
 import { writeWorkFile } from './git/conflict'
 import { hasMarkers } from '../shared/conflict'
+import { readImages } from './git/images'
 import { pushGap } from './git/pushGap'
 import { needsShellPath, startShellPath } from './shellPath'
 import { AppTray } from './tray'
@@ -155,12 +156,30 @@ function applyLang(saved: Settings['lang']): void {
   send({ type: 'lang', lang })
 }
 
+/** What came before the window listens (chosen from the Dock at start, or with every window closed) */
+let listening = false
+const early: MenuAction[] = []
+
 function send(action: MenuAction): void {
-  win?.webContents.send('menu', action)
+  if (win && listening) win.webContents.send('menu', action)
+  else if (action.type === 'open-path') early.push(action)
 }
 
+/** From the menu bar, which stays when the window is closed: open one, then do it. */
+function summon(action: MenuAction): void {
+  if (win && listening) return send(action)
+  early.push(action)
+  if (!win) void showWindow()
+}
+
+/** The window asked for its settings: it listens from now on. */
+function heard(): void {
+  listening = true
+  for (const a of early.splice(0)) send(a)
+}
 
 async function createWindow(): Promise<void> {
+  listening = false
   const s = await loadSettings()
   win = new BrowserWindow({
     width: s.window?.width ?? 1320,
@@ -230,7 +249,7 @@ function setAppIcon(): void {
 async function buildMenu(): Promise<void> {
   const s: Settings = await loadSettings()
   const recent: MenuItemConstructorOptions[] = s.recent.length
-    ? s.recent.map((p) => ({ label: shortHome(p), click: () => send({ type: 'open-path', path: p }) }))
+    ? s.recent.map((p) => ({ label: shortHome(p), click: () => summon({ type: 'open-path', path: p }) }))
     : [{ label: t('menu.recent.none'), enabled: false }]
   const template: MenuItemConstructorOptions[] = [
     {
@@ -238,7 +257,7 @@ async function buildMenu(): Promise<void> {
       submenu: [
         { role: 'about', label: t('menu.about', { app: APP_NAME }) },
         { type: 'separator' },
-        { label: t('menu.settings'), accelerator: 'CmdOrCtrl+,', click: () => send({ type: 'settings' }) },
+        { label: t('menu.settings'), accelerator: 'CmdOrCtrl+,', click: () => summon({ type: 'settings' }) },
         { type: 'separator' },
         { role: 'services', label: t('menu.services') },
         { type: 'separator' },
@@ -252,12 +271,12 @@ async function buildMenu(): Promise<void> {
     {
       label: t('menu.file'),
       submenu: [
-        { label: t('menu.newTab'), accelerator: 'CmdOrCtrl+T', click: () => send({ type: 'new-tab' }) },
-        { label: t('menu.openRepo'), accelerator: 'CmdOrCtrl+O', click: () => send({ type: 'open' }) },
+        { label: t('menu.newTab'), accelerator: 'CmdOrCtrl+T', click: () => summon({ type: 'new-tab' }) },
+        { label: t('menu.openRepo'), accelerator: 'CmdOrCtrl+O', click: () => summon({ type: 'open' }) },
         { label: t('menu.recent'), submenu: recent },
         { type: 'separator' },
         { label: t('menu.closeTab'), accelerator: 'CmdOrCtrl+W', click: () => send({ type: 'close-tab' }) },
-        { label: t('menu.reopenTab'), accelerator: 'Shift+CmdOrCtrl+T', click: () => send({ type: 'reopen-tab' }) }
+        { label: t('menu.reopenTab'), accelerator: 'Shift+CmdOrCtrl+T', click: () => summon({ type: 'reopen-tab' }) }
       ]
     },
     {
@@ -366,7 +385,8 @@ function registerIpc(): void {
   ipcMain.handle('git:log', (_e, repo: string, skip: number, limit: number, view?: GraphView) => hub.log.page(repo, skip, limit, view))
   ipcMain.handle('git:write', (_e, repo: string, action: WriteAction) => hub.write(repo, action))
   ipcMain.handle('git:undo', (_e, repo: string) => hub.undo(repo))
-  ipcMain.handle('git:diff', (_e, repo: string, req: DiffReq, quiet?: boolean) => readDiff(repo, req, !!quiet))
+  ipcMain.handle('git:diff', (_e, repo: string, req: DiffReq, quiet?: boolean, ws?: boolean) => readDiff(repo, req, !!quiet, !!ws))
+  ipcMain.handle('git:images', (_e, repo: string, req: DiffReq) => readImages(repo, req))
   ipcMain.handle('git:conflict', (_e, repo: string) => hub.conflict(repo))
   ipcMain.handle('git:merge-doc', (_e, repo: string, path: string) => hub.mergeDoc(repo, path))
   ipcMain.handle('git:rebase-plan', (_e, repo: string, from: string) => readRebasePlan(repo, from))
@@ -421,7 +441,10 @@ function registerIpc(): void {
   ipcMain.handle('git:predict', (_e, repo: string, picked?: string) => predict(repo, { picked }))
   ipcMain.handle('git:show', (_e, repo: string, hash: string, quiet?: boolean) => readCommit(repo, hash, !!quiet))
   ipcMain.handle('git:status', (_e, repo: string, quiet?: boolean) => readStatus(repo, !!quiet))
-  ipcMain.handle('settings:get', () => loadSettings())
+  ipcMain.handle('settings:get', () => {
+    setImmediate(heard)
+    return loadSettings()
+  })
   ipcMain.handle('settings:set', async (_e, patch: Partial<Settings>) => {
     const s = await saveSettings(patch)
     // 설정 › 일반 (M5): these take effect now.
@@ -564,9 +587,12 @@ function registerIpc(): void {
   })
 }
 
+let started = false
 app.on('open-file', (e, path) => {
   e.preventDefault()
-  send({ type: 'open-path', path })
+  // At start the window is on its way: `send` keeps it until then.
+  if (started) summon({ type: 'open-path', path })
+  else send({ type: 'open-path', path })
 })
 
 app.whenReady().then(async () => {
@@ -583,6 +609,7 @@ app.whenReady().then(async () => {
   setAppIcon()
   await buildMenu()
   await createWindow()
+  started = true
   // 메뉴 막대 (M5). Test runs expose it so a flow test can read the menu (never the visual check).
   if (!process.env.TAIL_SMOKE_OUT || process.env.TAIL_SMOKE_TRAY) {
     tray.start()
@@ -595,7 +622,18 @@ app.whenReady().then(async () => {
   })
 })
 
-app.on('before-quit', () => {
+/** A write under way is finished first (a commit · rebase cut in half leaves a locked repository); a hanging one is not waited for. */
+const QUIT_WAIT = 10_000
+let settled = false
+app.on('before-quit', (e) => {
+  if (!settled && hub.writing()) {
+    e.preventDefault()
+    void hub.settle(QUIT_WAIT).then(() => {
+      settled = true
+      app.quit()
+    })
+    return
+  }
   updates.stop()
   tray.destroy()
   void hub.closeAll()

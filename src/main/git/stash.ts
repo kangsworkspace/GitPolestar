@@ -93,7 +93,7 @@ async function noStashLeft(root: string, run: () => Promise<GitResult>): Promise
 }
 
 export const isStashSteps = (a: WriteAction): boolean =>
-  a.kind === 'stash-rename' || a.kind === 'stash-file' || (a.kind === 'stash-push' && !!(a.aside || a.paths || a.staged)) || (a.kind === 'reset-merge' && !!a.keep)
+  a.kind === 'stash-rename' || a.kind === 'stash-file' || (a.kind === 'stash-push' && !!(a.aside || a.paths || a.staged)) || (a.kind === 'stash-pop' && !!a.index) || (a.kind === 'reset-merge' && !!a.keep)
 
 /**
  * Run one of them (the same commands commandFor shows). Returns the command that failed, or the main
@@ -107,6 +107,14 @@ export async function runStashSteps(root: string, a: WriteAction, exec: Exec, di
     const file = join(dir, 'stash.patch')
     await writeFile(file, show.raw)
     return exec(commandFor(a, undefined, file).args)
+  }
+
+  if (a.kind === 'stash-pop') {
+    // With something staged meanwhile git gives up on --index, and unstages that on the way.
+    if (await stagedTree(root)) return exec(commandFor({ ...a, index: false }).args)
+    const r = await exec(commandFor(a).args)
+    // The staged part does not fit any more (git touched nothing): the work itself still comes back.
+    return r.code !== 0 && /without --index/.test(r.stderr) ? exec(commandFor({ ...a, index: false }).args) : r
   }
 
   if (a.kind === 'stash-rename') {

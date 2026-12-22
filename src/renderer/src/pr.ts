@@ -319,7 +319,7 @@ useStore.subscribe((s) => {
       void usePr.getState().refresh(x.root)
     }
     const was = running.get(x.root) ?? null
-    const now = x.repo?.running ? (x.repo.kind ?? '') : null
+    const now = x.repo?.running || x.repo?.auto ? (x.repo.kind ?? '') : null
     if (was && now === null && /^(push|push-force|push-delete|fetch|publish)$/.test(was)) void usePr.getState().refresh(x.root)
     running.set(x.root, now)
   }

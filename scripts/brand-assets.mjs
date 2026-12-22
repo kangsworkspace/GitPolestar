@@ -130,8 +130,14 @@ const fline = (d, cls = '', dash = '') =>
   `<path${cls ? ` class="${cls}" pathLength="1"` : ''} d="${d}" stroke="${sc('line')}" stroke-width="${FW * 1.3}" opacity=".8"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`
 const fghost = (x, y, r, cls = '') => `<path${cls ? ` class="${cls}"` : ''} d="${sparkle(x, y, r)}" stroke="${sc('mute')}" stroke-width="${FW}" stroke-dasharray="1.6 1.6"/>`
 const fdot = (x, y, r, cls = 'tw t0') => `<circle class="${cls}" cx="${x}" cy="${y}" r="${r}" fill="${sc('mute')}" opacity=".7"/>`
+/** 성운: 나선 팔 둘 · 안에 잔별. 뒤(neb)와 앞(nebf) 사이로 별이 들고 난다 */
 const nebula = (x, y) =>
-  `<g class="neb"><ellipse cx="${x}" cy="${y}" rx="15" ry="7.5" fill="${sc('l0')}" opacity=".18"/><ellipse cx="${x - 5}" cy="${y - 2}" rx="8" ry="5" fill="${sc('acc')}" opacity=".16"/><ellipse cx="${x + 6}" cy="${y + 1}" rx="7" ry="4.5" fill="${sc('l1')}" opacity=".16"/><path d="M${x - 15} ${y}Q${x} ${y - 13} ${x + 15} ${y}Q${x} ${y + 9} ${x - 15} ${y}Z" stroke="${sc('line')}" stroke-width="${FW}" opacity=".55"/></g>`
+  `<g class="neb"><ellipse cx="${x}" cy="${y}" rx="19" ry="8" fill="${sc('l0')}" opacity=".2"/><ellipse cx="${x - 6}" cy="${y - 1}" rx="10" ry="5.5" fill="${sc('acc')}" opacity=".22"/><ellipse cx="${x + 7}" cy="${y + 1}" rx="10" ry="5" fill="${sc('l1')}" opacity=".26"/><path d="M${x + 1} ${y - 1.5}C${x + 8} ${y - 5} ${x + 17} ${y - 3} ${x + 17} ${y + 1}" stroke="${sc('l1')}" stroke-width="${FW * 1.5}" opacity=".75"/></g>`
+const nebulaFront = (x, y) =>
+  `<g class="neb"><path d="M${x - 1} ${y + 1.5}C${x - 8} ${y + 5} ${x - 17} ${y + 3} ${x - 17} ${y - 1}" stroke="${sc('l0')}" stroke-width="${FW * 1.5}" opacity=".75"/><path d="M${x - 9} ${y - 3.5}C${x - 4} ${y - 6} ${x + 2} ${y - 5.5} ${x + 5} ${y - 4}M${x + 9} ${y + 3.5}C${x + 4} ${y + 6} ${x - 2} ${y + 5.5} ${x - 5} ${y + 4}" stroke="${sc('line')}" stroke-width="${FW}" opacity=".5"/><circle cx="${x + 12}" cy="${y - 1}" r=".8" fill="${sc('star')}"/><circle cx="${x - 11}" cy="${y + 0.5}" r=".9" fill="${sc('star')}"/></g>`
+/** 별똥별: 머리가 별, 꼬리는 가늘어진다. (x, y) = 내려앉는 자리 */
+const fmeteor = (x, y) =>
+  `<path d="M${x - 1.6} ${y - 1.6}L${x + 14} ${y - 14}L${x + 1.6} ${y + 1.6}Z" fill="${sc('acc')}" opacity=".3"/><path d="M${x - 1} ${y - 1}L${x + 9} ${y - 9}L${x + 1} ${y + 1}Z" fill="${sc('acc')}" opacity=".6"/><path d="${sparkle(x, y, 4)}" fill="${sc('acc')}"/>`
 
 const FX = {
   // 커밋: 새 별이 반짝 태어나 앞 별과 이어진다
@@ -144,7 +150,7 @@ ${fstar(8, 40, 3.5)}${fhalo(k, 20, 30, 12)}${fstar(20, 30, 6.5)}${fg('b', fstar(
   // merge: 두 별이 합쳐져 한층 밝게 빛난다
   merge: (k) => `${fdot(8, 40, 1)}${fdot(56, 8, 0.9, 'tw t1')}
 ${fg('a', fstar(14, 24, 5, sc('l0')))}${fg('b', fstar(50, 24, 5, sc('l1')))}
-${fhalo(k, 32, 24, 20, 'glow', 'h')}${fg('c', fstar(32, 24, 8.5))}`,
+${fhalo(k, 32, 24, 20, 'glow', 'h')}<circle class="d" cx="32" cy="24" r="8" stroke="${sc('star')}" stroke-width="${FW}"/>${fg('c', fstar(32, 24, 8.5))}`,
   // rebase: 별이 궤도를 옮겨 새 자리에 앉는다 (옛 자리는 점선으로 남았다 사라짐)
   rebase: (k) => `${fdot(56, 40, 1)}
 <path class="o" pathLength="1" d="M14 36Q12 10 38 12" stroke="${sc('mute')}" stroke-width="${FW}" stroke-dasharray=".04 .04"/>
@@ -153,9 +159,9 @@ ${fghost(14, 36, 5, 'g')}${fline('M50 32L38 12', 'a')}${fstar(50, 32, 5)}${fhalo
   cherry: (k) => `${fline('M8 38L18 22')}${fstar(8, 38, 3.5)}${fstar(18, 22, 5)}
 ${fline('M54 36L46 16', 'a')}${fstar(54, 36, 4)}${fhalo(k, 46, 16, 11, 'glow', 'h')}${fg('b', fstar(46, 16, 5))}`,
   // revert: 별빛이 거꾸로 흘러 옅어진다
-  revert: (k) => `${fdot(10, 38, 1)}${fline('M12 34L32 22')}${fstar(12, 34, 4)}
+  revert: (k) => `${fdot(10, 38, 1)}${fline('M12 34L32 22')}${fg('a', fstar(12, 34, 4))}
 ${fhalo(k, 32, 22, 15, 'glow', 'h')}${fghost(32, 22, 7.5)}${fg('b', fstar(32, 22, 7.5))}
-<path class="s" d="M56 18L40 21" stroke="${sc('acc')}" stroke-width="${FW * 2}" opacity=".0"/>`,
+${fg('s', `<path d="${sparkle(32, 22, 4)}" fill="${sc('acc')}"/>`)}`,
   // reset: 별들이 희미해지며 뒤로 물러난다
   reset: (k) => `${fline('M12 34L30 26', 'a2')}${fline('M30 26L50 16', 'a')}${fhalo(k, 12, 34, 11)}${fstar(12, 34, 5.5)}
 ${fg('b', fstar(30, 26, 4.8))}${fg('c', fstar(50, 16, 4.8))}`,
@@ -168,23 +174,23 @@ ${fhalo(k, 48, 10, 13, 'acc', 'h')}<circle class="c" cx="48" cy="10" r="6" strok
 ${fg('b', fstar(0, 0, 5.6, sc('acc')))}${fg('s', fstar(26, 40, 5.6, sc('acc')))}`,
   // fetch: 별똥별이 내려와 옅은 별로 앉는다 — 아직 내 별자리 밖
   fetch: (k) => `${fline('M10 38L24 30')}${fstar(10, 38, 3.5)}${fstar(24, 30, 5)}
-${fg('a', `<path d="M54 4L44 13" stroke="${sc('acc')}" stroke-width="${FW * 2}" opacity=".35"/><path d="M50 8L44 13" stroke="${sc('acc')}" stroke-width="${FW * 3}" opacity=".6"/><circle cx="43" cy="14" r="2.6" fill="${sc('acc')}"/>`)}
+${fg('a', fmeteor(46, 20))}
 ${fg('b', fghost(46, 20, 5.5))}`,
   // pull: 별똥별이 내려와 내 별자리에 이어진다
   pull: (k) => `${fline('M10 38L24 30')}${fline('M24 30L44 18', 'c')}${fstar(10, 38, 3.5)}${fstar(24, 30, 5)}
-${fg('a', `<path d="M58 2L46 12" stroke="${sc('acc')}" stroke-width="${FW * 2}" opacity=".35"/><path d="M52 7L46 12" stroke="${sc('acc')}" stroke-width="${FW * 3}" opacity=".6"/><circle cx="45" cy="13" r="2.6" fill="${sc('acc')}"/>`)}
+${fg('a', fmeteor(44, 18))}
 ${fhalo(k, 44, 18, 11, 'glow', 'h')}${fg('b', fstar(44, 18, 5.5))}`,
   // stash: 별을 성운 주머니에 넣는다
-  stash: (k) => `${fdot(10, 10, 1)}${fdot(56, 12, 0.9, 'tw t1')}${nebula(32, 36)}${fg('b', fstar(32, 12, 5.5))}`,
+  stash: (k) => `${fdot(10, 10, 1)}${fdot(56, 12, 0.9, 'tw t1')}${nebula(32, 36)}${fg('c', fstar(32, 36, 2.6))}${fg('b', fstar(32, 12, 5.5))}${nebulaFront(32, 36)}`,
   // pop: 성운에서 별이 다시 나온다
-  pop: (k) => `${fdot(10, 10, 1)}${fdot(56, 12, 0.9, 'tw t1')}${nebula(32, 36)}${fhalo(k, 32, 12, 11, 'glow', 'h')}${fg('b', fstar(32, 12, 5.5))}`,
+  pop: (k) => `${fdot(10, 10, 1)}${fdot(56, 12, 0.9, 'tw t1')}${nebula(32, 36)}${fg('c', fstar(32, 36, 2.6))}${fhalo(k, 32, 12, 11, 'glow', 'h')}${fg('b', fstar(32, 12, 5.5))}${nebulaFront(32, 36)}`,
   // tag: 이름 붙은 별이 한 번 크게 빛난다
   tag: (k) => `${fdot(8, 40, 1)}${fline('M10 40L26 26')}${fstar(10, 40, 3.5)}
-${fhalo(k, 26, 26, 22, 'glow', 'h')}${fg('b', fstar(26, 26, 7))}
-<path d="M33 21L41 15" stroke="${sc('line')}" stroke-width="${FW}"/><rect x="40" y="10" width="18" height="8" rx="2.5" fill="${sc('f2')}" stroke="${sc('ink')}" stroke-width="${FW}"/><path d="M44 14H54" stroke="${sc('mute')}" stroke-width="${FW * 1.4}"/>`,
+${fhalo(k, 26, 26, 17, 'glow', 'h')}${fg('b', fstar(26, 26, 7))}
+<path class="a" pathLength="1" d="M33 21L41 15" stroke="${sc('line')}" stroke-width="${FW}"/><g class="c"><rect x="40" y="10" width="18" height="8" rx="2.5" fill="${sc('f2')}" stroke="${sc('ink')}" stroke-width="${FW}"/><path class="d" pathLength="1" d="M44 14H54" stroke="${sc('mute')}" stroke-width="${FW * 1.4}"/></g>`,
   // 지우기: 별이 조용히 사라진다
   delete: (k) => `${fline('M12 36L32 24', 'a')}${fstar(12, 36, 4)}${fg('b', fstar(32, 24, 6))}
-${fg('d1', `<circle cx="32" cy="24" r="1.2" fill="${sc('mute')}"/>`)}${fg('d2', `<circle cx="32" cy="24" r="1" fill="${sc('mute')}"/>`)}${fg('d3', `<circle cx="32" cy="24" r="1.1" fill="${sc('mute')}"/>`)}`,
+${fg('d1', `<path d="${sparkle(32, 24, 2.2)}" fill="${sc('star')}"/>`)}${fg('d2', `<path d="${sparkle(32, 24, 1.8)}" fill="${sc('star')}"/>`)}${fg('d3', `<path d="${sparkle(32, 24, 2)}" fill="${sc('star')}"/>`)}`,
   // Undo: 북극성을 두고 하늘이 거꾸로 돌아 별자리가 전 모습으로 (결정 12-22). 꼬리는 별이 온 길, 100도
   undo: (k) => {
     const at = (r, deg) => [f(32 + r * Math.cos((deg * Math.PI) / 180)), f(25 + r * Math.sin((deg * Math.PI) / 180))]
