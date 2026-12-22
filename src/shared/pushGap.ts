@@ -13,6 +13,9 @@ export interface PushGap {
   theirs: number
   /** Local-only commits */
   mine: number
+  /** Remote-only commits whose change is nowhere on this branch: a force push takes them off the remote. Others' first. */
+  lost?: { hash: string; subject: string; author: string }[]
+  lostCount?: number
 }
 
 /**

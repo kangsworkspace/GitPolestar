@@ -824,7 +824,7 @@ export const useStore = create<State>((set, get) => {
       const cur = tab(root)?.diff
       if (cur && diffKey(cur.req) === key && cur.value !== undefined && !cur.error) return
       patchTab(root, null, { diff: { req, sel: [] } })
-      const r = await api().diff(root, req)
+      const r = await api().diff(root, req, false, get().settings.diff?.ws)
       patchTab(root, null, (t) =>
         t.diff && diffKey(t.diff.req) === key
           ? { diff: r.ok ? { ...t.diff, value: r.value.file, truncated: r.value.truncated } : { ...t.diff, error: r.error } }
@@ -865,7 +865,7 @@ export const useStore = create<State>((set, get) => {
         else if (!req.staged && !hasUnstaged && hasStaged) next = { kind: 'work', path: f.path, staged: true, from: f.from }
         else if (req.untracked) next = { kind: 'work', path: f.path, staged: hasStaged, from: f.from }
       }
-      const r = await api().diff(root, next, quiet)
+      const r = await api().diff(root, next, quiet, get().settings.diff?.ws)
       // Nothing new: what is picked, scrolled or selected in it stays as it is.
       if (quiet && r.ok && diffKey(next) === key && !d.error && same(r.value.file, d.value)) return
       patchTab(root, null, (t) => {
@@ -936,6 +936,13 @@ export const useStore = create<State>((set, get) => {
       const diff = { ...cur, ...patch }
       set((s) => ({ settings: { ...s.settings, diff } }))
       void api().setSettings({ diff })
+      if (!patch.ws === !cur.ws || !('ws' in patch)) return
+      // Another reading of the same file: lines picked in the old one mean nothing in it.
+      for (const x of get().tabs) {
+        if (!x.diff) continue
+        patchTab(x.root, null, { diff: undefined })
+        void get().openDiff(x.root, x.diff.req)
+      }
     },
 
     setRepoRules(root, patch) {

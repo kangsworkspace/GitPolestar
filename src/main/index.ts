@@ -29,6 +29,7 @@ import { Updates } from './update'
 import { canUpdate, fakeEngine, loadEngine } from './updateEngine'
 import { writeWorkFile } from './git/conflict'
 import { hasMarkers } from '../shared/conflict'
+import { readImages } from './git/images'
 import { pushGap } from './git/pushGap'
 import { needsShellPath, startShellPath } from './shellPath'
 import { AppTray } from './tray'
@@ -383,7 +384,8 @@ function registerIpc(): void {
   ipcMain.handle('git:log', (_e, repo: string, skip: number, limit: number, view?: GraphView) => hub.log.page(repo, skip, limit, view))
   ipcMain.handle('git:write', (_e, repo: string, action: WriteAction) => hub.write(repo, action))
   ipcMain.handle('git:undo', (_e, repo: string) => hub.undo(repo))
-  ipcMain.handle('git:diff', (_e, repo: string, req: DiffReq, quiet?: boolean) => readDiff(repo, req, !!quiet))
+  ipcMain.handle('git:diff', (_e, repo: string, req: DiffReq, quiet?: boolean, ws?: boolean) => readDiff(repo, req, !!quiet, !!ws))
+  ipcMain.handle('git:images', (_e, repo: string, req: DiffReq) => readImages(repo, req))
   ipcMain.handle('git:conflict', (_e, repo: string) => hub.conflict(repo))
   ipcMain.handle('git:merge-doc', (_e, repo: string, path: string) => hub.mergeDoc(repo, path))
   ipcMain.handle('git:rebase-plan', (_e, repo: string, from: string) => readRebasePlan(repo, from))

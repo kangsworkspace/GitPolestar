@@ -27,9 +27,9 @@ export async function findInRepo(root: string, query: string): Promise<FoundComm
     const r = await runGit(root, ['log', '-1', '--no-walk', fmt, `${text}^{commit}`, '--'], q)
     if (r.code === 0) take(r.stdout)
   }
-  // --fixed-strings: the query is text, not a pattern. --all: every branch, tag and stash.
-  const r = await runGit(root, ['log', '--all', '-i', '--fixed-strings', `--grep=${text}`, `-n${MAX_COMMITS}`, fmt, '--'], q)
-  if (r.code === 0) take(r.stdout)
+  // --fixed-strings: the query is text, not a pattern. Every branch and tag; not the stash, whose inner commits (「index on …」) nobody wrote.
+  const by = (what: string) => runGit(root, ['log', '--exclude=refs/stash', '--all', 'HEAD', '-i', '--fixed-strings', what, `-n${MAX_COMMITS}`, fmt, '--'], q)
+  for (const r of await Promise.all([by(`--grep=${text}`), by(`--author=${text}`)])) if (r.code === 0) take(r.stdout)
   return out.slice(0, MAX_COMMITS)
 }
 

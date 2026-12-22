@@ -182,6 +182,7 @@ function TabBand({ tab, band }: { tab: Tab; band: BandT }) {
               </button>
             </span>
           </div>
+          {band.action.kind === 'push-force' && <Lost tab={tab} a={band.action} />}
           <Cmd text={[band.action, ...(band.then ?? [])].map((a) => preview(a)).join('  →  ')} />
         </div>
       )
@@ -565,7 +566,27 @@ function useLoginFixes(tab: Tab, remote: string | null): boolean | null {
 }
 
 /** Old commits or someone else's? Asked again whenever the refs change (after a fetch). */
-function useGap(tab: Tab, a: Extract<WriteAction, { kind: 'push' }> | null): PushGap | null {
+/** What a force push takes off the remote: each commit goes out like a star. */
+function Lost({ tab, a }: { tab: Tab; a: Extract<WriteAction, { kind: 'push-force' }> }) {
+  const gap = useGap(tab, a)
+  const n = gap?.lostCount ?? 0
+  if (!gap?.lost || !n) return null
+  return (
+    <ul className="lost" aria-label={t('band.lost', { n })}>
+      <li className="lh">{t('band.lost', { n })}</li>
+      {gap.lost.map((c) => (
+        <li key={c.hash} title={c.hash.slice(0, 7)}>
+          <i aria-hidden="true" />
+          <span className="ls">{c.subject}</span>
+          <span className="lb">{c.author}</span>
+        </li>
+      ))}
+      {n > gap.lost.length && <li className="lb">+{n - gap.lost.length}</li>}
+    </ul>
+  )
+}
+
+function useGap(tab: Tab, a: { remote: string; branch: string } | null): PushGap | null {
   const [g, setG] = useState<PushGap | null>(null)
   const key = a ? `${a.remote}/${a.branch}` : ''
   useEffect(() => {

@@ -359,18 +359,19 @@ export const DIFF_MAX_BYTES = 4 * 1024 * 1024
 const DIFF_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '-U3']
 
 /** git argv for one file's diff (plan: `git diff <a> <b> -- <file>`). */
-export function diffArgs(req: DiffReq): string[] {
+export function diffArgs(req: DiffReq, ws = false): string[] {
+  const flags = ws ? [...DIFF_FLAGS, '-w'] : DIFF_FLAGS
   const c = ['-c', 'core.quotePath=false', '-c', 'diff.noprefix=false']
   if (req.kind === 'commit') {
     c.push('-c', 'log.showSignature=false', '-c', 'log.showRoot=true')
     // `show` handles the root commit and merges (first parent) with one form.
-    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...DIFF_FLAGS, req.at ?? req.hash, '--', ...(req.from ? [req.from] : []), req.path]
+    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...flags, req.at ?? req.hash, '--', ...(req.from ? [req.from] : []), req.path]
   }
-  if (req.kind === 'range') return [...c, 'diff', '-M', ...DIFF_FLAGS, `${req.base}...${req.tip}`, '--', req.path]
-  if (req.kind === 'against') return [...c, 'diff', '-M', ...DIFF_FLAGS, req.hash, '--', ...(req.from ? [req.from] : []), req.path]
-  if (req.untracked) return [...c, 'diff', '--no-index', ...DIFF_FLAGS, '--', '/dev/null', req.path]
-  if (req.staged) return [...c, 'diff', '--cached', '-M', ...DIFF_FLAGS, '--', ...(req.from ? [req.from] : []), req.path]
-  return [...c, 'diff', ...DIFF_FLAGS, '--', req.path]
+  if (req.kind === 'range') return [...c, 'diff', '-M', ...flags, `${req.base}...${req.tip}`, '--', req.path]
+  if (req.kind === 'against') return [...c, 'diff', '-M', ...flags, req.hash, '--', ...(req.from ? [req.from] : []), req.path]
+  if (req.untracked) return [...c, 'diff', '--no-index', ...flags, '--', '/dev/null', req.path]
+  if (req.staged) return [...c, 'diff', '--cached', '-M', ...flags, '--', ...(req.from ? [req.from] : []), req.path]
+  return [...c, 'diff', ...flags, '--', req.path]
 }
 
 /** + / − per file of a commit (first parent), to show next to the file list. */

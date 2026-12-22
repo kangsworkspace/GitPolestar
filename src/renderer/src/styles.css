@@ -222,6 +222,12 @@ textarea.in { resize: vertical; min-height: calc(var(--h-control) * 2.5); font-s
 .strip.warn > .ic { color: var(--warn); }
 .strip .bx { display: flex; gap: var(--sp-3); flex-wrap: wrap; }
 .strip .cmdp { font: var(--fs-xs) var(--mono); color: var(--mute); flex-basis: 100%; padding-left: calc(var(--icon) + var(--sp-5)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip .lost { flex-basis: 100%; margin: 0; padding: 0 0 0 calc(var(--icon) + var(--sp-5)); list-style: none; display: grid; gap: var(--sp-1); font-size: var(--fs-xs); }
+.lost li { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.lost .lh { color: var(--ink2); }
+.lost i { width: var(--sp-3); height: var(--sp-3); flex: none; border-radius: 50%; border: var(--bw) solid var(--err); }
+.lost .ls { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lost .lb { color: var(--mute); flex: none; }
 .strip .hint2 { flex-basis: 100%; padding-left: calc(var(--icon) + var(--sp-5)); color: var(--ink2); font-size: var(--fs-xs); }
 .strip .kl { color: var(--ink2); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
 .strip .pg { color: var(--mute); font-size: var(--fs-xs); min-width: calc(var(--col-date) * 2); }
@@ -556,6 +562,12 @@ html[data-fx~='scan'] .app::after { content: ''; position: absolute; inset: 0; p
 .seg button.on { background: var(--p3); color: var(--ink); }
 .dfa { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: 0 var(--sp-3); }
 .dfnote { margin: 0; padding: 0 var(--sp-4); font-size: var(--fs-xs); color: var(--mute); }
+.imgd { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: var(--sp-5); }
+.imgd figure { margin: 0; flex: 1 1 calc(var(--col-ref) * 1.4); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.imgd img { max-width: 100%; max-height: calc(var(--rh) * 16); object-fit: contain; border: var(--bw) solid var(--line); border-radius: var(--r-sm); background: repeating-conic-gradient(var(--p2) 0 25%, var(--bg) 0 50%) 0 0 / var(--sp-6) var(--sp-6); }
+.imgd figcaption { font-size: var(--fs-xs); color: var(--mute); }
+.imgd .del b { color: var(--err); }
+.imgd .add b { color: var(--ok); }
 .dpad { padding: var(--sp-4); margin: 0; }
 .dfb { overflow: auto; min-height: 0; container-type: inline-size; }
 .diffv.wide .dfb { flex: 1; }

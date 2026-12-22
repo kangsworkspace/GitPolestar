@@ -1,12 +1,14 @@
 import { Fragment, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import type { WriteAction } from '@shared/commands'
 import { buildPatch, changedSpan, changeKeys, diffPath, lineKey, partialOk, splitRows, type DiffLine, type FileDiff, type Hunk } from '@shared/diff'
+import { imageType } from '@shared/images'
 import { t } from '@shared/i18n'
 import { preview } from '../actions'
 import { pastItems } from '../menuFiles'
 import { copy, popup, SEP } from '../menuKit'
 import { useStore, type DiffState, type Tab } from '../store'
 import { Icon } from './Icon'
+import { ImageDiff } from './ImageDiff'
 import { tx } from './Term'
 
 /** Lines drawn before 「나머지 보기」: a huge generated file shouldn't freeze the window. */
@@ -30,7 +32,9 @@ export function DiffView({ tab, diff, wide, bare, fixed }: { tab: Tab; diff: Dif
   const req = diff.req
   const work = req.kind === 'work'
   const busy = !!tab.repo?.running
-  const canPick = work && !!f && partialOk(f) && !req.untracked
+  // Without the white space it is not the file's own diff: no lines of it can be staged.
+  const ws = !!view.ws && !bare && !fixed
+  const canPick = work && !!f && partialOk(f) && !req.untracked && !ws
   const split = view.split && wide
   const sel = useMemo(() => new Set(diff.sel), [diff.sel])
 
@@ -104,6 +108,13 @@ export function DiffView({ tab, diff, wide, bare, fixed }: { tab: Tab; diff: Dif
           {req.label}
         </span>
       )}
+      {!fixed && !f?.binary && (
+        <span className="seg">
+          <button className={ws ? 'on' : ''} aria-pressed={ws} title="git diff -w" onClick={() => setView({ ws: !ws })}>
+            {t('diff.ws')}
+          </button>
+        </span>
+      )}
       {wide && (
         <span className="seg" role="group" aria-label={t('diff.view')}>
           <button className={split ? '' : 'on'} onClick={() => setView({ split: false })}>
@@ -141,12 +152,12 @@ export function DiffView({ tab, diff, wide, bare, fixed }: { tab: Tab; diff: Dif
   let body: ReactNode
   if (diff.error) body = <p className="derr">{diff.error}</p>
   else if (f === undefined) body = <p className="dim dpad">{t('common.loading')}</p>
-  else if (f === null) body = <p className="dim dpad">{t('common.noChanges')}</p>
+  else if (f === null) body = <p className="dim dpad">{t(ws ? 'diff.wsOnly' : 'common.noChanges')}</p>
   else body = renderBody()
 
   // File-level actions of an uncommitted file.
   const fileActs: ReactNode = (() => {
-    if (!work || !f) return null
+    if (!work || (!f && !(ws && f === null))) return null
     const p = req.path
     const n = diff.sel.length
     if (req.staged) {
@@ -194,6 +205,7 @@ export function DiffView({ tab, diff, wide, bare, fixed }: { tab: Tab; diff: Dif
 
   function renderBody() {
     const file = f as FileDiff
+    if (file.binary && imageType(path) && !fixed) return <ImageDiff key={`${tab.root}:${path}`} root={tab.root} req={req} file={file} />
     if (file.binary) return <p className="dim dpad">{t('diff.binary')}</p>
     const notes: string[] = []
     if (file.status === 'R') notes.push(t('diff.renamed', { more: file.similarity !== undefined ? ` · ${file.similarity}%` : '' }))
