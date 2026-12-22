@@ -108,7 +108,12 @@ export function DiffView({ tab, diff, wide, bare, fixed }: { tab: Tab; diff: Dif
           {req.label}
         </span>
       )}
-      {!fixed && !f?.binary && (
+      {!fixed && !wide && !f?.binary && (
+        <button className={ws ? 'ib wsb on' : 'ib wsb'} aria-pressed={ws} aria-label={t('diff.ws')} title={`${t('diff.ws')} · git diff -w`} onClick={() => setView({ ws: !ws })}>
+          ␣
+        </button>
+      )}
+      {!fixed && wide && !f?.binary && (
         <span className="seg">
           <button className={ws ? 'on' : ''} aria-pressed={ws} title="git diff -w" onClick={() => setView({ ws: !ws })}>
             {t('diff.ws')}
