@@ -132,12 +132,12 @@ async function newFilesOfStash(repo: string, hash: string): Promise<CommitDetail
 }
 
 /** One file's diff (M3). `git diff --no-index` exits 1 when files differ — that is success. */
-export async function readDiff(repo: string, req: DiffReq, quiet = false): Promise<Result<DiffResult>> {
+export async function readDiff(repo: string, req: DiffReq, quiet = false, ws = false): Promise<Result<DiffResult>> {
   if (req.kind === 'commit' && ![req.hash, req.at ?? req.hash].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
   if (req.kind === 'range' && ![req.base, req.tip].every((h) => /^[0-9a-f]{4,64}$/i.test(h))) return fail(t('err.badHash'))
   if (req.kind === 'against' && !isHash(req.hash)) return fail(t('err.badHash'))
   if (!req.path) return fail(t('err.noFile'))
-  const r = await runGit(repo, diffArgs(req), { maxBytes: DIFF_MAX_BYTES, raw: true, quiet })
+  const r = await runGit(repo, diffArgs(req, ws), { maxBytes: DIFF_MAX_BYTES, raw: true, quiet })
   const okCode = r.code === 0 || (req.kind === 'work' && req.untracked && r.code === 1)
   if (!okCode && !r.truncated) return fail(r.stderr)
   // Lines picked from it are written back: no byte may be lost.

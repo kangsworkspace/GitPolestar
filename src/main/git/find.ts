@@ -24,12 +24,12 @@ export async function findInRepo(root: string, query: string): Promise<FoundComm
     }
   }
   if (/^[0-9a-f]{4,40}$/i.test(text)) {
-    const r = await runGit(root, ['log', '-1', '--no-walk', fmt, `${text}^{commit}`, '--'], q)
+    const r = await runGit(root, ['-c', 'log.showSignature=false', 'log', '-1', '--no-walk', fmt, `${text}^{commit}`, '--'], q)
     if (r.code === 0) take(r.stdout)
   }
-  // --fixed-strings: the query is text, not a pattern. --all: every branch, tag and stash.
-  const r = await runGit(root, ['log', '--all', '-i', '--fixed-strings', `--grep=${text}`, `-n${MAX_COMMITS}`, fmt, '--'], q)
-  if (r.code === 0) take(r.stdout)
+  // --fixed-strings: the query is text, not a pattern. Every branch and tag; not the stash, whose inner commits (「index on …」) nobody wrote.
+  const by = (what: string) => runGit(root, ['-c', 'log.showSignature=false', 'log', '--exclude=refs/stash', '--all', '-i', '--fixed-strings', what, `-n${MAX_COMMITS}`, fmt, '--'], q)
+  for (const r of await Promise.all([by(`--grep=${text}`), by(`--author=${text}`)])) if (r.code === 0) take(r.stdout)
   return out.slice(0, MAX_COMMITS)
 }
 

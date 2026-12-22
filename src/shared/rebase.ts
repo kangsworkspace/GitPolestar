@@ -91,9 +91,10 @@ export function shQuote(p: string): string {
 
 /**
  * The todo git runs. `msgFile(n)` is the n-th reword message file (1-based): a real, shell-quoted
- * path in the main process, a placeholder in the preview.
+ * path in the main process, a placeholder in the preview. With `mark` (what git really runs) the amend happens only
+ * when HEAD moved since: after 「건너뛰기」 it would rename the commit before it.
  */
-export function buildTodo(items: TodoItem[], msgFile: (n: number) => string = msgPlaceholder): string {
+export function buildTodo(items: TodoItem[], msgFile: (n: number) => string = msgPlaceholder, /** Shell-quoted scratch file */ mark?: string): string {
   const out: string[] = []
   let n = 0
   // The amend of a reworded commit goes after its group (the squash / fixup lines melded into it).
@@ -113,8 +114,10 @@ export function buildTodo(items: TodoItem[], msgFile: (n: number) => string = ms
       continue
     }
     flush()
+    const guard = it.op === 'reword' && mark
+    if (guard) out.push(`exec git rev-parse -q --verify HEAD > ${mark} || :`)
     out.push(`pick ${it.hash} ${subj}`)
-    if (it.op === 'reword') pendingExec = `exec git commit --amend --only -q -F ${msgFile(++n)}`
+    if (it.op === 'reword') pendingExec = `exec ${guard ? `test "$(cat ${mark})" = "$(git rev-parse HEAD)" || ` : ''}git commit --amend --only -q -F ${msgFile(++n)}`
   }
   flush()
   return out.join('\n') + '\n'

@@ -148,6 +148,8 @@ export interface BranchRef {
   upstream?: string
   /** Remote name of the upstream (`%(upstream:remotename)`) */
   upstreamRemote?: string
+  /** Where git pushes it, when a setting says so (`%(push:remotename)`) */
+  pushRemote?: string
   track?: string
 }
 
@@ -240,7 +242,7 @@ export interface Settings {
   /** 숨기기 · 이것만 보기 (12-16), keyed by repository root. Missing = the whole graph */
   graphView?: Record<string, GraphView>
   /** Diff view: side by side or one column, inside the detail pane or over the graph (M3) */
-  diff?: { split: boolean; wide: boolean }
+  diff?: { split: boolean; wide: boolean; /** leave out changes of white space only */ ws?: boolean }
   /** Sidebar groups that are folded: local · remote · tag · stash · pr */
   collapsed?: string[]
   /** Stashes left out of the graph (their hashes), keyed by repository root */
@@ -297,6 +299,8 @@ export interface RepoState {
   running: string | null
   /** What it is, whatever the language of the label (WriteKind · 'publish') */
   kind?: string
+  /** The clock's own fetch runs (then `running` is null: a click may come before it) */
+  auto?: boolean
   /** Writes waiting behind it */
   waiting: number
   /** The running write passed 30 s: offer 「터미널에서 이어서」 */
@@ -366,7 +370,10 @@ export interface TailApi {
   /** Undo the last app action of this repository (M3). */
   undo(repo: string): Promise<WriteResult>
   /** One file's diff (M3). */
-  diff(repo: string, req: DiffReq, quiet?: boolean): Promise<Result<DiffResult>>
+  /** `ws`: changes of white space only are left out */
+  diff(repo: string, req: DiffReq, quiet?: boolean, ws?: boolean): Promise<Result<DiffResult>>
+  /** A changed picture, before and after */
+  images(repo: string, req: DiffReq): Promise<import('./images').ImagePair>
   /** What is stopped on conflicts (M4a), or null */
   conflict(repo: string): Promise<import('./conflict').ConflictState | null>
   /** The 3-way document of one conflicted file (M4a) */

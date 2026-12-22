@@ -56,10 +56,16 @@ export function stashWorkItems(tab: Tab): Entry[] {
   ]
 }
 
+const MANY = 1000
+
 /** Only these files: staged or not, new ones too. Files staged besides them stay staged. */
 export function stashFilesAction(tab: Tab, picked: StatusFile[]): WriteAction {
   const files = picked.filter(canStash)
   const paths = [...new Set(files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])))]
+  // git's own stash can't take thousands of names (its helpers get them on a command line). All of them = no names.
+  const had = new Set(paths)
+  const all = paths.length > MANY && (tab.status?.files ?? []).every((f) => f.kind === 'ignored' || had.has(f.path))
+  if (all) return { kind: 'stash-push', message: filesName(paths) }
   return { kind: 'stash-push', message: filesName([...new Set(files.map((f) => f.path))]), paths, ...(needsAside(tab.status, paths) ? { aside: true } : {}) }
 }
 

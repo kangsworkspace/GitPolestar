@@ -13,6 +13,8 @@ export interface FindItem {
   sub?: string
   /** Commits: full hash (a prefix of it matches too) */
   hash?: string
+  /** Commits: who wrote it (found by it too, after those whose message matches) */
+  by?: string
 }
 
 /** Group order in the list, and how many rows each may take. */
@@ -58,7 +60,7 @@ function itemScore(q: string, it: FindItem): number {
     const h = it.hash?.toLowerCase() ?? ''
     const qq = q.trim().toLowerCase()
     if (qq.length >= 4 && /^[0-9a-f]+$/.test(qq) && h.startsWith(qq)) return 90
-    return score(q, it.text)
+    return score(q, it.text) || (q.trim() && it.by ? score(q, it.by) / 10 : 0)
   }
   if (it.kind === 'file') {
     const name = it.text.slice(it.text.lastIndexOf('/') + 1)

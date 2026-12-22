@@ -2,20 +2,25 @@
 import { commandLines, type WriteAction } from '@shared/commands'
 import { formatCommand } from '@shared/gitParse'
 import { ruleBlock } from '@shared/rules'
-import type { Ref, RefList, RepoRules, WorkStatus, Worktree } from '@shared/types'
+import type { BranchRef, Ref, RefList, RepoRules, WorkStatus, Worktree } from '@shared/types'
 
 export interface RepoView {
   refs?: RefList
   status?: WorkStatus
 }
 
-/** Remote to push the current branch to: its upstream's remote, else origin, else the first one. */
+/** Remote to push the current branch to: remote.pushDefault · branch.pushRemote (a fork), its upstream's remote, else origin, else the first one. */
 export function pushRemote(v: RepoView, branch: string): string | undefined {
   const br = v.refs?.refs.find((r) => r.kind === 'local' && r.name === branch)
-  if (br?.upstreamRemote) return br.upstreamRemote
+  // 「.」 = it follows a branch of this repository: pushing there would say done and send nothing.
+  const to = br?.pushRemote ?? br?.upstreamRemote
+  if (to && to !== '.') return to
   const rs = v.refs?.remotes ?? []
   return rs.includes('origin') ? 'origin' : rs[0]
 }
+
+/** Follows a branch of some remote (not one here, not nothing) */
+export const followsRemote = (br: BranchRef | undefined): boolean => !!br?.upstream && br.upstreamRemote !== '.'
 
 export function pushAction(v: RepoView): WriteAction | null {
   const branch = v.refs?.head.branch
@@ -23,7 +28,7 @@ export function pushAction(v: RepoView): WriteAction | null {
   const remote = pushRemote(v, branch)
   if (!remote) return null
   const br = v.refs?.refs.find((r) => r.kind === 'local' && r.name === branch)
-  return { kind: 'push', remote, branch, setUpstream: !br?.upstream }
+  return { kind: 'push', remote, branch, setUpstream: !followsRemote(br) }
 }
 
 /**

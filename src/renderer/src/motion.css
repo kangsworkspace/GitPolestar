@@ -6,10 +6,10 @@
 .fx-slot { display: block; flex: none; width: calc(var(--icon) * 4.25); height: calc(var(--icon) * 3.1875); margin: calc(var(--sp-4) * -1) 0; }
 .fx-slot svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .fx-slot.xs { width: calc(var(--icon) * 2.2); height: calc(var(--icon) * 1.65); margin: calc(var(--sp-2) * -1) 0; }
-.fx g, .fx .h, .fx .c, .fx .r, .fx .tw, .fx .neb { transform-box: fill-box; transform-origin: center; }
+.fx g, .fx .h, .fx .c, .fx-merge .d, .fx .r, .fx .tw, .fx .neb { transform-box: fill-box; transform-origin: center; }
 
 /* still pose (reduce): the end of the story, or the moment that tells it */
-.fx .o, .fx-rebase .g, .fx-revert .s, .fx-commit .c, .fx-pr .c { opacity: 0; }
+.fx .o, .fx-rebase .g, .fx-revert .s, .fx-commit .c, .fx-pr .c, .fx-merge .d, .fx-merge .a, .fx-merge .b, .fx-pop .c, .fx-fetch .a, .fx-pull .a { opacity: 0; }
 .fx-revert .b { opacity: 0.3; }
 html[data-motion='on'] .fx-revert .b { opacity: 1; }
 
@@ -26,10 +26,12 @@ html[data-motion='on'] .fx-commit .c { animation: fx-ring 0.7s ease-out 0.4s bot
 html[data-motion='on'] .fx-branch .a { stroke-dasharray: 1; animation: fx-draw 0.7s cubic-bezier(0.25, 0.8, 0.3, 1) 0.1s both; }
 html[data-motion='on'] .fx-branch .b { animation: fx-split 0.75s cubic-bezier(0.25, 0.8, 0.3, 1) 0.1s both; }
 
-/* merge — 두 별이 합쳐져 한층 밝게 빛난다 */
-html[data-motion='on'] .fx-merge .a { animation: fx-merge-a 0.6s ease-in both; }
-html[data-motion='on'] .fx-merge .b { animation: fx-merge-b 0.6s ease-in both; }
+/* merge — 두 별이 서로를 돌며 합쳐져 한층 밝게 빛난다 (쌍성) */
+.fx-merge .a, .fx-merge .b { transform-box: view-box; transform-origin: calc(var(--bw) * 32) calc(var(--bw) * 24); }
+html[data-motion='on'] .fx-merge .a { animation: fx-binary 0.6s ease-in both; }
+html[data-motion='on'] .fx-merge .b { animation: fx-binary 0.6s ease-in both; }
 html[data-motion='on'] .fx-merge .c { animation: fx-born 0.5s cubic-bezier(0.3, 1.6, 0.6, 1) 0.5s both; }
+html[data-motion='on'] .fx-merge .d { animation: fx-ring 0.6s ease-out 0.5s both; }
 html[data-motion='on'] .fx-merge .h { animation: fx-flare 0.9s ease-out 0.5s both; }
 
 /* rebase — 별이 궤도를 옮겨 새 자리에 앉는다 */
@@ -44,10 +46,11 @@ html[data-motion='on'] .fx-cherry .b { animation: fx-carry 0.8s cubic-bezier(0.2
 html[data-motion='on'] .fx-cherry .a { stroke-dasharray: 1; animation: fx-draw 0.3s ease-out 0.75s both; }
 html[data-motion='on'] .fx-cherry .h { animation: fx-flare 0.5s ease-out 0.75s both; }
 
-/* revert — 별빛이 거꾸로 흘러 옅어진다 */
-html[data-motion='on'] .fx-revert .s { animation: fx-sweep 0.6s ease-in both; }
-html[data-motion='on'] .fx-revert .b { animation: fx-fade 0.6s ease-out 0.4s both; }
-html[data-motion='on'] .fx-revert .h { animation: fx-dim 0.6s ease-out 0.4s both; }
+/* revert — 별빛이 선을 따라 앞 별로 되돌아가고, 별은 자리만 남는다 */
+html[data-motion='on'] .fx-revert .s { animation: fx-sweep 0.7s cubic-bezier(0.5, 0, 0.4, 1) 0.1s both; }
+html[data-motion='on'] .fx-revert .a { animation: fx-twinkle-once 0.4s ease-out 0.65s both; }
+html[data-motion='on'] .fx-revert .b { animation: fx-fade 0.5s ease-out 0.15s both; }
+html[data-motion='on'] .fx-revert .h { animation: fx-dim 0.5s ease-out 0.15s both; }
 
 /* reset — 별들이 희미해지며 뒤로 물러난다 */
 html[data-motion='on'] .fx-reset .c { animation: fx-back-2 0.8s ease-in both; }
@@ -82,7 +85,8 @@ html[data-motion='on'] .fx-push .c { animation: fx-ring 0.45s ease-out 0.75s bot
 html[data-motion='on'] .fx-push .h { animation: fx-flare 0.45s ease-out 0.75s both; }
 html[data-motion='on'] .fx-push .d { stroke-dasharray: 1; animation: fx-draw 0.3s ease-out 0.8s both; }
 
-/* fetch · pull — 별똥별이 내려온다 */
+/* fetch · pull — 별똥별이 내려와, 닿은 그 자리에서 별이 된다 */
+.fx-fetch .a, .fx-pull .a { transform-origin: 0% 100%; }
 html[data-motion='on'] .fx-fetch .a, html[data-motion='on'] .fx-pull .a { animation: fx-meteor 0.7s ease-in both; }
 html[data-motion='on'] .fx-fetch .b { animation: fx-born 0.4s ease-out 0.65s both; }
 html[data-motion='on'] .fx-pull .b { animation: fx-born 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) 0.65s both; }
@@ -94,6 +98,8 @@ html[data-motion='on'] .fx-slot.loop .fx-fetch .b { animation: fx-wait 1.4s ease
 
 /* stash — 별을 성운 주머니에 넣는다 · pop — 성운에서 다시 나온다 */
 html[data-motion='on'] .fx-stash .b { animation: fx-sink 0.8s ease-in both; }
+html[data-motion='on'] .fx-stash .c { animation: fx-born 0.5s ease-out 0.65s both; }
+html[data-motion='on'] .fx-pop .c { animation: fx-fade 0.25s ease-out 0.15s both; }
 html[data-motion='on'] .fx-stash .neb, html[data-motion='on'] .fx-pop .neb { animation: fx-swell 0.6s ease-out 0.55s both; }
 html[data-motion='on'] .fx-pop .neb { animation-delay: 0s; }
 html[data-motion='on'] .fx-pop .b { animation: fx-rise 0.8s cubic-bezier(0.25, 0.8, 0.3, 1) 0.2s both; }
@@ -101,17 +107,21 @@ html[data-motion='on'] .fx-pop .h { animation: fx-flare 0.6s ease-out 0.7s both;
 .fx-stash .b { opacity: 0; }
 html[data-motion='on'] .fx-stash .b { opacity: 1; }
 
-/* tag — 이름 붙은 별이 한 번 크게 빛난다 */
+/* tag — 별이 한 번 크게 빛나고, 이름표가 걸린다 */
+html[data-motion='on'] .fx-tag .a, html[data-motion='on'] .fx-tag .d { stroke-dasharray: 1; animation: fx-draw 0.25s ease-out 0.3s both; }
+html[data-motion='on'] .fx-tag .d { animation-delay: 0.7s; }
+html[data-motion='on'] .fx-tag .c { transform-origin: 0% 100%; animation: fx-hang 0.35s ease-out 0.45s both; }
 html[data-motion='on'] .fx-tag .b { animation: fx-bigshine 0.9s ease-out both; }
 html[data-motion='on'] .fx-tag .h { animation: fx-flare-big 1s ease-out both; }
 
-/* 지우기 — 별이 조용히 사라진다 */
+/* 지우기 — 별이 잔별로 흩어져 사라진다 */
 html[data-motion='on'] .fx-delete .b { animation: fx-vanish 0.8s ease-in both; }
 html[data-motion='on'] .fx-delete .a { stroke-dasharray: 1; animation: fx-undraw 0.6s ease-in 0.2s both; }
 html[data-motion='on'] .fx-delete .d1 { animation: fx-dust-1 0.9s ease-out 0.2s both; }
 html[data-motion='on'] .fx-delete .d2 { animation: fx-dust-2 0.9s ease-out 0.2s both; }
 html[data-motion='on'] .fx-delete .d3 { animation: fx-dust-3 0.9s ease-out 0.2s both; }
-.fx-delete .b, .fx-delete .a, .fx-delete .d1, .fx-delete .d2, .fx-delete .d3 { opacity: 0.25; }
+.fx-delete .b, .fx-delete .a { opacity: 0.25; }
+.fx-delete .d1, .fx-delete .d2, .fx-delete .d3 { opacity: 0; }
 
 /* Undo — 북극성을 두고 하늘이 거꾸로 돌아 별자리가 전 모습으로 돌아온다 */
 .fx-undo .b { transform-box: view-box; transform-origin: calc(var(--bw) * 32) calc(var(--bw) * 25); }
@@ -165,40 +175,40 @@ html[data-motion='on'] .fxcue { animation: drop 0.16s ease-out, fx-leave 0.3s ea
 @keyframes fx-undraw { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; opacity: 0.2; } }
 @keyframes fx-born { 0% { transform: scale(0); opacity: 0; } 60% { transform: scale(1.3); opacity: 1; } 100% { transform: none; opacity: 1; } }
 @keyframes fx-flare { 0% { transform: scale(0.3); opacity: 0; } 40% { transform: scale(1.35); opacity: 1; } 100% { transform: none; opacity: 0.85; } }
-@keyframes fx-flare-big { 0% { transform: scale(0.5); opacity: 0.4; } 35% { transform: scale(1.9); opacity: 1; } 100% { transform: none; opacity: 0.8; } }
-@keyframes fx-ring { 0% { transform: scale(0.4); opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes fx-flare-big { 0% { transform: scale(0.5); opacity: 0.4; } 35% { transform: scale(1.45); opacity: 1; } 100% { transform: none; opacity: 0.8; } }
+@keyframes fx-ring { 0% { transform: scale(0.4); opacity: 0; } 12% { opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
 @keyframes fx-split { from { transform: translate(calc(var(--bw) * -26), calc(var(--bw) * 15)) scale(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes fx-merge-a { 0% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(calc(var(--bw) * 18)) scale(0.6); opacity: 0; } }
-@keyframes fx-merge-b { 0% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(calc(var(--bw) * -18)) scale(0.6); opacity: 0; } }
+@keyframes fx-binary { 0% { transform: none; opacity: 1; } 90% { opacity: 1; } 100% { transform: rotate(200deg) scale(0.15); opacity: 0; } }
 @keyframes fx-orbit { 0% { transform: translate(calc(var(--bw) * -24), calc(var(--bw) * 24)); } 45% { transform: translate(calc(var(--bw) * -21), calc(var(--bw) * 4)); } 100% { transform: none; } }
 @keyframes fx-orbit-line { 0% { opacity: 0; } 20% { opacity: 0.9; } 70% { opacity: 0.9; } 100% { opacity: 0; } }
 @keyframes fx-ghost { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fx-carry { 0% { transform: translate(calc(var(--bw) * -28), calc(var(--bw) * 6)); } 50% { transform: translate(calc(var(--bw) * -14), calc(var(--bw) * -8)) scale(1.25); } 100% { transform: none; } }
-@keyframes fx-sweep { 0% { transform: translateX(calc(var(--bw) * 6)); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translateX(calc(var(--bw) * -30)); opacity: 0; } }
+@keyframes fx-sweep { 0% { transform: scale(0.5); opacity: 0; } 25% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(calc(var(--bw) * -20), calc(var(--bw) * 12)) scale(0.5); opacity: 0; } }
 @keyframes fx-fade { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fx-dim { from { opacity: 1; } to { opacity: 0.15; } }
 @keyframes fx-back-1 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -9), calc(var(--bw) * 4)) scale(0.7); opacity: 0.15; } }
 @keyframes fx-back-2 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -20), calc(var(--bw) * 9)) scale(0.6); opacity: 0.1; } }
 @keyframes fx-climb { 0% { offset-distance: 0%; transform: scale(0.8); } 50% { transform: scale(1.2) rotate(45deg); } 100% { offset-distance: 100%; transform: rotate(90deg); } }
-@keyframes fx-climb-trail { 0% { stroke-dashoffset: 1; opacity: 0.7; } 78% { stroke-dashoffset: 0; opacity: 0.6; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-@keyframes fx-meteor { 0% { transform: translate(calc(var(--bw) * 10), calc(var(--bw) * -10)); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--bw) * -1), calc(var(--bw) * 4)); opacity: 0; } }
+@keyframes fx-climb-trail { 0% { stroke-dashoffset: 1; opacity: 0; } 8% { opacity: 0.7; } 78% { stroke-dashoffset: 0; opacity: 0.6; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes fx-meteor { 0% { transform: translate(calc(var(--bw) * 16), calc(var(--bw) * -16)) scale(0.6); opacity: 0; } 25% { opacity: 1; } 88% { transform: none; opacity: 1; } 100% { transform: scale(0.3); opacity: 0; } }
 @keyframes fx-wait { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
-@keyframes fx-sink { 0% { transform: none; opacity: 1; } 100% { transform: translateY(calc(var(--bw) * 24)) scale(0.3); opacity: 0; } }
-@keyframes fx-rise { 0% { transform: translateY(calc(var(--bw) * 24)) scale(0.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes fx-sink { 0% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(calc(var(--bw) * 24)) scale(0.3); opacity: 0; } }
+@keyframes fx-rise { 0% { transform: translateY(calc(var(--bw) * 24)) scale(0.3); opacity: 0; } 20% { opacity: 1; } 100% { transform: none; opacity: 1; } }
 @keyframes fx-swell { 0% { transform: none; } 45% { transform: scale(1.14); } 100% { transform: none; } }
+@keyframes fx-hang { 0% { transform: scale(0.5); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: none; opacity: 1; } }
 @keyframes fx-bigshine { 0% { transform: none; } 30% { transform: scale(1.4) rotate(15deg); } 100% { transform: none; } }
 @keyframes fx-vanish { from { transform: none; opacity: 1; } to { transform: scale(0.4); opacity: 0.25; } }
-@keyframes fx-dust-1 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -8), calc(var(--bw) * -9)); opacity: 0.25; } }
-@keyframes fx-dust-2 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * 10), calc(var(--bw) * -5)); opacity: 0.25; } }
-@keyframes fx-dust-3 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * 3), calc(var(--bw) * 10)); opacity: 0.25; } }
+@keyframes fx-dust-1 { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--bw) * -8), calc(var(--bw) * -9)); opacity: 0; } }
+@keyframes fx-dust-2 { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--bw) * 10), calc(var(--bw) * -5)); opacity: 0; } }
+@keyframes fx-dust-3 { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--bw) * 3), calc(var(--bw) * 10)); opacity: 0; } }
 @keyframes fx-sky-back { from { transform: rotate(100deg); } to { transform: none; } }
 @keyframes fx-sky-trail { 0% { stroke-dashoffset: 0; opacity: 0.75; } 90% { opacity: 0.6; } 100% { stroke-dashoffset: 1; opacity: 0; } }
 @keyframes fx-pole-back { from { transform: rotate(90deg); } to { transform: none; } }
 @keyframes fx-pull-a { from { transform: translateX(calc(var(--bw) * -8)); } to { transform: none; } }
 @keyframes fx-pull-b { from { transform: translateX(calc(var(--bw) * 8)); } to { transform: none; } }
 @keyframes fx-breathe { 0%, 100% { opacity: 0.8; } 50% { opacity: 0.35; } }
-@keyframes fx-crash-a { from { transform: translate(calc(var(--bw) * -16), calc(var(--bw) * -7)); } to { transform: none; } }
-@keyframes fx-crash-b { from { transform: translate(calc(var(--bw) * 16), calc(var(--bw) * -7)); } to { transform: none; } }
+@keyframes fx-crash-a { from { transform: translate(calc(var(--bw) * -10), calc(var(--bw) * -5)); } to { transform: none; } }
+@keyframes fx-crash-b { from { transform: translate(calc(var(--bw) * 10), calc(var(--bw) * -5)); } to { transform: none; } }
 @keyframes fx-spark-1 { from { transform: translate(calc(var(--bw) * 3), calc(var(--bw) * -5)); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fx-spark-2 { from { transform: translate(calc(var(--bw) * -3), calc(var(--bw) * -5)); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fx-spark-3 { from { transform: translateY(calc(var(--bw) * 5)); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -281,6 +291,9 @@ html[data-motion='on'] .dleave { animation: wide-out 0.17s ease-in both; }
 html[data-motion='on'] .body[data-ease] { transition: grid-template-columns 0.22s cubic-bezier(0.25, 0.8, 0.3, 1); }
 html[data-motion='on'] .body[data-ease] > .sb { overflow: hidden; }
 html[data-motion='on'] .body[data-ease] > .sb > * { animation: soon-in 0.22s ease-out; }
+
+/* 강제 올리기로 사라질 커밋 (0.1.13): stars about to go out */
+html[data-motion='on'] .lost i { animation: fx-wait 2.4s ease-in-out infinite; }
 
 /* 새로고침 (12-16): the icon turns once. */
 html[data-motion='on'] .ic.turn { animation: one-turn 0.6s cubic-bezier(0.4, 0, 0.2, 1); }

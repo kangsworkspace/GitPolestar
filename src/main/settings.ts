@@ -39,7 +39,8 @@ export async function saveSettings(patch: Partial<Settings>): Promise<Settings> 
     layout: { ...cur.layout, ...(patch.layout ?? {}) }
   }
   const snapshot = JSON.stringify(cache, null, 2)
-  writing = writing.then(async () => {
+  // One that failed (a full disk) must not take the next ones with it.
+  writing = writing.catch(() => undefined).then(async () => {
     const f = file()
     await mkdir(dirname(f), { recursive: true })
     const tmp = f + '.tmp'

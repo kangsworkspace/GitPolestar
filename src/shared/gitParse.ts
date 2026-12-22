@@ -89,6 +89,8 @@ export function showArgs(hash: string): string[] {
   return [
     '-c',
     'log.showSignature=false',
+    '-c',
+    'log.showRoot=true',
     'show',
     '--no-color',
     '-z',
@@ -109,6 +111,7 @@ export const REF_FORMAT = [
   '%(upstream:short)',
   '%(upstream:track)',
   '%(upstream:remotename)',
+  '%(push:remotename)',
   '%(symref)'
 ].join('%1f')
 
@@ -289,7 +292,7 @@ export function parseRefs(stdout: string, headLine: string, headHash: string): R
   const defaults: Record<string, string> = {}
   for (const line of stdout.split('\n')) {
     if (!line) continue
-    const [full, obj, peeled, upstream, track, upRemote, symref] = line.split(FS)
+    const [full, obj, peeled, upstream, track, upRemote, pushRemote, symref] = line.split(FS)
     const { name, kind } = shortRefName(full)
     if (kind === 'remote' && name.endsWith('/HEAD')) {
       // origin/HEAD → refs/remotes/origin/develop
@@ -305,6 +308,7 @@ export function parseRefs(stdout: string, headLine: string, headHash: string): R
       target: peeled || obj,
       upstream: upstream || undefined,
       upstreamRemote: upRemote || undefined,
+      ...(pushRemote && pushRemote !== upRemote ? { pushRemote } : {}),
       track: track || undefined
     })
   }
@@ -335,7 +339,9 @@ export function isUnbornError(stderr: string): boolean {
 
 /** Render a git argv for display, quoting only where a shell would need it. */
 export function formatCommand(args: string[], tool: 'git' | 'gh' | 'brew' = 'git'): string {
-  return [tool, ...args.map(quoteArg)].join(' ')
+  // Hundreds of files picked: nobody reads them all, and drawing them takes time.
+  const shown = args.length > 60 ? [...args.slice(0, 40).map(quoteArg), `… +${args.length - 40}`] : args.map(quoteArg)
+  return [tool, ...shown].join(' ')
 }
 
 function quoteArg(a: string): string {
@@ -353,22 +359,24 @@ export const DIFF_MAX_BYTES = 4 * 1024 * 1024
 const DIFF_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '-U3']
 
 /** git argv for one file's diff (plan: `git diff <a> <b> -- <file>`). */
-export function diffArgs(req: DiffReq): string[] {
+export function diffArgs(req: DiffReq, ws = false): string[] {
+  const flags = ws ? [...DIFF_FLAGS, '-w'] : DIFF_FLAGS
   const c = ['-c', 'core.quotePath=false', '-c', 'diff.noprefix=false']
   if (req.kind === 'commit') {
+    c.push('-c', 'log.showSignature=false', '-c', 'log.showRoot=true')
     // `show` handles the root commit and merges (first parent) with one form.
-    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...DIFF_FLAGS, req.at ?? req.hash, '--', ...(req.from ? [req.from] : []), req.path]
+    return [...c, 'show', '--format=', '--diff-merges=first-parent', '-M', ...flags, req.at ?? req.hash, '--', ...(req.from ? [req.from] : []), req.path]
   }
-  if (req.kind === 'range') return [...c, 'diff', '-M', ...DIFF_FLAGS, `${req.base}...${req.tip}`, '--', req.path]
-  if (req.kind === 'against') return [...c, 'diff', '-M', ...DIFF_FLAGS, req.hash, '--', ...(req.from ? [req.from] : []), req.path]
-  if (req.untracked) return [...c, 'diff', '--no-index', ...DIFF_FLAGS, '--', '/dev/null', req.path]
-  if (req.staged) return [...c, 'diff', '--cached', '-M', ...DIFF_FLAGS, '--', ...(req.from ? [req.from] : []), req.path]
-  return [...c, 'diff', ...DIFF_FLAGS, '--', req.path]
+  if (req.kind === 'range') return [...c, 'diff', '-M', ...flags, `${req.base}...${req.tip}`, '--', req.path]
+  if (req.kind === 'against') return [...c, 'diff', '-M', ...flags, req.hash, '--', ...(req.from ? [req.from] : []), req.path]
+  if (req.untracked) return [...c, 'diff', '--no-index', ...flags, '--', '/dev/null', req.path]
+  if (req.staged) return [...c, 'diff', '--cached', '-M', ...flags, '--', ...(req.from ? [req.from] : []), req.path]
+  return [...c, 'diff', ...flags, '--', req.path]
 }
 
 /** + / − per file of a commit (first parent), to show next to the file list. */
 export function numstatArgs(hash: string): string[] {
-  return ['-c', 'log.showSignature=false', 'show', '--format=', '--diff-merges=first-parent', '--numstat', '-z', hash, '--']
+  return ['-c', 'log.showSignature=false', '-c', 'log.showRoot=true', 'show', '--format=', '--diff-merges=first-parent', '--numstat', '-z', hash, '--']
 }
 
 /** Parse `--numstat -z`: 「a\td\tpath\0」 or, for renames, 「a\td\t\0from\0to\0」. Binary: 「-\t-\t」. */
@@ -400,7 +408,7 @@ export function compareArgs(hash: string, how: '--name-status' | '--numstat'): s
 /** 「파일 기록」: the commits that changed one file, through its renames, newest first. */
 export function fileLogArgs(path: string, limit: number, rev?: string): string[] {
   return [
-    '-c', 'log.showSignature=false', '-c', 'core.quotePath=false',
+    '-c', 'log.showSignature=false', '-c', 'log.showRoot=true', '-c', 'core.quotePath=false',
     'log', '--follow', '-M', '--name-status', '-z', '--no-color', `-n${limit}`,
     `--format=${['%x1e%H', '%an', '%ae', '%at', '%s', ''].join('%x1f')}`,
     ...(rev ? [rev] : []), '--', path
