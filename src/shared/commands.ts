@@ -13,10 +13,11 @@ export type ResetMode = 'soft' | 'mixed' | 'hard' | 'keep'
 export type WriteAction =
   | { kind: 'fetch' }
   | { kind: 'pull'; mode: PullMode }
-  | { kind: 'push'; remote: string; branch: string; setUpstream: boolean }
-  | { kind: 'push-force'; remote: string; branch: string }
-  | { kind: 'push-delete'; remote: string; branch: string }
-  | { kind: 'branch-create'; name: string; start?: string }
+  /** `exact` (here · force · delete · create · merge · rebase): a tag has the branch's name too, so git is told refs/heads/… (main/git/names.ts) */
+  | { kind: 'push'; remote: string; branch: string; setUpstream: boolean; exact?: boolean }
+  | { kind: 'push-force'; remote: string; branch: string; exact?: boolean }
+  | { kind: 'push-delete'; remote: string; branch: string; exact?: boolean }
+  | { kind: 'branch-create'; name: string; start?: string; exact?: boolean }
   | { kind: 'switch'; name: string }
   | { kind: 'switch-track'; remoteRef: string; name: string }
   | { kind: 'switch-detach'; hash: string }
@@ -29,7 +30,7 @@ export type WriteAction =
    */
   | { kind: 'stash-push'; message: string; paths?: string[]; staged?: boolean; tracked?: boolean; aside?: boolean }
   /** `hash` = which stash is meant: stash@{n} moves when a terminal stashes in between (main/git/stash.ts) */
-  | { kind: 'stash-pop'; ref?: string; hash?: string }
+  | { kind: 'stash-pop'; ref?: string; hash?: string; /** What was staged is staged again (Undo of a stash) */ index?: boolean }
   | { kind: 'stash-apply'; ref: string; hash?: string }
   | { kind: 'stash-drop'; ref: string; hash?: string; what?: string }
   | { kind: 'stash-branch'; name: string; ref: string; hash?: string }
@@ -52,8 +53,8 @@ export type WriteAction =
   | { kind: 'branch-restore'; name: string; hash: string }
   | { kind: 'stash-store'; hash: string; message: string }
   // M4a — operations that can stop on conflicts, and resolving them
-  | { kind: 'merge'; name: string; into?: string }
-  | { kind: 'rebase'; onto: string; branch?: string }
+  | { kind: 'merge'; name: string; into?: string; exact?: boolean }
+  | { kind: 'rebase'; onto: string; branch?: string; exact?: boolean }
   | { kind: 'seq'; op: SeqOp; step: 'continue' | 'skip' | 'abort'; message?: string; what?: string }
   /** stash pop / apply left conflicts: back to HEAD, the stash stays in the list */
   /** `keep`: what was staged before the pop (a tree on that HEAD) — it comes back; plain `--merge` would drop it */
@@ -141,7 +142,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needRef(a.remote, t('cmd.what.remote'))
       needRef(a.branch, t('cmd.what.branch'))
       return {
-        args: ['push', ...(a.setUpstream ? ['-u'] : []), '--progress', a.remote, a.branch],
+        args: ['push', ...(a.setUpstream ? ['-u'] : []), '--progress', a.remote, headOf(a, a.branch)],
         label: `${t('cmd.op.push')} · ${a.remote}/${a.branch}`,
         remote: true,
         rule: 'push'
@@ -152,7 +153,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       // Plan: --force-with-lease only, never --force. The lease is what was fetched last, and the app fetches by itself:
       // --force-if-includes (git 2.30) also asks that this branch has once had what is on the remote.
       return {
-        args: ['push', '--force-with-lease', '--force-if-includes', '--progress', a.remote, a.branch],
+        args: ['push', '--force-with-lease', '--force-if-includes', '--progress', a.remote, headOf(a, a.branch)],
         label: t('cmd.pushForce.label', { remote: a.remote, branch: a.branch }),
         remote: true,
         rule: 'forcePush',
@@ -162,7 +163,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needRef(a.remote, t('cmd.what.remote'))
       needRef(a.branch, t('cmd.what.branch'))
       return {
-        args: ['push', '--progress', a.remote, '--delete', a.branch],
+        args: ['push', '--progress', a.remote, '--delete', headOf(a, a.branch)],
         label: t('cmd.pushDelete.label', { remote: a.remote, branch: a.branch }),
         remote: true,
         rule: 'push',
@@ -171,7 +172,9 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'branch-create':
       needBranch(a.name)
       if (a.start !== undefined) needRev(a.start)
-      return { args: ['switch', '-c', a.name, ...(a.start ? [a.start] : [])], label: t('cmd.branchCreate.label', { name: a.name }), remote: false }
+      // From a remote branch git would follow it (「origin/develop」), and Pull would bring that one in. Its first Push
+      // makes its own — unless it is that very branch.
+      return { args: ['switch', '-c', a.name, ...(a.start?.includes('/') && !a.start.endsWith(`/${a.name}`) ? ['--no-track'] : []), ...(a.start ? [headOf(a, a.start)] : [])], label: t('cmd.branchCreate.label', { name: a.name }), remote: false }
     case 'switch':
       needBranch(a.name)
       return { args: ['switch', a.name], label: t('cmd.switch.label', { name: a.name }), remote: false }
@@ -210,7 +213,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     }
     case 'stash-pop':
       if (a.ref !== undefined) needStash(a.ref)
-      return { args: ['stash', 'pop', ...(a.ref ? [a.ref] : [])], label: `${t('cmd.op.pop')}${a.ref ? ` · ${a.ref}` : ''}`, remote: false }
+      return { args: ['stash', 'pop', ...(a.index ? ['--index'] : []), ...(a.ref ? [a.ref] : [])], label: `${t('cmd.op.pop')}${a.ref ? ` · ${a.ref}` : ''}`, remote: false }
     case 'stash-apply':
       needStash(a.ref)
       return { args: ['stash', 'apply', a.ref], label: `${t('cmd.op.apply')} · ${a.ref}`, remote: false }
@@ -337,7 +340,8 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'merge':
       needRef(a.name, t('cmd.what.branch'))
       return {
-        args: ['merge', '--no-edit', a.name],
+        // With refs/heads/… git would write that into the message.
+        args: ['merge', '--no-edit', ...(a.exact ? ['-m', `Merge branch '${a.name}'${a.into && !/^ma(in|ster)$/.test(a.into) ? ` into ${a.into}` : ''}`] : []), headOf(a, a.name)],
         label: `${t('cmd.op.merge')} · ${a.name}${a.into ? ` → ${a.into}` : ''}`,
         remote: false,
         danger: `${a.name} → ${a.into ?? 'HEAD'}`
@@ -345,7 +349,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'rebase':
       needRev(a.onto)
       return {
-        args: ['rebase', a.onto],
+        args: ['rebase', headOf(a, a.onto)],
         label: `${t('cmd.op.rebase')} · ${a.branch ?? 'HEAD'} → ${a.onto.length === 40 ? a.onto.slice(0, 7) : a.onto}`,
         remote: false,
         danger: t('cmd.danger.hashes')
@@ -386,6 +390,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needPaths([a.path])
       return {
         args: ['checkout', a.flag, '--', literal(a.path)],
+        more: [['add', '--', literal(a.path)]],
         label: t('cmd.takeSide.label', { who: a.who, path: a.path }),
         remote: false,
         danger: t('cmd.takeSide.danger')
@@ -478,6 +483,8 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       }
   }
 }
+
+const headOf = (a: { exact?: boolean }, name: string): string => (a.exact ? `refs/heads/${name}` : name)
 
 function needHash(v: string): void {
   if (!/^[0-9a-f]{7,64}$/i.test(v)) throw new Error(t('err.badHash'))

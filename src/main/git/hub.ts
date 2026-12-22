@@ -14,8 +14,9 @@ import { Queues } from './queue'
 import { newCommandId, report, runGit } from './runGit'
 import { RepoWatcher, type WatchOptions } from './watch'
 import { isNeutral, readAfter, readBefore, readHead, stillValid, undoFor, undoView, type HeadState, type UndoSlot } from './undo'
+import { exactName } from './names'
 import { hasOwnContent, isStashSteps, locate, readStashes, runStashSteps, stagedTree } from './stash'
-import { messageFile, readConflictState, readMergeDoc, writeWorkFile } from './conflict'
+import { continueConfig, messageFile, readConflictState, readMergeDoc, takeSide, writeWorkFile } from './conflict'
 import { addIgnore } from './ignore'
 import { buildTodo, rewords, shQuote } from '../../shared/rebase'
 import type { ConflictState, MergeDoc } from '../../shared/conflict'
@@ -53,6 +54,10 @@ interface Session {
   progress?: Progress
   progressAt: number
   autoFetchError?: string
+  /** … because the network was away: that passes by itself, so the clock goes on */
+  offline?: boolean
+  /** Its tab is closed; a write is still being finished */
+  left?: boolean
   /** Undo slot: the last app action that changed something (M3) */
   undo: UndoSlot | null
   /** How `undo` was made, to say it again in another language */
@@ -114,6 +119,7 @@ export class Hub {
   /** Start watching .git for a repository shown in a tab. */
   async open(root: string): Promise<void> {
     const s = this.session(root)
+    s.left = false
     if (s.watcher) return
     const r = await runGit(root, ['rev-parse', '--git-dir', '--git-common-dir'], { quiet: true })
     if (r.code !== 0) return
@@ -128,14 +134,37 @@ export class Hub {
     const s = this.sessions.get(root)
     this.log.close(root)
     if (!s) return
-    s.abort?.abort()
-    await s.watcher?.close()
-    this.sessions.delete(root)
+    // First: the tab may be opened again while this waits.
+    const w = s.watcher
+    s.watcher = undefined
+    s.left = true
+    await w?.close()
+    // Half a commit · rebase is worse than one more second of work nobody sees.
+    if (this.keeps(root)) await this.queues.get(root).idle()
+    else if (s.left) s.abort?.abort()
+    if (s.left) this.sessions.delete(root)
+  }
+
+  /** Is a write under way here that should not be cut off? (A fetch can be: nothing is lost.) */
+  private keeps(root: string): boolean {
+    const q = this.queues.get(root)
+    return q.busy && q.state.kind !== 'fetch'
+  }
+
+  writing(): boolean {
+    return [...this.sessions.keys()].some((r) => this.keeps(r))
+  }
+
+  /** Before quitting: let what is being written finish, for at most `ms`. */
+  async settle(ms: number): Promise<void> {
+    const all = Promise.all([...this.sessions.keys()].filter((r) => this.keeps(r)).map((r) => this.queues.get(r).idle()))
+    await Promise.race([all, new Promise((r) => setTimeout(r, ms))])
   }
 
   async closeAll(): Promise<void> {
     if (this.fetchTimer) clearInterval(this.fetchTimer)
     this.fetchTimer = null
+    for (const s of this.sessions.values()) s.abort?.abort()
     await Promise.all([...this.sessions.keys()].map((r) => this.close(r)))
     this.log.closeAll()
   }
@@ -313,7 +342,8 @@ export class Hub {
       // Its hooks need the terminal's PATH (opened from Finder: read at start).
       await shellPathReady()
       const s = this.session(root)
-      const there = await locate(root, action)
+      const at = await locate(root, action)
+      const there = at && (await exactName(root, at))
       if (!there) {
         const msg = t('err.stashGone')
         return { ok: false, args: spec.args, code: null, ms: 0, stdout: '', stderr: '', failure: { kind: 'other', title: msg } }
@@ -385,7 +415,10 @@ export class Hub {
         } else if (action.kind === 'seq' && action.step === 'continue' && action.message !== undefined && action.message.trim()) {
           // An edited message: git reads it from here (the editor is skipped with GIT_EDITOR=true).
           const f = await messageFile(root, action.op)
-          if (f) await writeFile(f, action.message.endsWith('\n') ? action.message : action.message + '\n')
+          if (f) {
+            await writeFile(f, action.message.endsWith('\n') ? action.message : action.message + '\n')
+            args = [...continueConfig(action.message), ...args]
+          }
         }
         const exec = (argv: string[]) => runGit(root, argv, {
           write: true,
@@ -412,7 +445,7 @@ export class Hub {
             : undefined
         })
         if (action.kind === 'stash-file') dir = await mkdtemp(join(tmpdir(), 'tail-msg-'))
-        const r = isStashSteps(action) ? await runStashSteps(root, action, exec, dir ?? '') : await exec(args)
+        const r = isStashSteps(action) ? await runStashSteps(root, action, exec, dir ?? '') : action.kind === 'checkout-side' ? await takeSide(root, action, exec) : await exec(args)
         // The file left the index; now the line that keeps it out.
         if (action.kind === 'untrack' && r.code === 0) await addIgnore(root, action.pattern).catch((e: Error) => Object.assign(r, { code: 1, stderr: t('merge.err.write', { why: e.message }) }))
         const ok = r.code === 0
@@ -425,7 +458,10 @@ export class Hub {
           const n = /No local changes to save|nothing to commit/i.exec(r.stdout + r.stderr)
           if (n) res.notice = n[0]
         }
-        if (opt.auto) s.autoFetchError = ok ? undefined : res.failure?.title
+        if (opt.auto) {
+          s.autoFetchError = ok ? undefined : res.failure?.title
+          s.offline = !ok && res.failure?.kind === 'network'
+        }
         else if (action.kind === 'fetch' && ok) s.autoFetchError = undefined
         // A fetch / pull by hand restarts this repository's auto-fetch clock (the clock sets its own).
         if ((action.kind === 'fetch' || action.kind === 'pull') && !opt.auto) s.lastFetch = Date.now()
@@ -531,7 +567,7 @@ export class Hub {
    * Plan: fetch every N minutes (0 = off). The app default comes from here; a repository can set its
    * own (설정 › 저장소 › 자동 fetch: 끔 · 5 · 15 · 30분, M4b). A clock looks once a minute; a
    * repository is fetched when its own interval has passed since its last fetch (or since it opened).
-   * Skips busy repositories and ones whose last auto fetch failed.
+   * Skips busy repositories and ones whose last auto fetch failed for a reason that stays (a login, no such remote).
    */
   setAutoFetch(minutes: number, roots: () => string[]): void {
     this.fetchDefault = Math.max(0, minutes || 0)
@@ -546,7 +582,7 @@ export class Hub {
     const due: string[] = []
     for (const root of this.fetchRoots()) {
       const s = this.session(root)
-      if (this.queues.get(root).busy || s.autoFetchError) continue
+      if (this.queues.get(root).busy || (s.autoFetchError && !s.offline)) continue
       const m = fetchMinutes(await this.rules(root), this.fetchDefault)
       if (!fetchDue(s.lastFetch, m, now)) continue
       if (!(await this.hasRemote(root))) continue

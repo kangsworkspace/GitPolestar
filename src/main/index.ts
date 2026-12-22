@@ -159,6 +159,11 @@ function send(action: MenuAction): void {
   win?.webContents.send('menu', action)
 }
 
+/** From the menu bar, which stays when the window is closed: open one, then do it. */
+function summon(action: MenuAction): void {
+  if (win) send(action)
+  else void showWindow().then(() => send(action))
+}
 
 async function createWindow(): Promise<void> {
   const s = await loadSettings()
@@ -230,7 +235,7 @@ function setAppIcon(): void {
 async function buildMenu(): Promise<void> {
   const s: Settings = await loadSettings()
   const recent: MenuItemConstructorOptions[] = s.recent.length
-    ? s.recent.map((p) => ({ label: shortHome(p), click: () => send({ type: 'open-path', path: p }) }))
+    ? s.recent.map((p) => ({ label: shortHome(p), click: () => summon({ type: 'open-path', path: p }) }))
     : [{ label: t('menu.recent.none'), enabled: false }]
   const template: MenuItemConstructorOptions[] = [
     {
@@ -238,7 +243,7 @@ async function buildMenu(): Promise<void> {
       submenu: [
         { role: 'about', label: t('menu.about', { app: APP_NAME }) },
         { type: 'separator' },
-        { label: t('menu.settings'), accelerator: 'CmdOrCtrl+,', click: () => send({ type: 'settings' }) },
+        { label: t('menu.settings'), accelerator: 'CmdOrCtrl+,', click: () => summon({ type: 'settings' }) },
         { type: 'separator' },
         { role: 'services', label: t('menu.services') },
         { type: 'separator' },
@@ -252,12 +257,12 @@ async function buildMenu(): Promise<void> {
     {
       label: t('menu.file'),
       submenu: [
-        { label: t('menu.newTab'), accelerator: 'CmdOrCtrl+T', click: () => send({ type: 'new-tab' }) },
-        { label: t('menu.openRepo'), accelerator: 'CmdOrCtrl+O', click: () => send({ type: 'open' }) },
+        { label: t('menu.newTab'), accelerator: 'CmdOrCtrl+T', click: () => summon({ type: 'new-tab' }) },
+        { label: t('menu.openRepo'), accelerator: 'CmdOrCtrl+O', click: () => summon({ type: 'open' }) },
         { label: t('menu.recent'), submenu: recent },
         { type: 'separator' },
         { label: t('menu.closeTab'), accelerator: 'CmdOrCtrl+W', click: () => send({ type: 'close-tab' }) },
-        { label: t('menu.reopenTab'), accelerator: 'Shift+CmdOrCtrl+T', click: () => send({ type: 'reopen-tab' }) }
+        { label: t('menu.reopenTab'), accelerator: 'Shift+CmdOrCtrl+T', click: () => summon({ type: 'reopen-tab' }) }
       ]
     },
     {
@@ -595,7 +600,18 @@ app.whenReady().then(async () => {
   })
 })
 
-app.on('before-quit', () => {
+/** A write under way is finished first (a commit · rebase cut in half leaves a locked repository); a hanging one is not waited for. */
+const QUIT_WAIT = 10_000
+let settled = false
+app.on('before-quit', (e) => {
+  if (!settled && hub.writing()) {
+    e.preventDefault()
+    void hub.settle(QUIT_WAIT).then(() => {
+      settled = true
+      app.quit()
+    })
+    return
+  }
   updates.stop()
   tray.destroy()
   void hub.closeAll()

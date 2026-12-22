@@ -212,7 +212,7 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
         entry: {
           label: t('cmd.op.stash'),
           text: t('cmd.op.pop'),
-          steps: [{ kind: 'stash-pop', ref: 'stash@{0}' }],
+          steps: [{ kind: 'stash-pop', ref: 'stash@{0}', index: true }],
           checks: [{ ref: 'refs/stash', want: after.stash }]
         }
       }

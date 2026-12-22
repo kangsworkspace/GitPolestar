@@ -335,7 +335,9 @@ export function isUnbornError(stderr: string): boolean {
 
 /** Render a git argv for display, quoting only where a shell would need it. */
 export function formatCommand(args: string[], tool: 'git' | 'gh' | 'brew' = 'git'): string {
-  return [tool, ...args.map(quoteArg)].join(' ')
+  // Hundreds of files picked: nobody reads them all, and drawing them takes time.
+  const shown = args.length > 60 ? [...args.slice(0, 40).map(quoteArg), `… +${args.length - 40}`] : args.map(quoteArg)
+  return [tool, ...shown].join(' ')
 }
 
 function quoteArg(a: string): string {

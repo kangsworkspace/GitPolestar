@@ -746,6 +746,7 @@ export const useStore = create<State>((set, get) => {
       get().setHint(null)
       // Where the rows are now: by the time git is done the list may already be drawn without them.
       const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : action.kind === 'stash-drop' && action.hash ? dustRows([action.hash]) : []
+      const sent = t0?.draft
       const r = await api().write(root, action)
       if (!r.ok) {
         // The file had something to lose that `git status` here did not show: ask again, saying so.
@@ -764,7 +765,8 @@ export const useStore = create<State>((set, get) => {
       if (rows.length) patchTab(root, null, (s) => ({ dust: addDust(s.dust, rows, Date.now()) }))
       // What came out of a stash is uncommitted work: show it.
       if (/^stash-(pop|apply|branch|file)$/.test(action.kind)) void get().select(root, WIP)
-      if (action.kind === 'commit') patchTab(root, null, { draft: { summary: '', body: '', amend: false } })
+      // Written while a slow hook ran: that is the next commit's message.
+      if (action.kind === 'commit') patchTab(root, null, (t) => ({ draft: t.draft === sent ? { summary: '', body: '', amend: false } : { ...t.draft, amend: false } }))
       for (const next of opt.then ?? []) {
         if (!(await get().run(root, next, { confirmed: true }))) return false
       }

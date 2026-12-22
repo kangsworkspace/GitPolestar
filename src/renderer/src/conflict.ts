@@ -210,7 +210,7 @@ export function takeWhole(root: string, path: string, side: 'mine' | 'incoming')
   const c = useConflict.getState().repos[root]?.c
   if (!c) return
   const who = side === 'mine' ? t('merge.who.mine', { name: c.mine.name }) : t('merge.who.incoming', { name: c.incoming.name })
-  void run(root, { kind: 'checkout-side', path, flag: checkoutFlag(side, c), who }, [{ kind: 'stage', paths: [path] }]).then((ok) => {
+  void run(root, { kind: 'checkout-side', path, flag: checkoutFlag(side, c), who }).then((ok) => {
     if (ok) void main().refreshStatus(root)
   })
 }

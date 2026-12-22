@@ -1,4 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { redact } from '../../shared/redact'
 import type { CommandRecord } from '../../shared/types'
 
@@ -107,7 +110,41 @@ export function killTree(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'
   }
 }
 
-export function runGit(repo: string, args: string[], opts: RunOptions = {}): Promise<GitResult> {
+/** What fits on one command line (macOS: 1 MB, the environment included). */
+const ARG_BYTES = 200_000
+/** They read their paths from a file; `clean` does not, so it runs in parts. */
+const FROM_FILE = new Set(['add', 'restore', 'reset', 'rm', 'checkout', 'stash'])
+
+/** Very many paths: more than a command line takes. null = it fits. */
+function tooLong(args: string[]): { head: string[]; paths: string[] } | null {
+  if (args.length < 1000) return null
+  const at = args.indexOf('--')
+  return at > 0 && args.reduce((n, a) => n + Buffer.byteLength(a) + 9, 0) > ARG_BYTES ? { head: args.slice(0, at), paths: args.slice(at + 1) } : null
+}
+
+export async function runGit(repo: string, args: string[], opts: RunOptions = {}): Promise<GitResult> {
+  const long = tooLong(args)
+  if (!long || !(FROM_FILE.has(long.head[0]) || long.head[0] === 'clean')) return runOne(repo, args, opts)
+  const shown = [...long.head, '--', ...long.paths.slice(0, 3), `… ${long.paths.length}`]
+  if (FROM_FILE.has(long.head[0])) {
+    const dir = await mkdtemp(join(tmpdir(), 'tail-paths-'))
+    try {
+      const file = join(dir, 'paths')
+      await writeFile(file, long.paths.join('\0'))
+      return await runOne(repo, [...long.head, `--pathspec-from-file=${file}`, '--pathspec-file-nul'], opts, shown)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }
+  let last!: GitResult
+  for (let i = 0; i < long.paths.length; i += 1000) {
+    last = await runOne(repo, [...long.head, '--', ...long.paths.slice(i, i + 1000)], opts, shown)
+    if (last.code !== 0) break
+  }
+  return last
+}
+
+function runOne(repo: string, argv: string[], opts: RunOptions, args = argv): Promise<GitResult> {
   const started = Date.now()
   const t0 = performance.now()
   const id = nextId++
@@ -128,7 +165,15 @@ export function runGit(repo: string, args: string[], opts: RunOptions = {}): Pro
     let killed: GitResult['killed']
     const out: Buffer[] = []
     const err: Buffer[] = []
-    const child = spawnGit(repo, args, opts.env)
+    let child: ChildProcess
+    try {
+      child = spawnGit(repo, argv, opts.env)
+    } catch (e) {
+      // Never even started (a command line that is too long): a failure like any other.
+      const stderr = String((e as Error).message)
+      if (!opts.quiet) report(rec(null, 0, { stderr }))
+      return resolve({ code: null, stdout: '', stderr, ms: 0 })
+    }
     const kill = (why: 'timeout' | 'cancel') => {
       if (settled) return
       killed = why

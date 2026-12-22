@@ -105,13 +105,18 @@ export function checkoutFlag(side: 'mine' | 'incoming', c: Pick<ConflictState, '
   return stage === 2 ? '--ours' : '--theirs'
 }
 
-/** Remove git's comment lines (「# Conflicts: …」) and trailing blank lines from a prepared message. */
+/** Remove git's comment lines (「# Conflicts: …」 is always last) and trailing blank lines from a prepared message. */
 export function cleanMessage(raw: string): string {
   const lines = raw.replace(/\r\n/g, '\n').split('\n')
   // Everything after a scissors line is dropped by git too.
-  const cut = lines.findIndex((l) => /^# -+ >8 -+$/.test(l))
-  return (cut >= 0 ? lines.slice(0, cut) : lines)
-    .filter((l) => !l.startsWith('#'))
+  const cut = lines.findIndex((l) => /^\S -+ >8 -+$/.test(l))
+  // git's own lines only: 「#123 fix」 or a heading is the user's. The character is # unless it had to be another.
+  const files = lines.findIndex((l) => /^\S Conflicts:$/.test(l))
+  const end = Math.min(cut < 0 ? lines.length : cut, files < 0 ? lines.length : files)
+  const squash = /^\S This is a combination of \d+ commits\.$/m.test(raw)
+  return lines
+    .slice(0, end)
+    .filter((l) => !(squash && /^#(\s|$)/.test(l)))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()

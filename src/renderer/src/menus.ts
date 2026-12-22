@@ -234,7 +234,8 @@ function tagEntries(tab: Tab, ref: RefAt): Entry[] {
       enabled: !!target && !(tab.refs?.head.detached && tab.refs.head.hash === target),
       run: () => target && switchTo(tab, { kind: 'switch-detach', hash: target }, name)
     },
-    newBranchItem(tab, name),
+    // A branch of the same name would be meant otherwise.
+    newBranchItem(tab, tab.refs?.refs.some((r) => r.full === `refs/heads/${name}`) ? full : name),
     SEP,
     ...remotes.map((remote) => ({ label: t('tag.menu.push', { remote }), ...go({ kind: 'tag-push', remote, name }) })),
     ...(target ? [SEP, compareItem(tab, target)] : []),
