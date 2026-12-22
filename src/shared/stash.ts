@@ -1,5 +1,5 @@
 // Stash words and numbers both sides use. Pure (tested in test/stash.test.ts).
-import type { StashEntry, WorkStatus } from './types'
+import type { StashEntry, StatusFile, WorkStatus } from './types'
 
 export const STASH_REF = /^stash@\{(\d+)\}$/
 
@@ -32,10 +32,20 @@ export function nextName(head: { branch?: string; hash?: string } | undefined, s
 /**
  * Must the staged state step aside while these files are stashed? When others are staged (git would take
  * them too), and for a staged rename · deletion: git no longer knows the old name, stashes, then fails.
+ * Also for a file only announced (`git add -N`): git refuses it, and once the index stepped aside it is a new file.
  */
 export function needsAside(st: WorkStatus | undefined, paths: string[]): boolean {
-  return (st?.files ?? []).some((f) => f.kind !== 'untracked' && f.kind !== 'ignored' && f.x !== '.' && (!paths.includes(f.path) || !!f.from || f.x === 'D'))
+  return (st?.files ?? []).some((f) =>
+    f.kind !== 'untracked' && f.kind !== 'ignored' &&
+    (f.x !== '.' ? !paths.includes(f.path) || !!f.from || f.x === 'D' : paths.includes(f.path) && /[AR]/.test(f.y))
+  )
 }
+
+/**
+ * Can this file be stashed alone? Not when it was staged under a name no commit has and then deleted: only the
+ * index still has it, a stash of paths takes what is in the folder, and git would drop it on the way.
+ */
+export const canStash = (f: StatusFile): boolean => !(f.y === 'D' && /[ARC]/.test(f.x))
 
 export interface StashParts {
   files: number

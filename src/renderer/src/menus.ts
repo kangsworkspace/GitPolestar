@@ -4,7 +4,7 @@ import type { WriteAction } from '@shared/commands'
 import { hide, isHidden, shortOf, show, withTwin } from '@shared/graphView'
 import { t } from '@shared/i18n'
 import type { BranchRef } from '@shared/types'
-import { blockedBy, pushRemote, rowCheckout, switchAction } from './actions'
+import { blockedBy, pushRemote, rowCheckout, switchAction, worktreeOf } from './actions'
 import { wipMenu } from './menuFiles'
 import { copy, popup, SEP, type Entry } from './menuKit'
 import { useStore, WIP, type Tab } from './store'
@@ -28,7 +28,16 @@ export function switchTo(tab: Tab, action: WriteAction | null, target: string): 
   void st().run(tab.root, action)
 }
 
+/** 「폴더 열기 · shop-coupon」: what going to a branch says when another folder has it. */
+const folderLabel = (tab: Tab, ref: { kind: string; name: string }): string | undefined => {
+  const w = worktreeOf(tab, ref)
+  return w && t('branch.menu.openFolder', { name: w.path.slice(w.path.lastIndexOf('/') + 1) })
+}
+
+/** Go to a branch: switch to it, or open the folder that has it as a tab. */
 export function switchToRef(tab: Tab, ref: { kind: string; name: string }): void {
+  const w = worktreeOf(tab, ref)
+  if (w) return void st().open(w.path)
   const a = switchAction(tab, ref)
   if (a) switchTo(tab, a, ref.name)
 }
@@ -58,7 +67,7 @@ export function checkoutRow(tab: Tab, hash: string): void {
     void popup(
       x.refs.map((r, i) => {
         const a = switchAction(tab, r)
-        const label = a?.kind === 'switch-track' ? t('branch.menu.track', { name: a.name }) : t('branch.menu.switch', { name: r.name })
+        const label = folderLabel(tab, r) ?? (a?.kind === 'switch-track' ? t('branch.menu.track', { name: a.name }) : t('branch.menu.switch', { name: r.name }))
         return { id: `ref${i}`, label, enabled: !!a, run: () => switchToRef(tab, r) }
       })
     )
@@ -131,7 +140,8 @@ function syncItems(tab: Tab, r: BranchRef): Entry[] {
   const isHead = tab.refs?.head.branch === r.name
   const from = r.upstreamRemote && r.upstream?.startsWith(`${r.upstreamRemote}/`) ? r.upstream.slice(r.upstreamRemote.length + 1) : undefined
   const remote = pushRemote(tab, r.name)
-  const pull: WriteAction | null = !from ? null : isHead ? { kind: 'pull', mode: 'ff-only' } : { kind: 'pull-into', remote: r.upstreamRemote!, from, branch: r.name }
+  // Its files are in another folder: git won't move the branch under them.
+  const pull: WriteAction | null = !from || worktreeOf(tab, r) ? null : isHead ? { kind: 'pull', mode: 'ff-only' } : { kind: 'pull-into', remote: r.upstreamRemote!, from, branch: r.name }
   const push: WriteAction | null = remote ? { kind: 'push', remote, branch: r.name, setUpstream: !r.upstream } : null
   const force: WriteAction | null = remote && r.upstream ? { kind: 'push-force', remote, branch: r.name } : null
   const item = (label: string, a: WriteAction | null): Entry => ({ label, enabled: !!a && !blockedBy(a, rules), run: () => a && void st().run(tab.root, a) })
@@ -158,13 +168,14 @@ type RefAt = { kind: string; name: string; target?: string }
 
 function localEntries(tab: Tab, ref: RefAt): Entry[] {
   const isHead = tab.refs?.head.branch === ref.name
+  const elsewhere = !!worktreeOf(tab, ref)
   const full = `refs/heads/${ref.name}`
   const r = tab.refs?.refs.find((x) => x.full === full)
   const twin = r && withTwin(tab.refs!.refs, full).length > 1 && r.upstreamRemote ? r : undefined
   const rules = st().settings.repos?.[tab.root]
   const gone: WriteAction | null = twin ? { kind: 'push-delete', remote: twin.upstreamRemote!, branch: ref.name } : null
   return [
-    { label: isHead ? t('branch.menu.isCurrent') : t('branch.menu.switch', { name: ref.name }), enabled: !isHead, run: () => switchToRef(tab, ref) },
+    { label: isHead ? t('branch.menu.isCurrent') : (folderLabel(tab, ref) ?? t('branch.menu.switch', { name: ref.name })), enabled: !isHead, run: () => switchToRef(tab, ref) },
     newBranchItem(tab, ref.name),
     SEP,
     ...(r ? syncItems(tab, r) : []),
@@ -178,8 +189,8 @@ function localEntries(tab: Tab, ref: RefAt): Entry[] {
     SEP,
     { label: t('branch.menu.rename'), run: () => st().setBand(tab.root, { k: 'input', what: 'rename', value: ref.name, from: ref.name }) },
     {
-      label: isHead ? t('branch.menu.deleteCurrent') : t('branch.menu.delete'),
-      enabled: !isHead,
+      label: t(isHead ? 'branch.menu.deleteCurrent' : elsewhere ? 'branch.menu.deleteElsewhere' : 'branch.menu.delete'),
+      enabled: !isHead && !elsewhere,
       run: () => void st().run(tab.root, { kind: 'branch-delete', name: ref.name, force: false })
     },
     ...(gone ? [{ label: t('branch.menu.deleteOn', { ref: r!.upstream! }), enabled: !blockedBy(gone, rules), run: () => void st().run(tab.root, gone) }] : []),
@@ -194,7 +205,7 @@ function remoteEntries(tab: Tab, ref: RefAt): Entry[] {
   const r = tab.refs?.refs.find((x) => x.kind === 'remote' && x.name === ref.name)
   const gone: WriteAction | null = remote && branch ? { kind: 'push-delete', remote, branch } : null
   return [
-    { label: t('branch.menu.track', { name: branch || ref.name }), enabled: !!switchAction(tab, ref), run: () => switchToRef(tab, ref) },
+    { label: folderLabel(tab, ref) ?? t('branch.menu.track', { name: branch || ref.name }), enabled: !!switchAction(tab, ref), run: () => switchToRef(tab, ref) },
     newBranchItem(tab, ref.name),
     SEP,
     ...joinItems(tab, ref.name),

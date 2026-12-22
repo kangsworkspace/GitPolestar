@@ -162,6 +162,13 @@ export interface RefList {
   /** Remote → its default branch, where git knows it (origin/HEAD) */
   defaults?: Record<string, string>
   stashes?: StashEntry[]
+  /** Branches checked out in other folders of this repository (git worktree). This folder is not among them. */
+  worktrees?: Worktree[]
+}
+
+export interface Worktree {
+  path: string
+  branch: string
 }
 
 /** One git invocation, shown in the bottom command bar. */
@@ -344,8 +351,9 @@ export interface TailApi {
   resolveRepo(path: string): Promise<Result<RepoInfo>>
   log(repo: string, skip: number, limit: number, view?: GraphView): Promise<Result<LogPage>>
   refs(repo: string): Promise<Result<RefList>>
-  show(repo: string, hash: string): Promise<Result<CommitDetail>>
-  status(repo: string): Promise<Result<WorkStatus>>
+  show(repo: string, hash: string, quiet?: boolean): Promise<Result<CommitDetail>>
+  /** `quiet` (also diff · compare): not in the command line — nobody asked, the window only looks (renderer/follow.ts) */
+  status(repo: string, quiet?: boolean): Promise<Result<WorkStatus>>
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
   pathForFile(file: File): string
@@ -358,7 +366,7 @@ export interface TailApi {
   /** Undo the last app action of this repository (M3). */
   undo(repo: string): Promise<WriteResult>
   /** One file's diff (M3). */
-  diff(repo: string, req: DiffReq): Promise<Result<DiffResult>>
+  diff(repo: string, req: DiffReq, quiet?: boolean): Promise<Result<DiffResult>>
   /** What is stopped on conflicts (M4a), or null */
   conflict(repo: string): Promise<import('./conflict').ConflictState | null>
   /** The 3-way document of one conflicted file (M4a) */
@@ -413,7 +421,9 @@ export interface TailApi {
   /** The last commit that touched a file */
   lastTouch(repo: string, path: string): Promise<string | null>
   /** 우클릭 (12-16): files that differ between a commit and the working tree */
-  compare(repo: string, hash: string): Promise<Result<ChangedFile[]>>
+  compare(repo: string, hash: string, quiet?: boolean): Promise<Result<ChangedFile[]>>
+  /** 꺼내기 목록 (12-22): how many files each stash holds, by its hash */
+  stashFiles(repo: string): Promise<Record<string, number>>
   /** The commits that changed a file, through renames */
   fileLog(repo: string, path: string, rev?: string): Promise<Result<FileRev[]>>
   blame(repo: string, path: string, rev?: string): Promise<Result<BlameLine[]>>

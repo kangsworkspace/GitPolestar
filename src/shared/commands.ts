@@ -149,9 +149,10 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
     case 'push-force':
       needRef(a.remote, t('cmd.what.remote'))
       needRef(a.branch, t('cmd.what.branch'))
-      // Plan: --force-with-lease only, never --force.
+      // Plan: --force-with-lease only, never --force. The lease is what was fetched last, and the app fetches by itself:
+      // --force-if-includes (git 2.30) also asks that this branch has once had what is on the remote.
       return {
-        args: ['push', '--force-with-lease', '--progress', a.remote, a.branch],
+        args: ['push', '--force-with-lease', '--force-if-includes', '--progress', a.remote, a.branch],
         label: t('cmd.pushForce.label', { remote: a.remote, branch: a.branch }),
         remote: true,
         rule: 'forcePush',

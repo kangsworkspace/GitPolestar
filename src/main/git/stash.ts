@@ -15,6 +15,22 @@ export async function readStashes(root: string): Promise<StashEntry[]> {
   return r.code === 0 ? parseStashList(r.stdout) : []
 }
 
+/** Files in each stash, by its hash. New files are in a third parent of their own, which the list never mentions. */
+export async function readStashFiles(root: string): Promise<Record<string, number>> {
+  const names = ['--first-parent', '--name-only', '-z', '--format=%x1e%H%x1f%P%x1f']
+  const read = async (args: string[]) => {
+    const r = await runGit(root, ['-c', 'log.showSignature=false', '-c', 'log.showRoot=true', ...args], { quiet: true })
+    return (r.code === 0 ? r.stdout : '').split('\x1e').slice(1).map((rec) => {
+      const [hash, parents, files] = rec.split('\x1f')
+      return { hash, fresh: parents.split(' ')[2], n: files.split('\0').filter((x) => x.trim()).length }
+    })
+  }
+  const all = await read(['stash', 'list', '-m', ...names])
+  const fresh = all.flatMap((s) => s.fresh ?? [])
+  const news = new Map((fresh.length ? await read(['log', '--no-walk', ...names, ...fresh, '--']) : []).map((x) => [x.hash, x.n]))
+  return Object.fromEntries(all.map((s) => [s.hash, s.n + (news.get(s.fresh) ?? 0)]))
+}
+
 /**
  * stash@{n} is a position, and it moves when another window or a terminal stashes in between. An action
  * that says which stash it means (`hash`) gets the position it has now; null = it is not there any more.
@@ -51,8 +67,33 @@ export async function hasOwnContent(root: string, path: string): Promise<boolean
   return st.code !== 0 || !!st.stdout.trim() || !known.stdout.trim()
 }
 
+/**
+ * git may stash and only then fail (a path it does not know any more). When it left everything as it was, that stash
+ * is a second copy nobody asked for — and it can't be popped over the files it came from — so it goes again. When
+ * anything did change, the stash may be the only copy: it stays.
+ */
+async function noStashLeft(root: string, run: () => Promise<GitResult>): Promise<GitResult> {
+  const look = async () => {
+    const [st, top] = await Promise.all([
+      runGit(root, ['status', '--porcelain=v2', '-z', '--untracked-files=all'], { quiet: true }),
+      runGit(root, ['rev-parse', '--verify', '--quiet', 'refs/stash'], { quiet: true })
+    ])
+    return { ok: st.code === 0, files: st.stdout, top: top.stdout.trim() }
+  }
+  const before = await look()
+  const r = await run()
+  if (r.code === 0) return r
+  const now = await look()
+  if (before.ok && now.ok && now.top && now.top !== before.top && now.files === before.files) {
+    // Only the one this command made: right on top of what was there.
+    const [first, next] = await readStashes(root)
+    if (first?.hash === now.top && (next?.hash ?? '') === before.top) await runGit(root, ['stash', 'drop', '-q', 'stash@{0}'], { write: true, timeoutMs: 0 })
+  }
+  return r
+}
+
 export const isStashSteps = (a: WriteAction): boolean =>
-  a.kind === 'stash-rename' || a.kind === 'stash-file' || (a.kind === 'stash-push' && !!a.aside) || (a.kind === 'reset-merge' && !!a.keep)
+  a.kind === 'stash-rename' || a.kind === 'stash-file' || (a.kind === 'stash-push' && !!(a.aside || a.paths || a.staged)) || (a.kind === 'reset-merge' && !!a.keep)
 
 /**
  * Run one of them (the same commands commandFor shows). Returns the command that failed, or the main
@@ -99,6 +140,11 @@ export async function runStashSteps(root: string, a: WriteAction, exec: Exec, di
     return b.code === 0 ? r : b
   }
 
+  if (a.kind === 'stash-push') return noStashLeft(root, () => (a.aside ? stashAside(root, a, exec) : exec(commandFor(a).args)))
+  return exec(commandFor(a).args)
+}
+
+async function stashAside(root: string, a: WriteAction, exec: Exec): Promise<GitResult> {
   // Some files while others are staged: git would stash those too (and they collide when it is popped
   // later), so the staged state is put away as a tree and comes back without the stashed files.
   const { pre = [], args, more = [] } = commandFor(a)
@@ -110,9 +156,13 @@ export async function runStashSteps(root: string, a: WriteAction, exec: Exec, di
     await back()
     return clear
   }
+  const top = async () => (await runGit(root, ['rev-parse', '--verify', '--quiet', 'refs/stash'], { quiet: true })).stdout.trim()
+  const was = await top()
   const r = await exec(args)
   const b = await back()
   if (r.code !== 0 || b.code !== 0) return r.code !== 0 ? r : b
+  // Nothing was stashed: what is staged of these files is in no stash, so it stays staged.
+  if ((await top()) === was) return r
   const rest = await exec(more[1])
   return rest.code === 0 ? r : rest
 }

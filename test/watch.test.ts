@@ -86,7 +86,7 @@ describe('RepoWatcher', () => {
     await w.close()
   })
 
-  it('working-tree edits alone do not fire (status is refreshed on window focus instead)', async () => {
+  it('working-tree edits alone do not fire (the window looks at them itself: follow.test.ts)', async () => {
     const r = repo()
     let n = 0
     const w = new RepoWatcher(join(r, '.git'), join(r, '.git'), () => n++, OPTS)

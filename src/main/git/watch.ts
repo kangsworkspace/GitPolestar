@@ -22,6 +22,7 @@ export function isInteresting(gitDir: string, commonDir: string, path: string): 
   if (path.endsWith('.lock')) return false
   const name = basename(path)
   if (path.startsWith(join(commonDir, 'refs') + sep) || path === join(commonDir, 'refs')) return true
+  if (/^worktrees\/[^/]+(\/HEAD)?$/.test(relative(commonDir, path))) return true
   const relG = relative(gitDir, path)
   const relC = relative(commonDir, path)
   if (TOP.has(relG) || TOP.has(relC)) return true
@@ -52,17 +53,25 @@ export class RepoWatcher {
       join(this.commonDir, 'packed-refs'),
       join(this.commonDir, 'refs'),
       join(this.gitDir, 'rebase-merge'),
-      join(this.gitDir, 'rebase-apply')
+      join(this.gitDir, 'rebase-apply'),
+      // Other folders of this repository: one comes, goes, or switches its branch.
+      join(this.commonDir, 'worktrees')
     ]
     this.w = watch([...new Set(targets)], {
       ignoreInitial: true,
       persistent: true,
       // Lock files come and go around every write; they are never interesting on their own.
-      ignored: (p: string) => p.endsWith('.lock')
+      ignored: (p: string) => p.endsWith('.lock') || this.elsewhere(p)
     })
     const on = (path: string) => this.event(path)
     this.w.on('add', on).on('change', on).on('unlink', on).on('addDir', on).on('unlinkDir', on)
     await new Promise<void>((resolve) => this.w!.once('ready', () => resolve()))
+  }
+
+  /** Inside another worktree's git dir only its HEAD says something here. */
+  private elsewhere(path: string): boolean {
+    if (this.gitDir !== this.commonDir && path.startsWith(this.gitDir + sep)) return false
+    return /^worktrees\/[^/]+\/(?!HEAD$)/.test(relative(this.commonDir, path))
   }
 
   private event(path: string): void {

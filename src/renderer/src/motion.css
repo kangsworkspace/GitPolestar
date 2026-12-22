@@ -71,11 +71,16 @@ html[data-motion='on'] .fx-reload .a2 { stroke-dasharray: 1; animation: fx-draw 
 html[data-motion='on'] .fx-reload .d { animation: fx-born 0.45s cubic-bezier(0.3, 1.6, 0.6, 1) 0.55s both; }
 html[data-motion='on'] .fx-reload .h { animation: fx-flare 0.5s ease-out 0.55s both; }
 
-/* push — 별빛이 하늘 위로 쏘아 올라간다 */
-html[data-motion='on'] .fx-push .a { animation: fx-beam 0.8s ease-in both; }
-html[data-motion='on'] .fx-push .a2 { animation: fx-beam 0.8s ease-in 0.08s both; }
-html[data-motion='on'] .fx-push .h { animation: fx-flare 0.6s ease-out both; }
-html[data-motion='on'] .fx-push .b { animation: fx-born 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) 0.7s both; }
+/* push — 내 별이 하늘로 올라가 별자리의 빈자리를 채우고 이어진다 */
+.fx-push .b { transform-box: border-box; offset-path: path("M26 40Q46 38 48 10"); offset-rotate: 0deg; offset-distance: 100%; }
+.fx-push .a, .fx-push .c, .fx-push .g { opacity: 0; }
+html[data-motion='on'] .fx-push .s { animation: fx-swell 0.4s ease-out both; }
+html[data-motion='on'] .fx-push .b { animation: fx-climb 0.75s cubic-bezier(0.5, 0, 0.3, 1) 0.1s both; }
+html[data-motion='on'] .fx-push .a { stroke-dasharray: 1; animation: fx-climb-trail 0.95s cubic-bezier(0.5, 0, 0.3, 1) 0.1s both; }
+html[data-motion='on'] .fx-push .g { animation: fx-fade 0.2s linear 0.72s both; }
+html[data-motion='on'] .fx-push .c { animation: fx-ring 0.45s ease-out 0.75s both; }
+html[data-motion='on'] .fx-push .h { animation: fx-flare 0.45s ease-out 0.75s both; }
+html[data-motion='on'] .fx-push .d { stroke-dasharray: 1; animation: fx-draw 0.3s ease-out 0.8s both; }
 
 /* fetch · pull — 별똥별이 내려온다 */
 html[data-motion='on'] .fx-fetch .a, html[data-motion='on'] .fx-pull .a { animation: fx-meteor 0.7s ease-in both; }
@@ -108,13 +113,14 @@ html[data-motion='on'] .fx-delete .d2 { animation: fx-dust-2 0.9s ease-out 0.2s 
 html[data-motion='on'] .fx-delete .d3 { animation: fx-dust-3 0.9s ease-out 0.2s both; }
 .fx-delete .b, .fx-delete .a, .fx-delete .d1, .fx-delete .d2, .fx-delete .d3 { opacity: 0.25; }
 
-/* Undo — 별 궤적이 되감긴다 */
-html[data-motion='on'] .fx-undo .a { animation: fx-rewind-line 0.9s ease-in-out both; }
-html[data-motion='on'] .fx-undo .b { animation: fx-rewind 0.9s ease-in-out both; }
-html[data-motion='on'] .fx-undo .r { animation: fx-spin 0.9s ease-in-out both; }
-.fx-undo .a { stroke-dashoffset: 1; }
-.fx-undo .b { transform: translate(calc(var(--bw) * -38), calc(var(--bw) * 22)); opacity: 0; }
-html[data-motion='on'] .fx-undo .b { transform: none; opacity: 1; }
+/* Undo — 북극성을 두고 하늘이 거꾸로 돌아 별자리가 전 모습으로 돌아온다 */
+.fx-undo .b { transform-box: view-box; transform-origin: calc(var(--bw) * 32) calc(var(--bw) * 25); }
+.fx-undo .a { stroke-dasharray: 1; stroke-dashoffset: 0.55; opacity: 0.5; }
+html[data-motion='on'] .fx-undo .b { animation: fx-sky-back 0.85s cubic-bezier(0.5, 0, 0.2, 1) both; }
+html[data-motion='on'] .fx-undo .a { animation: fx-sky-trail 0.85s cubic-bezier(0.5, 0, 0.2, 1) both; }
+html[data-motion='on'] .fx-undo .d { animation: fx-pole-back 0.85s cubic-bezier(0.5, 0, 0.2, 1) both; }
+html[data-motion='on'] .fx-undo .h { animation: fx-flare 0.45s ease-out 0.75s both; }
+html[data-motion='on'] .fx-undo .c { stroke-dasharray: 1; animation: fx-draw 0.4s ease-out 0.8s both; }
 
 /* 충돌 예상 — 두 별이 끌려 가까워진다 (그 뒤 선만 아주 은은하게 숨쉰다) */
 html[data-motion='on'] .fx-approach .a { animation: fx-pull-a 1.2s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
@@ -173,7 +179,8 @@ html[data-motion='on'] .fxcue { animation: drop 0.16s ease-out, fx-leave 0.3s ea
 @keyframes fx-dim { from { opacity: 1; } to { opacity: 0.15; } }
 @keyframes fx-back-1 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -9), calc(var(--bw) * 4)) scale(0.7); opacity: 0.15; } }
 @keyframes fx-back-2 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -20), calc(var(--bw) * 9)) scale(0.6); opacity: 0.1; } }
-@keyframes fx-beam { 0% { stroke-dashoffset: 0.1; opacity: 1; } 85% { opacity: 1; } 100% { stroke-dashoffset: 1.1; opacity: 0; } }
+@keyframes fx-climb { 0% { offset-distance: 0%; transform: scale(0.8); } 50% { transform: scale(1.2) rotate(45deg); } 100% { offset-distance: 100%; transform: rotate(90deg); } }
+@keyframes fx-climb-trail { 0% { stroke-dashoffset: 1; opacity: 0.7; } 78% { stroke-dashoffset: 0; opacity: 0.6; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes fx-meteor { 0% { transform: translate(calc(var(--bw) * 10), calc(var(--bw) * -10)); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--bw) * -1), calc(var(--bw) * 4)); opacity: 0; } }
 @keyframes fx-wait { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
 @keyframes fx-sink { 0% { transform: none; opacity: 1; } 100% { transform: translateY(calc(var(--bw) * 24)) scale(0.3); opacity: 0; } }
@@ -184,9 +191,9 @@ html[data-motion='on'] .fxcue { animation: drop 0.16s ease-out, fx-leave 0.3s ea
 @keyframes fx-dust-1 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * -8), calc(var(--bw) * -9)); opacity: 0.25; } }
 @keyframes fx-dust-2 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * 10), calc(var(--bw) * -5)); opacity: 0.25; } }
 @keyframes fx-dust-3 { from { transform: none; opacity: 1; } to { transform: translate(calc(var(--bw) * 3), calc(var(--bw) * 10)); opacity: 0.25; } }
-@keyframes fx-rewind-line { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; } }
-@keyframes fx-rewind { 0% { transform: none; opacity: 1; } 100% { transform: translate(calc(var(--bw) * -38), calc(var(--bw) * 22)); opacity: 0; } }
-@keyframes fx-spin { from { transform: none; } to { transform: rotate(-360deg); } }
+@keyframes fx-sky-back { from { transform: rotate(100deg); } to { transform: none; } }
+@keyframes fx-sky-trail { 0% { stroke-dashoffset: 0; opacity: 0.75; } 90% { opacity: 0.6; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+@keyframes fx-pole-back { from { transform: rotate(90deg); } to { transform: none; } }
 @keyframes fx-pull-a { from { transform: translateX(calc(var(--bw) * -8)); } to { transform: none; } }
 @keyframes fx-pull-b { from { transform: translateX(calc(var(--bw) * 8)); } to { transform: none; } }
 @keyframes fx-breathe { 0%, 100% { opacity: 0.8; } 50% { opacity: 0.35; } }
@@ -211,14 +218,15 @@ html[data-motion='on'] .chip[data-joined] { animation: drop-join 1.2s ease-out 1
 html[data-motion='on'] .wstrip .comet { animation: strip-fly 9s linear infinite; }
 @keyframes strip-fly { 0% { transform: translate(-41%, 12%); opacity: 0; } 3% { opacity: 0.6; } 8% { opacity: 0.6; } 11% { transform: translate(-22%, -6%); opacity: 0; } 100% { transform: translate(-22%, -6%); opacity: 0; } }
 
-/* 별가루 (12-16): Discard — hovering trembles, done scatters. 줄이기 = only the faded row. */
+/* 별가루 (12-16): Discard — hovering trembles; done, the row shakes, is wiped away and leaves as stars. 줄이기 = only the faded row. */
 html[data-motion='on'] .fl .specks::before { animation: dust-tremble 0.5s ease-in-out infinite alternate; }
 html[data-motion='on'] .fl .specks::after { animation: dust-tremble 0.7s ease-in-out infinite alternate-reverse; }
-html[data-motion='on'] .dust .was { animation: dust-was 0.45s ease-in both; }
-html[data-motion='on'] .dust svg { animation: dust-fly 0.7s cubic-bezier(0.2, 0.7, 0.4, 1) both; }
+html[data-motion='on'] .dust .was { animation: dust-shake 0.12s linear var(--late) 3, dust-was 0.42s cubic-bezier(0.4, 0, 0.2, 1) calc(0.36s + var(--late)) both; }
+html[data-motion='on'] .dust .sp { animation: dust-fly 1s cubic-bezier(0.2, 0.6, 0.3, 1) var(--late) both; }
+@keyframes dust-shake { 0%, 100% { transform: none; } 25% { transform: translate(calc(var(--bw) * -2), var(--bw)); } 75% { transform: translate(calc(var(--bw) * 2), calc(var(--bw) * -1.5)); } }
 @keyframes dust-tremble { from { transform: translate(calc(var(--bw) * -1), var(--bw)); } to { transform: translate(var(--bw), calc(var(--bw) * -1.5)); } }
 @keyframes dust-was { from { opacity: 1; clip-path: inset(0 0 0 0); } to { opacity: 0; clip-path: inset(0 0 0 100%); } }
-@keyframes dust-fly { 0% { opacity: 0; transform: scale(0.4); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translate(calc(var(--h-file) * var(--dx)), calc(var(--h-file) * var(--dy))) rotate(90deg) scale(0.3); } }
+@keyframes dust-fly { 0% { opacity: 0; transform: scale(0.4); } 18% { opacity: 1; transform: scale(1); } 55% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--h-file) * var(--dx)), calc(var(--h-file) * var(--dy))) rotate(90deg) scale(0.3); } }
 
 /* 북극성 이동 (12-16): HEAD goes to another row — the star flies there along a shallow arc, its trail
    fades, and the star that is drawn in the row is born when it lands. Only drawn when motion is on. */

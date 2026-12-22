@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motionInfo } from '@shared/motion'
-import { readTip, tipPlace, type TipInfo } from '../tip'
+import { t } from '@shared/i18n'
+import { readPeek, type Peek } from '../peek'
+import { readTip, tipBeside, tipPlace, type TipInfo } from '../tip'
+import { FileList } from './Detail'
 import { Motion } from './Motion'
 import { term } from './Term'
 
@@ -14,6 +17,7 @@ const PAUSE_MS = 900
 
 interface Shown {
   info: TipInfo
+  peek?: Peek
   box: { x: number; y: number; w: number; h: number }
 }
 
@@ -46,14 +50,17 @@ export function Tip() {
       if (!el) return
       cur = el
       timer = setTimeout(
-        () => {
+        async () => {
           const info = el.isConnected ? readTip(el) : null
           if (!info || cur !== el) return
+          // Read first, then shown whole: a card that grows would jump.
+          const peek = (info.peek && (await readPeek(info.peek).catch(() => null))) || undefined
+          if (cur !== el || !el.isConnected) return
           const r = el.getBoundingClientRect()
           up = true
           setPos(null)
           setTurn(0)
-          setShown({ info, box: { x: r.left, y: r.top, w: r.width, h: r.height } })
+          setShown({ info, peek, box: { x: r.left, y: r.top, w: r.width, h: r.height } })
         },
         performance.now() - hidAt < WARM_MS ? NEXT_MS : WAIT_MS
       )
@@ -64,11 +71,15 @@ export function Tip() {
       const el = tipOf(e.target)
       if (el && e.target instanceof Element && e.target.matches(':focus-visible')) rest(el)
     }
+    // Only its own: in a list the focus follows the pointer, and leaves the row before.
+    const blur = (e: FocusEvent) => {
+      if (cur && tipOf(e.target) === cur) hide()
+    }
     const opts = { capture: true, passive: true } as const
     document.addEventListener('mouseover', over)
     document.documentElement.addEventListener('mouseleave', hide)
     document.addEventListener('focusin', focus)
-    document.addEventListener('focusout', hide)
+    document.addEventListener('focusout', blur)
     document.addEventListener('mousedown', hide, opts)
     document.addEventListener('keydown', hide, opts)
     document.addEventListener('wheel', hide, opts)
@@ -78,7 +89,7 @@ export function Tip() {
       document.removeEventListener('mouseover', over)
       document.documentElement.removeEventListener('mouseleave', hide)
       document.removeEventListener('focusin', focus)
-      document.removeEventListener('focusout', hide)
+      document.removeEventListener('focusout', blur)
       document.removeEventListener('mousedown', hide, opts)
       document.removeEventListener('keydown', hide, opts)
       document.removeEventListener('wheel', hide, opts)
@@ -91,7 +102,7 @@ export function Tip() {
     const el = card.current
     if (!shown || !el) return
     const host = (el.offsetParent ?? document.documentElement).getBoundingClientRect()
-    const p = tipPlace({ ...shown.box, x: shown.box.x - host.left, y: shown.box.y - host.top }, { w: el.offsetWidth, h: el.offsetHeight }, { w: host.width, h: host.height })
+    const p = (shown.info.peek ? tipBeside : tipPlace)({ ...shown.box, x: shown.box.x - host.left, y: shown.box.y - host.top }, { w: el.offsetWidth, h: el.offsetHeight }, { w: host.width, h: host.height })
     setPos(p)
   }, [shown])
 
@@ -103,9 +114,9 @@ export function Tip() {
   }, [fx, shown])
 
   if (!shown) return null
-  const { info } = shown
+  const { info, peek } = shown
   return (
-    <div className="tip" role="tooltip" ref={card} style={pos ? { left: pos.x, top: pos.y } : { visibility: 'hidden' }}>
+    <div className={peek ? 'tip peek' : 'tip'} role="tooltip" ref={card} style={pos ? { left: pos.x, top: pos.y } : { visibility: 'hidden' }}>
       {info.fx && <Motion key={turn} kind={info.fx} />}
       <div className="tipt">
         <div className="tiph">
@@ -114,6 +125,18 @@ export function Tip() {
         </div>
         <p>{info.does}</p>
         {info.note && <p className="note">{info.note}</p>}
+        {peek && peek.files.length > 0 && <FileList files={peek.files} />}
+        {peek && peek.more > 0 && <p className="note">+{t('common.files', { n: peek.more })}</p>}
+        {peek && peek.lines.length > 0 && (
+          <div className="peekd mono">
+            {peek.lines.map((l, i) => (
+              <div key={i} className={l.t === '+' ? 'dl add' : 'dl del'}>
+                <span className="sn">{l.t === '+' ? '+' : '−'}</span>
+                <span className="tx">{l.text}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

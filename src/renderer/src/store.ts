@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { commandFor, type WriteAction } from '@shared/commands'
-import { changeKeys, lineKey, type FileDiff } from '@shared/diff'
+import { changeKeys, keepPicks, lineKey, type FileDiff } from '@shared/diff'
 import { prune } from '@shared/graphView'
 import type {
   ChangedFile,
@@ -21,7 +21,7 @@ import { DEFAULT_SETTINGS } from '@shared/types'
 import { protectNote } from '@shared/rules'
 import { redact } from '@shared/redact'
 import { motionFor, type MotionKind } from '@shared/motion'
-import { dustRows, type DustRow } from './dust'
+import { addDust, dustRows, type FlyingRow } from './dust'
 import { layoutAsync } from './graph/client'
 import { arrivals, type Hint } from './sky'
 import { replayEvents } from './replay'
@@ -34,6 +34,8 @@ import { getLang, setLang, t, type Lang } from '@shared/i18n'
 import type { ChangeReason, OpenFailCode } from '@shared/types'
 
 export const PAGE = 500
+/** Two answers of git that say the same. */
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 /** A reload re-reads as many commits as were loaded (so a watcher reload keeps your scroll), up to this. */
 export const RELOAD_CAP = 20_000
 /** motion.css: the last of the new commits has lit up by then. */
@@ -133,7 +135,7 @@ export interface Tab {
   /** 별자리 움직임 of the last local write (M4c) — the cue in the toast corner plays it once */
   fx?: { kind: MotionKind; at: number }
   /** Files just thrown away (12-16): their rows turn to star dust where they were — components/Dust.tsx */
-  dust?: { rows: DustRow[]; at: number }
+  dust?: { rows: FlyingRow[] }
   /** Commits a fetch / pull just brought (12-16): hash → step; they light up one after another */
   arrived?: Map<string, number>
   diff?: DiffState
@@ -198,6 +200,8 @@ interface State {
   /** 새로고침 by hand (button · ⌘R · find): reload, and the icon turns */
   refresh(root?: string): Promise<void>
   refreshStatus(root?: string): Promise<void>
+  /** The files of the tab in front, looked at in passing (follow.ts): only what differs is put in */
+  look(): Promise<void>
   loadMore(root: string): Promise<void>
   select(root: string, hash: string | null): Promise<void>
   reveal(root: string, hash: string): Promise<boolean>
@@ -227,7 +231,7 @@ interface State {
   closeDiff(root: string): void
   /** A file in a list: opens its diff, and the same file again closes it (결정 12-16) */
   toggleDiff(root: string, req: DiffReq): void
-  refreshDiff(root: string): Promise<void>
+  refreshDiff(root: string, quiet?: boolean): Promise<void>
   openFile(root: string, file: FileView | undefined): void
   /** 「지금 작업과 비교」: go to the commit, then compare. undefined = back to the commit */
   compareWith(root: string, hash: string | undefined): Promise<void>
@@ -515,12 +519,15 @@ export const useStore = create<State>((set, get) => {
       const commits = page.value.commits
       // As drawnHead, for the commits just read.
       const head = view?.only && !commits.some((x) => x.hash === refList?.head.hash) ? undefined : refList?.head.hash
-      const c = compose(commits, stashesIn(root, refList), statusDone ? status : undefined, head, page.value.end)
+      // Asked once: an answer that lands during the layout below is one that is still to come.
+      const inTime = statusDone
+      // Until then the row stays as it was: gone and back would flicker, and with many files that is a second.
+      const c = compose(commits, stashesIn(root, refList), inTime ? status : tab(root)?.status, head, page.value.end)
       const lay = await layoutAll(c.list, c.wip)
       // What is selected now, not when the reading began: a click meanwhile counts.
       const keepSel = tab(root)?.selected
       // Also kept: the uncommitted row while `git status` is still on its way, a stash the graph doesn't show.
-      const stays = !!keepSel && (lay.index.has(keepSel) || (keepSel === WIP && !statusDone) || !!refList?.stashes?.some((s) => s.hash === keepSel))
+      const stays = !!keepSel && (lay.index.has(keepSel) || (keepSel === WIP && !inTime) || !!refList?.stashes?.some((s) => s.hash === keepSel))
       const selected = stays ? keepSel! : null
       const arrived = quiet ? new Map<string, number>() : arrivals(commits, tab(root)?.index ?? new Map(), refList)
       // 바깥 작업 재생 (12-21): not the app's own write — what a terminal or an agent did, or an automatic fetch brought.
@@ -536,7 +543,7 @@ export const useStore = create<State>((set, get) => {
         loading: false,
         end: page.value.end,
         refs: refList,
-        status: statusDone ? status : t.status,
+        status: inTime ? status : t.status,
         selected,
         detail: selected ? t.detail : undefined,
         focus: null
@@ -544,7 +551,7 @@ export const useStore = create<State>((set, get) => {
       if (arrived.size) setTimeout(() => patchTab(root, null, (t) => (t.arrived === arrived ? { arrived: undefined } : {})), ARRIVED_MS)
       // Only what this read put on screen: a read that was overtaken tells nothing, the next one sees the same step.
       if (told.length && tab(root)?.gen === gen) useReplay.getState().add(root, told, get().tabs.map((x) => x.root))
-      if (!statusDone) void stP.then(() => applyStatus(root, gen, status)).then(() => get().refreshDiff(root))
+      if (!inTime) void stP.then(() => applyStatus(root, gen, status)).then(() => get().refreshDiff(root))
       else void get().refreshDiff(root)
       const t = tab(root)
       if (t && t.gen === gen) {
@@ -573,6 +580,18 @@ export const useStore = create<State>((set, get) => {
       const r = await api().status(root)
       await applyStatus(root, t.gen, r.ok ? r.value : undefined)
       await get().refreshDiff(root)
+    },
+
+    async look() {
+      const root = get().active
+      const t = root ? tab(root) : undefined
+      if (!root || !t || t.loading || t.repo?.running) return
+      const r = await api().status(root, true)
+      const now = tab(root)
+      // Read again or written to meanwhile: that brings its own status.
+      if (!r.ok || !now || now.gen !== t.gen || now.repo?.running) return
+      if (!same(r.value, now.status)) await applyStatus(root, t.gen, r.value)
+      await get().refreshDiff(root, true)
     },
 
     async loadMore(root) {
@@ -726,7 +745,7 @@ export const useStore = create<State>((set, get) => {
       patchTab(root, null, { band: undefined })
       get().setHint(null)
       // Where the rows are now: by the time git is done the list may already be drawn without them.
-      const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : []
+      const rows = action.kind === 'discard' || action.kind === 'clean' ? dustRows(action.paths) : action.kind === 'stash-drop' && action.hash ? dustRows([action.hash]) : []
       const r = await api().write(root, action)
       if (!r.ok) {
         // The file had something to lose that `git status` here did not show: ask again, saying so.
@@ -742,7 +761,7 @@ export const useStore = create<State>((set, get) => {
         const [verb, where] = spec.label.split(' · ')
         patchTab(root, null, { toast: { title: t('toast.done', { what: `${verb[0].toUpperCase()}${verb.slice(1)}` }), sub: where ?? spec.label, at: Date.now(), fx: fx ?? undefined } })
       } else if (fx) patchTab(root, null, { fx: { kind: fx, at: Date.now() } })
-      if (rows.length) patchTab(root, null, { dust: { rows, at: Date.now() } })
+      if (rows.length) patchTab(root, null, (s) => ({ dust: addDust(s.dust, rows, Date.now()) }))
       // What came out of a stash is uncommitted work: show it.
       if (/^stash-(pop|apply|branch|file)$/.test(action.kind)) void get().select(root, WIP)
       if (action.kind === 'commit') patchTab(root, null, { draft: { summary: '', body: '', amend: false } })
@@ -809,11 +828,12 @@ export const useStore = create<State>((set, get) => {
       else void get().openDiff(root, req)
     },
 
-    async refreshDiff(root) {
+    async refreshDiff(root, quiet) {
       const c = tab(root)?.compare
       if (c) {
-        const r = await api().compare(root, c.hash)
-        patchTab(root, null, (t) => (t.compare?.hash === c.hash ? { compare: r.ok ? { hash: c.hash, files: r.value } : { hash: c.hash, error: r.error } } : {}))
+        const r = await api().compare(root, c.hash, quiet)
+        const kept = quiet && r.ok && same(r.value, c.files)
+        patchTab(root, null, (t) => (!kept && t.compare?.hash === c.hash ? { compare: r.ok ? { hash: c.hash, files: r.value } : { hash: c.hash, error: r.error } } : {}))
       }
       const d = tab(root)?.diff
       if (!d || (d.req.kind !== 'work' && d.req.kind !== 'against')) return
@@ -831,19 +851,19 @@ export const useStore = create<State>((set, get) => {
         else if (!req.staged && !hasUnstaged && hasStaged) next = { kind: 'work', path: f.path, staged: true, from: f.from }
         else if (req.untracked) next = { kind: 'work', path: f.path, staged: hasStaged, from: f.from }
       }
-      const r = await api().diff(root, next)
+      const r = await api().diff(root, next, quiet)
+      // Nothing new: what is picked, scrolled or selected in it stays as it is.
+      if (quiet && r.ok && diffKey(next) === key && !d.error && same(r.value.file, d.value)) return
       patchTab(root, null, (t) => {
         if (!t.diff || diffKey(t.diff.req) !== key) return {}
         if (!r.ok) return { diff: { ...t.diff, error: r.error } }
-        const same = diffKey(next) === key
-        // Keep picks only if the lines are still there.
-        const valid = new Set(r.value.file ? changeKeys(r.value.file) : [])
+        const stays = diffKey(next) === key
         return {
           diff: {
             req: next,
             value: r.value.file,
             truncated: r.value.truncated,
-            sel: same ? t.diff.sel.filter((k) => valid.has(k)) : [],
+            sel: stays ? keepPicks(t.diff.value, t.diff.sel, r.value.file) : [],
             anchor: undefined
           }
         }

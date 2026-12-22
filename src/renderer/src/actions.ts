@@ -2,7 +2,7 @@
 import { commandLines, type WriteAction } from '@shared/commands'
 import { formatCommand } from '@shared/gitParse'
 import { ruleBlock } from '@shared/rules'
-import type { Ref, RefList, RepoRules, WorkStatus } from '@shared/types'
+import type { Ref, RefList, RepoRules, WorkStatus, Worktree } from '@shared/types'
 
 export interface RepoView {
   refs?: RefList
@@ -44,6 +44,15 @@ export function switchAction(v: RepoView, ref: { kind: string; name: string }): 
     return { kind: 'switch-track', name: local, remoteRef: ref.name }
   }
   return null
+}
+
+/**
+ * The other folder that has this branch checked out (for a remote branch: its local one). git lets a
+ * branch be checked out only once, so going to it means going to that folder.
+ */
+export function worktreeOf(v: RepoView, ref: { kind: string; name: string }): Worktree | undefined {
+  const a = switchAction(v, ref)
+  return a?.kind === 'switch' ? v.refs?.worktrees?.find((w) => w.branch === a.name) : undefined
 }
 
 type Named = { kind: string; name: string }

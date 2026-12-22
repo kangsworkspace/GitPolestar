@@ -455,6 +455,7 @@ function FailBand({ tab, band }: { tab: Tab; band: Extract<BandT, { k: 'fail' }>
       )
       break
     case 'ssh-host':
+    case 'unseen':
     case 'sign':
     case 'timeout':
       buttons = terminal

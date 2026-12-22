@@ -10,6 +10,7 @@ export type FailKind =
   | 'ssh-host' //     unknown host key
   | 'behind' //       push rejected: remote has commits we don't
   | 'stale-lease' //  --force-with-lease refused
+  | 'unseen' //       --force-if-includes refused: fetched, but never part of this branch
   | 'protected' //    remote protected-branch rule
   | 'remote-rejected' // other server-side hook
   | 'diverged' //     pull --ff-only cannot fast-forward
@@ -54,6 +55,7 @@ const RULES: [FailKind, RegExp][] = [
   ['identity', /Please tell me who you are|Author identity unknown|Committer identity unknown|empty ident name|unable to auto-detect email address/i],
   ['protected', /protected branch|GH006|GH013/i],
   ['stale-lease', /\(stale info\)/],
+  ['unseen', /\(remote ref updated since checkout\)/],
   ['behind', /\[rejected\][^\n]*\((fetch first|non-fast-forward)\)|Updates were rejected because the (remote contains work|tip of your current branch is behind)/],
   ['remote-rejected', /\[remote rejected\]|pre-receive hook declined/],
   ['diverged', /Not possible to fast-forward|Diverging branches can't be fast-forwarded|have diverged/i],

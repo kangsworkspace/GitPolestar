@@ -29,6 +29,7 @@ describe('classifyFailure', () => {
     ).toBe('protected')
     expect(k(' ! [remote rejected] main -> main (pre-receive hook declined)')).toBe('remote-rejected')
     expect(k(' ! [rejected]        main -> main (stale info)')).toBe('stale-lease')
+    expect(k(" ! [rejected]        main -> main (remote ref updated since checkout)\nerror: failed to push some refs to 'x'\nhint: Updates were rejected because the tip of the remote-tracking branch has\n")).toBe('unseen')
   })
 
   it('pull / switch / stash / branch', () => {

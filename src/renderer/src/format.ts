@@ -15,6 +15,16 @@ export function shortDate(unix: number, now = new Date()): string {
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`
 }
 
+/** 「3주 전」, for things that are kept: today and yesterday as shortDate says them. */
+export function ago(unix: number, now = new Date()): string {
+  if (!unix) return ''
+  const day = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())
+  const days = (day(now) - day(new Date(unix * 1000))) / 86_400_000
+  if (days < 2) return shortDate(unix, now)
+  const [n, unit] = days < 7 ? [days, 'day' as const] : days < 30 ? [days / 7, 'week' as const] : days < 365 ? [days / 30, 'month' as const] : [days / 365, 'year' as const]
+  return new Intl.RelativeTimeFormat(getLang()).format(-Math.floor(n), unit)
+}
+
 export function fullDate(unix: number): string {
   if (!unix) return ''
   const d = new Date(unix * 1000)
