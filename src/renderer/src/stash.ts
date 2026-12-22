@@ -1,7 +1,7 @@
 // Stash · Pop: what the buttons do, and the stash items of every right-click menu (menus.ts shows them).
 import type { WriteAction } from '@shared/commands'
 import { t } from '@shared/i18n'
-import { filesName, needsAside, nextName, stashParts, stashTitle } from '@shared/stash'
+import { canStash, filesName, needsAside, nextName, stashParts, stashTitle } from '@shared/stash'
 import type { ChangedFile, StashEntry, StatusFile } from '@shared/types'
 import { SEP, type Entry } from './menuKit'
 import { useStore, type Tab } from './store'
@@ -57,16 +57,18 @@ export function stashWorkItems(tab: Tab): Entry[] {
 }
 
 /** Only these files: staged or not, new ones too. Files staged besides them stay staged. */
-export function stashFilesAction(tab: Tab, files: StatusFile[]): WriteAction {
+export function stashFilesAction(tab: Tab, picked: StatusFile[]): WriteAction {
+  const files = picked.filter(canStash)
   const paths = [...new Set(files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])))]
   return { kind: 'stash-push', message: filesName([...new Set(files.map((f) => f.path))]), paths, ...(needsAside(tab.status, paths) ? { aside: true } : {}) }
 }
 
 /** Files picked in the commit panel. */
 export function stashFileItems(tab: Tab, files: StatusFile[]): Entry[] {
-  const names = new Set(files.map((f) => f.path))
+  const can = files.filter(canStash)
+  const names = new Set((can.length ? can : files).map((f) => f.path))
   const what = names.size === 1 ? filesName([...names]) : t('common.files', { n: names.size })
-  return [{ id: 'stash-files', label: t('stash.menu.files', { what }), enabled: !stashOff(tab) && !tab.repo?.running, run: () => void st().run(tab.root, stashFilesAction(tab, files)) }]
+  return [{ id: 'stash-files', label: t('stash.menu.files', { what }), enabled: can.length > 0 && !stashOff(tab) && !tab.repo?.running, run: () => void st().run(tab.root, stashFilesAction(tab, can)) }]
 }
 
 /** A stash, wherever it is shown: its graph row · the sidebar · 「더 보기」. */

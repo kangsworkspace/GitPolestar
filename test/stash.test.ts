@@ -4,11 +4,14 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Hub } from '../src/main/git/hub'
+import { readStashFiles } from '../src/main/git/stash'
 import { readCommit, readDiff, readRefs, readStatus } from '../src/main/git/repo'
 import { commandFor, commandLines, type WriteAction } from '../src/shared/commands'
 import { formatCommand } from '../src/shared/gitParse'
 import { filesName, needsAside, nextName, pushedDown, renamed, stashParts, stashTitle } from '../src/shared/stash'
-import type { RepoState, StashEntry } from '../src/shared/types'
+import { stashFileItems, stashFilesAction } from '../src/renderer/src/stash'
+import type { Tab } from '../src/renderer/src/store'
+import type { RepoState, StashEntry, WorkStatus } from '../src/shared/types'
 import { cleanup, commit, git, repo, write } from './helpers/repo'
 
 const hubs: Hub[] = []
@@ -141,6 +144,85 @@ describe('stash some of it', () => {
     write(r, 'a.ts', 'x\n')
     git(r, 'add', 'a.ts')
     expect([needsAside(await st(), ['a.ts']), needsAside(await st(), ['b.ts'])]).toEqual([false, true])
+  })
+
+  describe('one file in every state, as the menu does it', () => {
+    const long = Array.from({ length: 20 }, (_, i) => `line ${i}`).join('\n') + '\n'
+    const renamedFile = (r: string) => git(r, 'mv', 'old.ts', 'new.ts')
+    const fresh = (r: string) => (write(r, 'new.ts', 'n\n'), git(r, 'add', 'new.ts'))
+    const states: Record<string, (r: string) => void> = {
+      R: renamedFile,
+      RM: (r) => (renamedFile(r), write(r, 'new.ts', `${long}more\n`)),
+      '.R': (r) => (renamedFile(r), git(r, 'reset', '-q'), git(r, 'add', '-N', 'new.ts')),
+      '.A': (r) => (write(r, 'new.ts', 'n\n'), git(r, 'add', '-N', 'new.ts')),
+      AM: (r) => (fresh(r), write(r, 'new.ts', 'n2\n'))
+    }
+    const work = async (r: string): Promise<WorkStatus> => { const x = await readStatus(r); if (!x.ok) throw new Error('status'); return x.value }
+    const tabOf = (status: WorkStatus) => ({ root: 'r', status, repo: {}, refs: { head: { hash: 'h' } } }) as unknown as Tab
+    const seen = (r: string) => ['old.ts', 'new.ts', 'other.ts'].map((f) => existsSync(join(r, f)) && read(r, f))
+    const two = () => { const r = repo(); commit(r, 'old.ts', long); commit(r, 'other.ts', 'o'); return r }
+
+    for (const [name, make] of Object.entries(states)) for (const staged of [false, true]) {
+      it(`${name}${staged ? ' · another one staged' : ''}: stashed, and Pop brings it back`, async () => {
+        const r = two()
+        const { hub } = hubFor()
+        make(r)
+        write(r, 'other.ts', 'changed\n')
+        if (staged) git(r, 'add', 'other.ts')
+        const [st, before] = [await work(r), seen(r)]
+        expect((await hub.write(r, stashFilesAction(tabOf(st), st.files.filter((f) => f.path !== 'other.ts')))).ok).toBe(true)
+        expect([status(r), (await stashes(r)).length]).toEqual([[staged ? 'M  other.ts' : ' M other.ts'], 1])
+        expect((await hub.write(r, { kind: 'stash-pop' })).ok).toBe(true)
+        expect([seen(r), await stashes(r)]).toEqual([before, []])
+      })
+    }
+
+    it('staged, then deleted (AD · RD): only the index has it and no stash can hold that — it is left alone', async () => {
+      for (const make of [fresh, renamedFile]) {
+        const r = two()
+        const { hub } = hubFor()
+        make(r)
+        rmSync(join(r, 'new.ts'))
+        const gone = await work(r)
+        expect(stashFileItems(tabOf(gone), gone.files).map((x) => 'enabled' in x && x.enabled)).toEqual([false])
+        // Picked with another one: that one goes, this one stays staged.
+        write(r, 'other.ts', 'changed\n')
+        const was = status(r).filter((x) => !x.includes('other.ts'))
+        const st = await work(r)
+        expect(stashFileItems(tabOf(st), st.files).map((x) => 'enabled' in x && x.enabled)).toEqual([true])
+        expect((await hub.write(r, stashFilesAction(tabOf(st), st.files))).ok).toBe(true)
+        expect([status(r), (await stashes(r)).map(stashTitle)]).toEqual([was, ['other.ts']])
+      }
+    })
+
+    it('the window had not seen the rename yet: git stashes, then fails — no stash is left behind', async () => {
+      const r = two()
+      const { hub } = hubFor()
+      renamedFile(r)
+      const was = [status(r), seen(r)]
+      expect((await hub.write(r, { kind: 'stash-push', message: 'x', paths: ['new.ts', 'old.ts'] })).ok).toBe(false)
+      expect([status(r), seen(r)]).toEqual(was)
+      expect(await stashes(r)).toEqual([])
+    })
+
+    it('… but when git already took the files away, the stash is the only copy and stays', async () => {
+      const r = two()
+      const { hub } = hubFor()
+      fresh(r)
+      rmSync(join(r, 'new.ts'))
+      expect((await hub.write(r, { kind: 'stash-push', message: 'x', paths: ['new.ts'] })).ok).toBe(false)
+      expect([status(r), (await stashes(r)).length]).toEqual([[], 1])
+    })
+
+    it('nothing to stash after all: what is staged stays staged', async () => {
+      const r = two()
+      const { hub } = hubFor()
+      fresh(r)
+      rmSync(join(r, 'new.ts'))
+      const was = status(r)
+      await hub.write(r, { kind: 'stash-push', message: 'x', paths: ['new.ts'], aside: true })
+      expect([status(r), await stashes(r)]).toEqual([was, []])
+    })
   })
 
   it('a failure in the middle puts the staged state back', async () => {
@@ -402,6 +484,22 @@ describe('pop', () => {
     expect(await c.hub.conflict(c.r)).toBeNull()
     expect([a.left(), b.left(), c.left()]).toEqual([[], [], []])
   })
+})
+
+it('how many files each one holds, new ones too', async () => {
+  const r = three()
+  const { hub } = hubFor()
+  expect(await readStashFiles(r)).toEqual({})
+  write(r, 'a.ts', 'one\n')
+  await hub.write(r, { kind: 'stash-push', message: '하나' })
+  write(r, 'a.ts', 'two\n')
+  write(r, '새 파일.ts', 'new\n')
+  write(r, 'b c.ts', 'new\n')
+  await hub.write(r, { kind: 'stash-push', message: '셋' })
+  write(r, 'only new.ts', 'new\n')
+  await hub.write(r, { kind: 'stash-push', message: '새것만' })
+  const n = await readStashFiles(r)
+  expect((await stashes(r)).map((s) => n[s.hash])).toEqual([1, 3, 1])
 })
 
 it('folders: a file in one, stashed alone and applied alone', async () => {

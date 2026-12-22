@@ -33,6 +33,19 @@ describe('the motion list and its drawings (scripts/brand-assets.mjs)', () => {
     }
   })
 
+  it('실행 취소 is told by stars alone; 올리기 has a place in the sky the star comes to (결정 12-22)', () => {
+    const [undo, push, css] = [join(FX, 'undo.svg'), join(FX, 'push.svg'), join(SRC, 'motion.css')].map((p) => readFileSync(p, 'utf8'))
+    // The sky turns back about the polestar: every star runs back along its own trail, no arrow.
+    const stars = undo.match(/<g class="b">(.*?)<\/g>/)?.[1].match(/<path/g)?.length
+    expect([undo.includes('class="r"'), stars, undo.match(/class="a"/g)?.length]).toEqual([false, 4, 4])
+    expect(css).toMatch(/\.fx-undo \.b \{[^}]*transform-origin: calc\(var\(--bw\) \* 32\) calc\(var\(--bw\) \* 25\)/)
+    // The way in the drawing (its trail) and the way of the star are one, and it ends in the empty place.
+    const way = push.match(/class="a"[^>]* d="(M[^"]+)"/)?.[1]
+    expect(css).toContain(`offset-path: path("${way}")`)
+    expect(push).toMatch(/class="g" d="M48 4Q/)
+    expect(way).toMatch(/48 10$/)
+  })
+
   it('motion.css moves every drawing that has a story (a rule per kind)', () => {
     const css = strip(readFileSync(join(SRC, 'motion.css'), 'utf8'))
     for (const k of MOTION_KINDS) expect([k, new RegExp(`\\.fx-${k}\\b[^{]*\\{[^}]*animation`).test(css)]).toEqual([k, true])
@@ -40,7 +53,7 @@ describe('the motion list and its drawings (scripts/brand-assets.mjs)', () => {
 })
 
 describe('「움직임 줄이기」: nothing moves unless html[data-motion="on"]', () => {
-  for (const f of ['motion.css', 'styles.css', 'conflict.css', 'rebase.css']) {
+  for (const f of ['motion.css', 'pop.css', 'styles.css', 'conflict.css', 'rebase.css']) {
     it(`${f}: every animation rule is under html[data-motion='on']`, () => {
       const css = strip(readFileSync(join(SRC, f), 'utf8')).replace(/@keyframes[^{]+\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '')
       const bad: string[] = []

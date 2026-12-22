@@ -11,7 +11,7 @@ import {
   parseShow,
   parseStatusV2
 } from '../src/shared/gitParse'
-import { chipsFor, parseTrack, shortDate } from '../src/renderer/src/format'
+import { ago, chipsFor, parseTrack, shortDate } from '../src/renderer/src/format'
 
 describe('parseLog', () => {
   const commits = parseLog(readFileSync(join(__dirname, 'fixtures', 'shop-web.log'), 'utf8'))
@@ -154,5 +154,11 @@ describe('command display', () => {
     expect(shortDate(new Date(2026, 11, 8, 9).getTime() / 1000, now)).toBe('어제')
     expect(shortDate(new Date(2026, 1, 2).getTime() / 1000, now)).toBe('2월 2일')
     expect(shortDate(new Date(2025, 2, 4).getTime() / 1000, now)).toBe('2025.3.4')
+  })
+
+  it('how long ago, for things kept a long time', () => {
+    const now = new Date(2026, 11, 9, 15, 0)
+    const at = (y: number, m: number, d: number) => ago(new Date(y, m - 1, d, 9).getTime() / 1000, now)
+    expect([at(2026, 12, 9), at(2026, 12, 8), at(2026, 12, 6), at(2026, 11, 18), at(2026, 9, 30), at(2025, 11, 1), ago(0, now)]).toEqual(['오늘 09:00', '어제', '3일 전', '3주 전', '2개월 전', '1년 전', ''])
   })
 })

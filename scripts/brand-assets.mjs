@@ -159,11 +159,13 @@ ${fhalo(k, 32, 22, 15, 'glow', 'h')}${fghost(32, 22, 7.5)}${fg('b', fstar(32, 22
   // reset: 별들이 희미해지며 뒤로 물러난다
   reset: (k) => `${fline('M12 34L30 26', 'a2')}${fline('M30 26L50 16', 'a')}${fhalo(k, 12, 34, 11)}${fstar(12, 34, 5.5)}
 ${fg('b', fstar(30, 26, 4.8))}${fg('c', fstar(50, 16, 4.8))}`,
-  // push: 별빛이 하늘 위로 쏘아 올라간다
-  push: (k) => `${fdot(10, 12, 1)}${fdot(54, 30, 0.9, 'tw t1')}
-<path class="a" pathLength="1" d="M32 33V3" stroke="${sc('acc')}" stroke-width="${FW * 2.4}" stroke-dasharray=".28 1"/>
-<path class="a2" pathLength="1" d="M32 33V3" stroke="${sc('star')}" stroke-width="${FW}" stroke-dasharray=".14 1"/>
-${fhalo(k, 32, 39, 12, 'acc', 'h')}${fstar(32, 39, 6, sc('acc'))}${fg('b', `<path d="${sparkle(32, 4, 3.4)}" fill="${sc('star')}"/>`)}`,
+  // push: 내 별이 하늘로 올라가 별자리의 빈자리를 채우고 이어진다 (결정 12-22). 아래 = 내 컴퓨터, 위 = 원격.
+  // a 의 길은 motion.css 의 offset-path 와 같다 (test/motion.test.ts)
+  push: (k) => `<path d="M6 30H58" stroke="${sc('mute')}" stroke-width="1" stroke-dasharray="1.5 3" opacity=".6"/>
+${fline('M12 12L29 16')}${fline('M29 16L48 10', 'd')}${fstar(12, 12, 4)}${fstar(29, 16, 4.4)}${fghost(48, 10, 6, 'g')}
+<path class="a" pathLength="1" d="M26 40Q46 38 48 10" stroke="${sc('acc')}" stroke-width="${FW * 1.7}"/>
+${fhalo(k, 48, 10, 13, 'acc', 'h')}<circle class="c" cx="48" cy="10" r="6" stroke="${sc('acc')}" stroke-width="${FW}"/>
+${fg('b', fstar(0, 0, 5.6, sc('acc')))}${fg('s', fstar(26, 40, 5.6, sc('acc')))}`,
   // fetch: 별똥별이 내려와 옅은 별로 앉는다 — 아직 내 별자리 밖
   fetch: (k) => `${fline('M10 38L24 30')}${fstar(10, 38, 3.5)}${fstar(24, 30, 5)}
 ${fg('a', `<path d="M54 4L44 13" stroke="${sc('acc')}" stroke-width="${FW * 2}" opacity=".35"/><path d="M50 8L44 13" stroke="${sc('acc')}" stroke-width="${FW * 3}" opacity=".6"/><circle cx="43" cy="14" r="2.6" fill="${sc('acc')}"/>`)}
@@ -183,11 +185,14 @@ ${fhalo(k, 26, 26, 22, 'glow', 'h')}${fg('b', fstar(26, 26, 7))}
   // 지우기: 별이 조용히 사라진다
   delete: (k) => `${fline('M12 36L32 24', 'a')}${fstar(12, 36, 4)}${fg('b', fstar(32, 24, 6))}
 ${fg('d1', `<circle cx="32" cy="24" r="1.2" fill="${sc('mute')}"/>`)}${fg('d2', `<circle cx="32" cy="24" r="1" fill="${sc('mute')}"/>`)}${fg('d3', `<circle cx="32" cy="24" r="1.1" fill="${sc('mute')}"/>`)}`,
-  // Undo: 별 궤적이 되감긴다
-  undo: (k) => `${fstar(12, 36, 4)}
-<path class="a" pathLength="1" d="M12 36Q22 12 50 14" stroke="${sc('line')}" stroke-width="${FW * 1.3}" opacity=".8" stroke-dasharray="1 1"/>
-<g class="r"><path d="M44 36A6 6 0 1 0 38 30" stroke="${sc('acc')}" stroke-width="${FW * 1.4}"/><path d="M35 27.5L38 30L40.5 26.8" stroke="${sc('acc')}" stroke-width="${FW * 1.4}"/></g>
-${fg('b', fstar(50, 14, 5.5))}`,
+  // Undo: 북극성을 두고 하늘이 거꾸로 돌아 별자리가 전 모습으로 (결정 12-22). 꼬리는 별이 온 길, 100도
+  undo: (k) => {
+    const at = (r, deg) => [f(32 + r * Math.cos((deg * Math.PI) / 180)), f(25 + r * Math.sin((deg * Math.PI) / 180))]
+    const sky = [[12.5, 205, 3.6], [17, 262, 4.2], [20.5, 318, 4.6], [14, 20, 3.4]]
+    return `${sky.map(([r, deg]) => `<path class="a" pathLength="1" d="M${at(r, deg).join(' ')}A${r} ${r} 0 0 1 ${at(r, deg + 100).join(' ')}" stroke="${sc('star')}" stroke-width="${FW * 1.15}"/>`).join('')}
+${fline(`M${sky.map(([r, deg]) => at(r, deg).join(' ')).join('L')}`, 'c')}${fg('b', sky.map(([r, deg, size]) => fstar(...at(r, deg), size)).join(''))}
+${fhalo(k, 32, 25, 12, 'acc', 'h')}${fg('d', fstar(32, 25, 6.2, sc('acc')))}`
+  },
   // 충돌 예상: 두 별이 서로 끌려 가까워진다 — 아직 안 부딪힘
   approach: (k) => `${fdot(8, 10, 1)}${fdot(56, 40, 0.9, 'tw t1')}
 <path class="p" d="M22 24H42" stroke="${sc('err')}" stroke-width="${FW}" stroke-dasharray="1.4 2.2" opacity=".75"/>

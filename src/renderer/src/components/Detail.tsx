@@ -40,8 +40,9 @@ function Selected({ tab, laneCount }: { tab: Tab; laneCount: number }) {
   const stopped = useConflict((s) => !!s.repos[tab.root]?.c)
 
   if (!sel) return <aside className="detail empty-detail" />
-  // While stopped on conflicts the uncommitted row is the conflict list (M4a).
-  if (sel === WIP) return stopped ? <ConflictPanel tab={tab} /> : <CommitPanel tab={tab} />
+  // While stopped on conflicts the uncommitted row is the conflict list (M4a). Each tab its own panel: the files
+  // picked in one must not be picked in another that has the same names.
+  if (sel === WIP) return stopped ? <ConflictPanel tab={tab} /> : <CommitPanel key={tab.root} tab={tab} />
 
   const idx = tab.index.get(sel)
   const commit = idx === undefined ? undefined : tab.list[idx]

@@ -10,8 +10,11 @@ import { useStore, type Tab } from './store'
 
 const run = (tab: Tab, a: WriteAction) => () => void useStore.getState().run(tab.root, a)
 
-/** Both names of a renamed file: git needs the old one too. */
-export const bothPaths = (f: StatusFile): string[] => (f.from ? [f.path, f.from] : [f.path])
+/**
+ * Both names of a file renamed on this side (`u` 담기 전 · `s` 담김): git needs the old one too. Not when only the other
+ * side is the rename (RM): the index has no such file any more, and git refuses the whole command.
+ */
+export const bothPaths = (f: StatusFile, side: 'u' | 's'): string[] => (f.from && (side === 'u' ? f.y : f.x) === 'R' ? [f.path, f.from] : [f.path])
 
 /** Throwing one uncommitted file's changes away; null = not for this one. */
 export function discardAction(f: StatusFile): WriteAction | null {
@@ -52,8 +55,8 @@ export function workFileMenu(tab: Tab, f: StatusFile, kind: 'u' | 's'): void {
   const gone = kind === 'u' ? f.y === 'D' : f.x === 'D'
   void popup([
     kind === 'u'
-      ? { label: t('commit.stage'), run: run(tab, { kind: 'stage', paths: bothPaths(f) }) }
-      : { label: t('commit.unstage'), run: run(tab, { kind: 'unstage', paths: bothPaths(f), unborn: isUnborn(tab) }) },
+      ? { label: t('commit.stage'), run: run(tab, { kind: 'stage', paths: bothPaths(f, 'u') }) }
+      : { label: t('commit.unstage'), run: run(tab, { kind: 'unstage', paths: bothPaths(f, 's'), unborn: isUnborn(tab) }) },
     ...(kind === 'u' ? [{ label: t('common.discardAsk'), enabled: !!discard, run: () => discard && run(tab, discard)() }] : []),
     ...stashFileItems(tab, [f]),
     SEP,
