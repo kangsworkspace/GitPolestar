@@ -56,6 +56,10 @@ interface Session {
   autoFetchError?: string
   /** … because the network was away: that passes by itself, so the clock goes on */
   offline?: boolean
+  /** The clock's own fetch runs · when the one before it was · it was stopped for a click */
+  autoFetching?: boolean
+  fetchedBefore: number
+  gaveWay?: boolean
   /** Its tab is closed; a write is still being finished */
   left?: boolean
   /** Undo slot: the last app action that changed something (M3) */
@@ -75,6 +79,12 @@ interface Session {
   lastFetch: number
   /** interactive rebase: folder with the todo and reword messages, kept until the rebase ends */
   rebaseTmp?: string
+}
+
+/** HEAD and every ref, as one string: did anything move? */
+async function refsNow(root: string): Promise<string> {
+  const [h, r] = await Promise.all([readHead(root), runGit(root, ['for-each-ref', '--format=%(objectname)%(refname)'], { quiet: true })])
+  return `${h.branch}\n${h.head}\n${r.stdout}`
 }
 
 export class Hub {
@@ -97,7 +107,7 @@ export class Hub {
   private session(root: string): Session {
     let s = this.sessions.get(root)
     if (!s) {
-      s = { slow: false, progressAt: 0, undo: null, lastFetch: Date.now() }
+      s = { slow: false, progressAt: 0, undo: null, lastFetch: Date.now(), fetchedBefore: 0 }
       this.sessions.set(root, s)
     }
     return s
@@ -125,7 +135,7 @@ export class Hub {
     if (r.code !== 0) return
     const [g, c] = r.stdout.trim().split('\n')
     const abs = (p: string) => (isAbsolute(p) ? p : resolve(root, p))
-    const w = new RepoWatcher(abs(g), abs(c ?? g), () => this.external(root), this.opts.watch)
+    const w = new RepoWatcher(abs(g), abs(c ?? g), () => this.external(root), { ...this.opts.watch, look: () => refsNow(root) })
     s.watcher = w
     await w.start()
   }
@@ -280,6 +290,7 @@ export class Hub {
    * remote add + push). Same queue, progress, 「중단」 and reload as a write. `undoOff` = why Undo stops here.
    */
   async job<T>(root: string, label: string, fn: (ctl: { signal: AbortSignal; progress: (chunk: string) => void }) => Promise<T>, undoOff?: (r: T) => string | null): Promise<T> {
+    this.passFetch(root)
     return this.queues.get(root).write(label, async () => {
       const s = this.session(root)
       const abort = new AbortController()
@@ -338,6 +349,8 @@ export class Hub {
     }
 
     const q = this.queues.get(root)
+    if (!opt.auto) this.passFetch(root)
+    let was = ''
     return q.write(spec.label, async (): Promise<WriteResult> => {
       // Its hooks need the terminal's PATH (opened from Finder: read at start).
       await shellPathReady()
@@ -352,12 +365,23 @@ export class Hub {
         action = there
         spec = commandFor(action)
       }
+      const since = action.kind === 'rebase-i' ? action.head : action.kind === 'commit' && action.amend ? action.of : undefined
+      if (since) {
+        // Made for the commit that was on top then. Another one now (a terminal, an agent): it would be dropped · overwritten.
+        const now = await readHead(root)
+        if (now.head !== since || (action.kind === 'rebase-i' && action.branch && now.branch !== action.branch)) {
+          return { ok: false, args: spec.args, code: null, ms: 0, stdout: '', stderr: '', failure: { kind: 'moved', title: t('err.headMoved') } }
+        }
+      }
       if (action.kind === 'restore-file' && !action.dirty && (await hasOwnContent(root, action.path))) {
         // Asked as if nothing were lost: the window asks again, with the strong warning.
         return { ok: false, args: spec.args, code: null, ms: 0, stdout: '', stderr: '', failure: { kind: 'dirty', title: t('cmd.restoreFile.dirty') } }
       }
+      if (action.kind === 'fetch') was = await refsNow(root)
       const abort = new AbortController()
       s.abort = abort
+      s.autoFetching = !!opt.auto
+      s.gaveWay = false
       s.slow = false
       s.progress = undefined
       s.watcher?.beginWrite()
@@ -392,7 +416,7 @@ export class Hub {
             files.push(f)
           }
           const todo = join(s.rebaseTmp, 'git-rebase-todo')
-          await writeFile(todo, buildTodo(action.items, (n) => shQuote(files[n - 1])))
+          await writeFile(todo, buildTodo(action.items, (n) => shQuote(files[n - 1]), shQuote(join(s.rebaseTmp, 'at'))))
           env = { GIT_SEQUENCE_EDITOR: `cp -- ${shQuote(todo)}` }
         } else if (action.kind === 'resolve-save') {
           // The merge view's result goes into the working file, then `git add` marks it resolved.
@@ -458,7 +482,8 @@ export class Hub {
           const n = /No local changes to save|nothing to commit/i.exec(r.stdout + r.stderr)
           if (n) res.notice = n[0]
         }
-        if (opt.auto) {
+        if (opt.auto && s.gaveWay) s.lastFetch = s.fetchedBefore
+        else if (opt.auto) {
           s.autoFetchError = ok ? undefined : res.failure?.title
           s.offline = !ok && res.failure?.kind === 'network'
         }
@@ -478,17 +503,20 @@ export class Hub {
       } finally {
         if (dir) await rm(dir, { recursive: true, force: true })
         s.abort = undefined
+        s.autoFetching = false
         s.slow = false
         s.progress = undefined
         s.watcher?.endWrite()
         this.log.close(root)
         this.emitState(root)
       }
-    }, action.kind).then((res) => {
+    }, action.kind).then(async (res) => {
       // One reload per write — the watcher stays quiet about our own changes.
       // An automatic fetch that brought nothing new does not reload at all.
       const fetchedNothing = action.kind === 'fetch' && res.ok && !/->/.test(res.stderr)
       if (!fetchedNothing) this.events.changed(root, opt.auto ? 'auto' : 'self')
+      // … unless something else happened meanwhile (a commit in a terminal): the watcher kept quiet about that too.
+      else if (this.sessions.get(root)?.watcher?.missed || (await refsNow(root)) !== was) this.external(root)
       return res
     })
   }
@@ -586,11 +614,20 @@ export class Hub {
       const m = fetchMinutes(await this.rules(root), this.fetchDefault)
       if (!fetchDue(s.lastFetch, m, now)) continue
       if (!(await this.hasRemote(root))) continue
+      s.fetchedBefore = s.lastFetch
       s.lastFetch = now
       due.push(root)
       void this.write(root, { kind: 'fetch' }, { auto: true })
     }
     return due
+  }
+
+  /** The clock's own fetch on a slow line must not keep a click waiting: it stops, and comes again. */
+  private passFetch(root: string): void {
+    const s = this.sessions.get(root)
+    if (!s?.autoFetching) return
+    s.gaveWay = true
+    s.abort?.abort()
   }
 
   private async hasRemote(root: string): Promise<boolean> {

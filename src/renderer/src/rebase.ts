@@ -27,6 +27,8 @@ export interface RebaseEdit {
 interface RState {
   edits: Record<string, RebaseEdit | undefined>
   open(root: string, from: string): Promise<void>
+  /** HEAD moved while the list was open: commits that came are added, what was chosen stays */
+  follow(root: string): Promise<void>
   close(root: string): void
   select(root: string, i: number): void
   setOp(root: string, i: number, op: TodoOp): void
@@ -48,6 +50,7 @@ export function rebaseAction(e: RebaseEdit): WriteAction | null {
     base: e.plan.base,
     branch: e.plan.branch ?? undefined,
     items: e.items,
+    head: e.plan.head,
     pushed: e.plan.commits.filter((c) => c.pushed && e.items.some((i) => i.hash === c.hash)).length,
     what: e.plan.baseName
   }
@@ -72,6 +75,21 @@ export const useRebase = create<RState>((set, get) => {
         const items: TodoItem[] = r.value.commits.map((c) => ({ op: 'pick', hash: c.hash, subject: c.subject, message: c.message }))
         return { plan: r.value, items, original: items.map((i) => i.hash), sel: Math.max(0, items.length - 1) }
       })
+    },
+
+    async follow(root) {
+      const e = get().edits[root]
+      if (!e?.plan) return
+      const r = await window.tail.rebasePlan(root, e.from)
+      const now = get().edits[root]
+      if (now?.plan !== e.plan) return
+      if (!r.ok || r.value.branch !== e.plan!.branch) return get().close(root)
+      const there = new Set(r.value.commits.map((c) => c.hash))
+      // Rewritten below: nothing chosen here fits any more.
+      if (!now.items.every((i) => there.has(i.hash))) return void get().open(root, e.from)
+      const had = new Set(now.original)
+      const fresh: TodoItem[] = r.value.commits.filter((c) => !had.has(c.hash)).map((c) => ({ op: 'pick', hash: c.hash, subject: c.subject, message: c.message }))
+      patch(root, (x) => ({ plan: r.value, items: [...x.items, ...fresh], original: r.value.commits.map((c) => c.hash), confirm: false }))
     },
 
     close(root) {
@@ -135,6 +153,17 @@ export const useRebase = create<RState>((set, get) => {
       else patch(root, () => ({ confirm: false }))
       return ok
     }
+  }
+})
+
+// The list is of the commits up to HEAD: when that moves (a terminal, an agent), it follows.
+useStore.subscribe((s, was) => {
+  if (s.tabs === was.tabs) return
+  for (const t of s.tabs) {
+    const e = useRebase.getState().edits[t.root]
+    if (!e?.plan || t.repo?.running) continue
+    const old = was.tabs.find((x) => x.root === t.root)
+    if (old?.refs !== t.refs && t.refs && t.refs.head.hash !== e.plan.head) void useRebase.getState().follow(t.root)
   }
 })
 

@@ -89,6 +89,9 @@ export interface Draft {
   summary: string
   body: string
   amend: boolean
+  /** amend: the commit it was ticked for, and the message taken from it */
+  of?: string
+  filled?: string
 }
 
 export interface OpenError {
@@ -255,6 +258,12 @@ interface State {
 
 const api = () => window.tail
 
+/** 「마지막 커밋 수정」 is off again: HEAD is another commit now. Its message goes, unless it was edited. */
+export const unamend = (d: Draft): Draft => {
+  const own = d.filled !== undefined && (d.body ? `${d.summary}\n${d.body}` : d.summary) === d.filled
+  return own ? { summary: '', body: '', amend: false } : { summary: d.summary, body: d.body, amend: false }
+}
+
 function emptyTab(root: string, name: string): Tab {
   return {
     root,
@@ -376,7 +385,9 @@ export const useStore = create<State>((set, get) => {
       }
       const want = settings.activeTab ? (asSaved.get(settings.activeTab) ?? settings.activeTab) : settings.activeTab
       const act = want === '' ? null : want && tab(want) ? want : (get().tabs[0]?.root ?? null)
-      set({ active: act })
+      // Opened meanwhile (from the Dock, at start): that one stays in front.
+      if (get().active) persistTabs()
+      else set({ active: act })
       // 확대 is applied by the main process before the first paint; nothing to do here.
     },
 
@@ -546,7 +557,8 @@ export const useStore = create<State>((set, get) => {
         status: inTime ? status : t.status,
         selected,
         detail: selected ? t.detail : undefined,
-        focus: null
+        focus: null,
+        ...(t.draft?.amend && t.draft.of && t.draft.of !== refList?.head.hash ? { draft: unamend(t.draft) } : {})
       }))
       if (arrived.size) setTimeout(() => patchTab(root, null, (t) => (t.arrived === arrived ? { arrived: undefined } : {})), ARRIVED_MS)
       // Only what this read put on screen: a read that was overtaken tells nothing, the next one sees the same step.
@@ -766,7 +778,7 @@ export const useStore = create<State>((set, get) => {
       // What came out of a stash is uncommitted work: show it.
       if (/^stash-(pop|apply|branch|file)$/.test(action.kind)) void get().select(root, WIP)
       // Written while a slow hook ran: that is the next commit's message.
-      if (action.kind === 'commit') patchTab(root, null, (t) => ({ draft: t.draft === sent ? { summary: '', body: '', amend: false } : { ...t.draft, amend: false } }))
+      if (action.kind === 'commit') patchTab(root, null, (t) => ({ draft: t.draft.summary === sent?.summary && t.draft.body === sent.body ? { summary: '', body: '', amend: false } : { ...t.draft, amend: false } }))
       for (const next of opt.then ?? []) {
         if (!(await get().run(root, next, { confirmed: true }))) return false
       }

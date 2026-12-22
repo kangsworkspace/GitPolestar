@@ -13,6 +13,8 @@ export interface WatchOptions {
   maxWaitMs?: number
   /** Ignore events for this long after one of our own writes ends. Default 600 ms. */
   settleMs?: number
+  /** What the repository looks like now (refs): tells someone else's change in the settle time from our own late events */
+  look?: () => Promise<string>
 }
 
 /** Top-level files in the git dir that mean 「the graph or the work tree status changed」. */
@@ -37,6 +39,10 @@ export class RepoWatcher {
   private firstEventAt = 0
   private writing = 0
   private quietUntil = 0
+  private mark: Promise<string> | undefined
+  private late: ReturnType<typeof setTimeout> | null = null
+  /** Something changed while a write ran */
+  missed = false
   /** Events seen / fired / dropped — for tests and the status bar. */
   stats = { events: 0, fired: 0, dropped: 0 }
 
@@ -79,6 +85,8 @@ export class RepoWatcher {
     this.stats.events++
     if (this.writing > 0 || Date.now() < this.quietUntil) {
       this.stats.dropped++
+      if (this.writing > 0) this.missed = true
+      else this.lookLater()
       return
     }
     const now = Date.now()
@@ -87,6 +95,18 @@ export class RepoWatcher {
     const maxWait = this.opts.maxWaitMs ?? 2000
     const wait = Math.max(0, Math.min(this.opts.debounceMs ?? 300, this.firstEventAt + maxWait - now))
     this.timer = setTimeout(() => this.fire(), wait)
+  }
+
+  /** An event right after our own write: most likely its own, arriving late. Once it is quiet, see if refs moved since. */
+  private lookLater(): void {
+    const mark = this.mark
+    if (this.late || !mark || !this.opts.look) return
+    this.late = setTimeout(() => {
+      this.late = null
+      void Promise.all([mark, this.opts.look!()]).then(([was, now]) => {
+        if (was !== now && this.w && this.mark === mark && !this.writing) this.fire()
+      })
+    }, Math.max(0, this.quietUntil - Date.now()))
   }
 
   private fire(): void {
@@ -98,7 +118,7 @@ export class RepoWatcher {
 
   /** An app write starts: drop events (the app reloads once when it ends). */
   beginWrite(): void {
-    this.writing++
+    if (!this.writing++) this.missed = false
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = null
@@ -108,11 +128,13 @@ export class RepoWatcher {
   endWrite(): void {
     this.writing = Math.max(0, this.writing - 1)
     this.quietUntil = Date.now() + (this.opts.settleMs ?? 600)
+    this.mark = this.w ? this.opts.look?.() : undefined
   }
 
   async close(): Promise<void> {
     if (this.timer) clearTimeout(this.timer)
-    this.timer = null
+    if (this.late) clearTimeout(this.late)
+    this.timer = this.late = null
     await this.w?.close()
     this.w = null
   }

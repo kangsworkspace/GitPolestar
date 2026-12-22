@@ -1,10 +1,12 @@
 // Writes in the corners: a branch started from a remote one · a branch and a tag of one name · submodule and symlink
 // conflicts · a subject that starts with # · Undo of a stash with staged work · very many paths · settings on a full disk.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createServer, type AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Hub } from '../src/main/git/hub'
 import { cleanMessage, type ConflictState } from '../src/shared/conflict'
+import { diffArgs, showArgs } from '../src/shared/gitParse'
 import { readStatus } from '../src/main/git/repo'
 import { stashFilesAction } from '../src/renderer/src/stash'
 import type { Tab } from '../src/renderer/src/store'
@@ -275,6 +277,102 @@ describe('leaving while something is written', () => {
     expect(Date.now() - t0).toBeLessThan(800)
   })
 })
+
+it('amend: not when another commit is on top by now', async () => {
+  const r = repo()
+  const hub = hubFor()
+  const of = git(r, 'rev-parse', 'HEAD').trim()
+  commit(r, 'late.ts', 'from a terminal')
+  expect((await hub.write(r, { kind: 'commit', message: 'x', amend: true, of })).failure?.kind).toBe('moved')
+  expect(subject(r)).toBe('from a terminal')
+  expect((await hub.write(r, { kind: 'commit', message: 'x', amend: true, of: git(r, 'rev-parse', 'HEAD').trim() })).ok).toBe(true)
+})
+
+it('a stash of nothing: Undo stays with what came before, the older stash stays put', async () => {
+  const r = repo()
+  const hub = hubFor()
+  write(r, 'README.md', 'work\n')
+  git(r, 'stash', 'push', '-q')
+  expect((await hub.write(r, { kind: 'stash-push', message: '' })).notice).toBeTruthy()
+  await hub.undo(r)
+  expect(git(r, 'stash', 'list').trim().split('\n')).toHaveLength(1)
+  expect(status(r)).toEqual([])
+})
+
+it('Undo of a branch delete: it follows its remote branch again', async () => {
+  const { work } = repoWithOrigin()
+  git(work, 'switch', '-q', '-c', 'other')
+  const hub = hubFor()
+  expect((await hub.write(work, { kind: 'branch-delete', name: 'main', force: true })).ok).toBe(true)
+  expect((await hub.undo(work)).ok).toBe(true)
+  expect(git(work, 'for-each-ref', '--format=%(upstream:short)', 'refs/heads/main').trim()).toBe('origin/main')
+})
+
+it('a stopped `git am` is skipped · given up as what it is', async () => {
+  const r = repo()
+  git(r, 'switch', '-q', '-c', 'side')
+  write(r, 'README.md', 'side\n')
+  git(r, 'commit', '-qam', 'from side')
+  const patch = join(tmp(), 'p.patch')
+  writeFileSync(patch, git(r, 'format-patch', '-1', '--stdout'))
+  git(r, 'switch', '-q', 'main')
+  write(r, 'README.md', 'main\n')
+  git(r, 'commit', '-qam', 'on main')
+  try { git(r, 'am', '-3', patch) } catch { /* stops */ }
+  const hub = hubFor()
+  expect(await hub.conflict(r)).toMatchObject({ op: 'am', mine: { name: 'main' } })
+  expect((await hub.write(r, { kind: 'seq', op: 'am', step: 'abort' })).ok).toBe(true)
+  expect([await hub.conflict(r), subject(r)]).toEqual([null, 'on main'])
+})
+
+it('the first commit shows its files whatever log.showRoot says', async () => {
+  const r = repo()
+  git(r, 'config', 'log.showRoot', 'false')
+  const root = git(r, 'rev-list', '--max-parents=0', 'HEAD').trim()
+  expect(git(r, ...showArgs(root))).toContain('README.md')
+  expect(git(r, ...diffArgs({ kind: 'commit', hash: root, path: 'README.md' } as never))).toContain('+')
+})
+
+it('auto-fetch on a line that hangs gives way to a click, and comes again', async () => {
+  const r = repo()
+  const slow = createServer(() => undefined)
+  await new Promise<void>((ok) => slow.listen(0, '127.0.0.1', ok))
+  git(r, 'remote', 'add', 'origin', `http://127.0.0.1:${(slow.address() as AddressInfo).port}/x.git`)
+  const hub = hubFor()
+  hub.setAutoFetch(5, () => [r])
+  const at = Date.now() + 6 * 60_000
+  expect(await hub.tickAutoFetch(at)).toEqual([r])
+  await sleep(500)
+  write(r, 'a.ts', 'a')
+  const t0 = Date.now()
+  expect((await hub.write(r, { kind: 'stage', paths: ['a.ts'] })).ok).toBe(true)
+  expect(Date.now() - t0).toBeLessThan(5000)
+  expect(await hub.tickAutoFetch(at + 1000)).toEqual([r])
+  await sleep(300)
+  expect((await hub.write(r, { kind: 'stage-all' })).ok).toBe(true)
+  slow.close()
+}, 30_000)
+
+it('a commit made in a terminal while an automatic fetch runs is seen', async () => {
+  const { work, bare } = repoWithOrigin()
+  const slow = join(tmp(), 'slow.sh')
+  writeFileSync(slow, `#!/bin/sh\nsleep 1\nexec git-upload-pack "$@"\n`, { mode: 0o755 })
+  git(work, 'config', 'remote.origin.uploadpack', slow)
+  git(work, 'config', 'remote.origin.url', bare)
+  const why: string[] = []
+  const hub = new Hub({ changed: (_r, w) => why.push(w), state: () => undefined })
+  hubs.push(hub)
+  await hub.open(work)
+  await sleep(1500)
+  why.length = 0
+  hub.setAutoFetch(5, () => [work])
+  await hub.tickAutoFetch(Date.now() + 6 * 60_000)
+  await sleep(400)
+  commit(work, 't.ts', 'from a terminal')
+  await hub.queues.get(work).idle()
+  await sleep(300)
+  expect(why).toEqual(['external'])
+}, 30_000)
 
 it('auto-fetch: offline once, it tries again when the next one is due; a refused login stays stopped', async () => {
   const r = repo()

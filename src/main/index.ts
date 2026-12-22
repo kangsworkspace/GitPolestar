@@ -155,8 +155,13 @@ function applyLang(saved: Settings['lang']): void {
   send({ type: 'lang', lang })
 }
 
+/** What came before the window listens (chosen from the Dock at start, or with every window closed) */
+let listening = false
+const early: MenuAction[] = []
+
 function send(action: MenuAction): void {
-  win?.webContents.send('menu', action)
+  if (win && listening) win.webContents.send('menu', action)
+  else if (action.type === 'open-path') early.push(action)
 }
 
 /** From the menu bar, which stays when the window is closed: open one, then do it. */
@@ -165,7 +170,14 @@ function summon(action: MenuAction): void {
   else void showWindow().then(() => send(action))
 }
 
+/** The window asked for its settings: it listens from now on. */
+function heard(): void {
+  listening = true
+  for (const a of early.splice(0)) send(a)
+}
+
 async function createWindow(): Promise<void> {
+  listening = false
   const s = await loadSettings()
   win = new BrowserWindow({
     width: s.window?.width ?? 1320,
@@ -426,7 +438,10 @@ function registerIpc(): void {
   ipcMain.handle('git:predict', (_e, repo: string, picked?: string) => predict(repo, { picked }))
   ipcMain.handle('git:show', (_e, repo: string, hash: string, quiet?: boolean) => readCommit(repo, hash, !!quiet))
   ipcMain.handle('git:status', (_e, repo: string, quiet?: boolean) => readStatus(repo, !!quiet))
-  ipcMain.handle('settings:get', () => loadSettings())
+  ipcMain.handle('settings:get', () => {
+    setImmediate(heard)
+    return loadSettings()
+  })
   ipcMain.handle('settings:set', async (_e, patch: Partial<Settings>) => {
     const s = await saveSettings(patch)
     // 설정 › 일반 (M5): these take effect now.
@@ -569,9 +584,12 @@ function registerIpc(): void {
   })
 }
 
+let started = false
 app.on('open-file', (e, path) => {
   e.preventDefault()
-  send({ type: 'open-path', path })
+  // At start the window is on its way: `send` keeps it until then.
+  if (started) summon({ type: 'open-path', path })
+  else send({ type: 'open-path', path })
 })
 
 app.whenReady().then(async () => {
@@ -588,6 +606,7 @@ app.whenReady().then(async () => {
   setAppIcon()
   await buildMenu()
   await createWindow()
+  started = true
   // 메뉴 막대 (M5). Test runs expose it so a flow test can read the menu (never the visual check).
   if (!process.env.TAIL_SMOKE_OUT || process.env.TAIL_SMOKE_TRAY) {
     tray.start()

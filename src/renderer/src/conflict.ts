@@ -8,6 +8,7 @@ import {
   checkoutFlag,
   emptyPicks,
   isLineMergeable,
+  keepEol,
   quickPick,
   remaining,
   resultRows,
@@ -84,7 +85,10 @@ export const useConflict = create<CState>((set, get) => ({
     if (show && !late) void main().select(root, WIP)
     // The open file was resolved elsewhere (terminal, whole-file pick): follow.
     const m = get().merge[root]
-    if (m && t?.status && !unmerged.includes(m.path)) {
+    // The next commit of a rebase stopped (「건너뛰기」): the same file has another conflict now.
+    const again = !!m && !!prev?.c && !sameStop
+    if (m && again && unmerged.includes(m.path)) void get().openMerge(root, m.path)
+    else if (m && t?.status && !unmerged.includes(m.path)) {
       const next = nextFile(root, m.path)
       if (next) void get().openMerge(root, next)
       else get().closeMerge(root)
@@ -153,7 +157,7 @@ export const useConflict = create<CState>((set, get) => ({
         set((s) => ({ merge: { ...s.merge, [root]: { ...m, problem: t('merge.err.markers') } } }))
         return
       }
-      content = m.edited
+      content = keepEol(m.edited, w)
     } else {
       const left = remaining(m.picks)
       if (left) {

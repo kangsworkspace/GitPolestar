@@ -148,6 +148,8 @@ export interface BranchRef {
   upstream?: string
   /** Remote name of the upstream (`%(upstream:remotename)`) */
   upstreamRemote?: string
+  /** Where git pushes it, when a setting says so (`%(push:remotename)`) */
+  pushRemote?: string
   track?: string
 }
 

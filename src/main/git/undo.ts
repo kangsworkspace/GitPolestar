@@ -30,6 +30,8 @@ export interface Before extends HeadState {
   upstream?: string | null
   /** stash pop · drop · rename · branch: the stash it is about */
   stash?: StashEntry
+  /** stash-push: refs/stash before it */
+  top?: string
   /** stash pop · branch: nothing was uncommitted, so what is there afterwards is the stash */
   clean?: boolean
 }
@@ -164,7 +166,7 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
         entry: {
           label: t('undo.label.branchDelete'),
           text: t('undo.text.branchDelete', { name: a.name, hash: short(b.hash) }),
-          steps: [{ kind: 'branch-restore', name: a.name, hash: b.hash }],
+          steps: [{ kind: 'branch-restore', name: a.name, hash: b.hash }, ...(b.upstream ? [{ kind: 'upstream' as const, branch: a.name, to: b.upstream }] : [])],
           checks: [{ ref: `refs/heads/${a.name}`, want: null }]
         }
       }
@@ -207,7 +209,8 @@ export function undoFor(a: WriteAction, b: Before, after: After): UndoSlot | 'ne
         }
       }
     case 'stash-push':
-      if (!after.stash) return 'neutral'
+      // 「No local changes to save」: the one on top is an older one.
+      if (!after.stash || after.stash === b.top) return 'neutral'
       return {
         entry: {
           label: t('cmd.op.stash'),
@@ -304,6 +307,11 @@ export async function readBefore(root: string, a: WriteAction): Promise<Before> 
   if (a.kind === 'tag-delete') {
     const r = await runGit(root, ['rev-parse', '-q', '--verify', `refs/tags/${a.name}`], { quiet: true })
     if (r.code === 0) b.hash = r.stdout.trim()
+  }
+  if (a.kind === 'stash-push') b.top = (await revParse(root, 'refs/stash')) ?? undefined
+  if (a.kind === 'branch-delete') {
+    const [up, track] = (await runGit(root, ['for-each-ref', '--format=%(upstream:short)%09%(upstream:track)', `refs/heads/${a.name}`], { quiet: true })).stdout.trim().split('\t')
+    if (up && track !== '[gone]') b.upstream = up
   }
   if (a.kind === 'upstream') {
     const r = await runGit(root, ['for-each-ref', '--format=%(upstream:short)', `refs/heads/${a.branch}`], { quiet: true })

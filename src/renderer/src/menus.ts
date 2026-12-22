@@ -4,7 +4,7 @@ import type { WriteAction } from '@shared/commands'
 import { hide, isHidden, shortOf, show, withTwin } from '@shared/graphView'
 import { t } from '@shared/i18n'
 import type { BranchRef } from '@shared/types'
-import { blockedBy, pushRemote, rowCheckout, switchAction, worktreeOf } from './actions'
+import { blockedBy, followsRemote, pushRemote, rowCheckout, switchAction, worktreeOf } from './actions'
 import { wipMenu } from './menuFiles'
 import { copy, popup, SEP, type Entry } from './menuKit'
 import { useStore, WIP, type Tab } from './store'
@@ -142,7 +142,7 @@ function syncItems(tab: Tab, r: BranchRef): Entry[] {
   const remote = pushRemote(tab, r.name)
   // Its files are in another folder: git won't move the branch under them.
   const pull: WriteAction | null = !from || worktreeOf(tab, r) ? null : isHead ? { kind: 'pull', mode: 'ff-only' } : { kind: 'pull-into', remote: r.upstreamRemote!, from, branch: r.name }
-  const push: WriteAction | null = remote ? { kind: 'push', remote, branch: r.name, setUpstream: !r.upstream } : null
+  const push: WriteAction | null = remote ? { kind: 'push', remote, branch: r.name, setUpstream: !followsRemote(r) } : null
   const force: WriteAction | null = remote && r.upstream ? { kind: 'push-force', remote, branch: r.name } : null
   const item = (label: string, a: WriteAction | null): Entry => ({ label, enabled: !!a && !blockedBy(a, rules), run: () => a && void st().run(tab.root, a) })
   return [item(t('toolbar.pull'), pull), item(t('toolbar.push'), push), item(t('band.fail.forcePush'), force), upstreamItem(tab, r)]

@@ -103,8 +103,23 @@ export async function readConflictState(root: string, hint: ConflictHint = {}): 
     const d = join(g, dir)
     if (!(await exists(d))) continue
     const merge = dir === 'rebase-merge'
-    const n = Number((await text(join(d, merge ? 'msgnum' : 'next')))?.trim() ?? NaN)
-    const m = Number((await text(join(d, merge ? 'end' : 'last')))?.trim() ?? NaN)
+    // `git am` stops in the same folder; only its own --skip · --abort work.
+    if (!merge && (await exists(join(d, 'applying')))) {
+      const n = (await text(join(d, 'next')))?.trim()
+      return {
+        op: 'am',
+        mine: here,
+        incoming: { name: ((await text(join(d, 'final-commit'))) ?? '').split('\n')[0].trim() || t('merge.incoming'), stage: 3 },
+        key: `am:${n}:${head ?? ''}`,
+        canSkip: true,
+        canContinue: true
+      }
+    }
+    const at = Number((await text(join(d, merge ? 'msgnum' : 'next')))?.trim() ?? NaN)
+    // Commits only: git counts its `exec` lines (rewording) as steps too.
+    const done = merge ? commitLines(await text(join(d, 'done'))) : 0
+    const n = done || at
+    const m = done ? done + commitLines(await text(join(d, 'git-rebase-todo'))) : Number((await text(join(d, merge ? 'end' : 'last')))?.trim() ?? NaN)
     const headName = (await text(join(d, 'head-name')))?.trim().replace(/^refs\/heads\//, '')
     const onto = (await text(join(d, 'onto')))?.trim()
     const stopped = ((await text(join(g, 'REBASE_HEAD'))) ?? (await text(join(d, 'stopped-sha'))) ?? '').trim()
@@ -120,7 +135,7 @@ export async function readConflictState(root: string, hint: ConflictHint = {}): 
       incoming: { name: ontoName, stage: 2, hash: onto },
       step: Number.isFinite(n) && Number.isFinite(m) ? { n, m, subject: subj, hash: stoppedHash } : undefined,
       message: msg ? cleanMessage(msg) : subj,
-      key: `rebase:${onto ?? ''}:${n}:${stoppedHash ?? ''}`,
+      key: `rebase:${onto ?? ''}:${at}:${stoppedHash ?? ''}`,
       canSkip: true,
       canContinue: true,
       branch: mineName
@@ -214,6 +229,8 @@ async function blobBytes(root: string, hash: string): Promise<Buffer> {
   return r.raw ?? Buffer.from(r.stdout, 'utf8')
 }
 
+const commitLines = (todo: string | null | undefined) => (todo ?? '').split('\n').filter((l) => /^(p|pick|r|reword|e|edit|s|squash|f|fixup|m|merge)\s/.test(l)).length
+const noEol = (b: Buffer) => b.length > 0 && b[b.length - 1] !== 10
 const isBinary = (b: Buffer) => b.subarray(0, 8000).includes(0)
 
 function info(hash: string, b: Buffer): BlobInfo {
@@ -270,7 +287,7 @@ export async function readMergeDoc(root: string, path: string, c: Pick<ConflictS
     )
     // Exit code = number of conflicts (capped at 127); negative / signal = error.
     if (r.code === null || r.code > 127) return fail(r.stderr || t('merge.err.mergeFile'))
-    return ok({ path, xy, kind: 'text', mine, incoming, merged: parseMerged(textOf(r.raw!)), count: r.code })
+    return ok({ path, xy, kind: 'text', mine, incoming, merged: { ...parseMerged(textOf(r.raw!)), noEol: { m: noEol(bm!.b), i: noEol(bi!.b) } }, count: r.code })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

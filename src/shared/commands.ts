@@ -42,7 +42,7 @@ export type WriteAction =
   | { kind: 'stage-all' }
   | { kind: 'unstage'; paths: string[]; unborn: boolean }
   | { kind: 'unstage-all'; unborn: boolean }
-  | { kind: 'commit'; message: string; amend: boolean }
+  | { kind: 'commit'; message: string; amend: boolean; /** amend: the commit the message was taken from */ of?: string }
   // M3 — partial stage / discard, history edits, and the steps Undo runs
   | { kind: 'apply'; patch: string; to: 'index' | 'worktree'; reverse: boolean; what: string }
   | { kind: 'discard'; paths: string[] }
@@ -65,7 +65,7 @@ export type WriteAction =
   | { kind: 'resolve-save'; path: string; content: string }
   | { kind: 'resolve-delete'; path: string }
   // M4b — interactive rebase: the app writes the todo (GIT_SEQUENCE_EDITOR), no editor opens
-  | { kind: 'rebase-i'; base: string | null; branch?: string; items: TodoItem[]; pushed?: number; what?: string }
+  | { kind: 'rebase-i'; base: string | null; branch?: string; items: TodoItem[]; pushed?: number; what?: string; /** HEAD when the list was read: git would drop what came after */ head?: string }
   // 우클릭 메뉴 (12-16)
   /** With a message it is an annotated tag */
   | { kind: 'tag-create'; name: string; hash: string; message?: string }
@@ -86,8 +86,8 @@ export type WriteAction =
   | { kind: 'restore-file'; hash: string; path: string; dirty?: boolean }
 
 export type WriteKind = WriteAction['kind']
-export type SeqOp = 'merge' | 'rebase' | 'cherry-pick' | 'revert'
-const SEQ_OPS: readonly SeqOp[] = ['merge', 'rebase', 'cherry-pick', 'revert']
+export type SeqOp = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'am'
+const SEQ_OPS: readonly SeqOp[] = ['merge', 'rebase', 'cherry-pick', 'revert', 'am']
 
 /** Placeholder shown in previews for the temporary commit-message file. */
 export const msgFile = (): string => t('cmd.file.message')
@@ -241,7 +241,7 @@ export function commandFor(a: WriteAction, msg = msgFile(), patch = patchFile())
       needPaths([a.path])
       const files = [...(a.from ? [a.from] : []), a.path].map(literal)
       return {
-        pre: [['show', '--format=', '--binary', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '--diff-merges=first-parent', a.at ?? a.hash, '--', ...files]],
+        pre: [['-c', 'log.showRoot=true', 'show', '--format=', '--binary', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '--diff-merges=first-parent', a.at ?? a.hash, '--', ...files]],
         args: ['apply', '--whitespace=nowarn', patch],
         label: `${t('cmd.op.apply')} · ${a.path}`,
         remote: false
