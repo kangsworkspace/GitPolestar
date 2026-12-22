@@ -218,14 +218,15 @@ html[data-motion='on'] .chip[data-joined] { animation: drop-join 1.2s ease-out 1
 html[data-motion='on'] .wstrip .comet { animation: strip-fly 9s linear infinite; }
 @keyframes strip-fly { 0% { transform: translate(-41%, 12%); opacity: 0; } 3% { opacity: 0.6; } 8% { opacity: 0.6; } 11% { transform: translate(-22%, -6%); opacity: 0; } 100% { transform: translate(-22%, -6%); opacity: 0; } }
 
-/* 별가루 (12-16): Discard — hovering trembles, done scatters. 줄이기 = only the faded row. */
+/* 별가루 (12-16): Discard — hovering trembles; done, the row shakes, is wiped away and leaves as stars. 줄이기 = only the faded row. */
 html[data-motion='on'] .fl .specks::before { animation: dust-tremble 0.5s ease-in-out infinite alternate; }
 html[data-motion='on'] .fl .specks::after { animation: dust-tremble 0.7s ease-in-out infinite alternate-reverse; }
-html[data-motion='on'] .dust .was { animation: dust-was 0.45s ease-in both; }
-html[data-motion='on'] .dust svg { animation: dust-fly 0.7s cubic-bezier(0.2, 0.7, 0.4, 1) both; }
+html[data-motion='on'] .dust .was { animation: dust-shake 0.12s linear var(--late) 3, dust-was 0.42s cubic-bezier(0.4, 0, 0.2, 1) calc(0.36s + var(--late)) both; }
+html[data-motion='on'] .dust .sp { animation: dust-fly 1s cubic-bezier(0.2, 0.6, 0.3, 1) var(--late) both; }
+@keyframes dust-shake { 0%, 100% { transform: none; } 25% { transform: translate(calc(var(--bw) * -2), var(--bw)); } 75% { transform: translate(calc(var(--bw) * 2), calc(var(--bw) * -1.5)); } }
 @keyframes dust-tremble { from { transform: translate(calc(var(--bw) * -1), var(--bw)); } to { transform: translate(var(--bw), calc(var(--bw) * -1.5)); } }
 @keyframes dust-was { from { opacity: 1; clip-path: inset(0 0 0 0); } to { opacity: 0; clip-path: inset(0 0 0 100%); } }
-@keyframes dust-fly { 0% { opacity: 0; transform: scale(0.4); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translate(calc(var(--h-file) * var(--dx)), calc(var(--h-file) * var(--dy))) rotate(90deg) scale(0.3); } }
+@keyframes dust-fly { 0% { opacity: 0; transform: scale(0.4); } 18% { opacity: 1; transform: scale(1); } 55% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--h-file) * var(--dx)), calc(var(--h-file) * var(--dy))) rotate(90deg) scale(0.3); } }
 
 /* 북극성 이동 (12-16): HEAD goes to another row — the star flies there along a shallow arc, its trail
    fades, and the star that is drawn in the row is born when it lands. Only drawn when motion is on. */

@@ -103,7 +103,7 @@ describe.skipIf(!run)('Electron flow — 줄 두 번 누르기 · Discard 별가
 
   const discard = async (name: string) => {
     await file(name).hover()
-    const at = (await file(name).boundingBox())!
+    const at = { ...(await file(name).boundingBox())!, name: (await file(name).locator('.pth b').boundingBox())!.x }
     await file(name).getByRole('button', { name: `${name} 버리기 (Discard)` }).click()
     await page.getByRole('alertdialog', { name: '확인' }).locator('button.danger').click()
     return at
@@ -115,6 +115,11 @@ describe.skipIf(!run)('Electron flow — 줄 두 번 누르기 · Discard 별가
     await dust.waitFor({ timeout: 5000 })
     const box = (await dust.boundingBox())!
     expect(Math.abs(box.x - at.x)).toBeLessThan(2)
+    // The words stay where they were (it trembles by 2 at most).
+    expect(Math.abs((await dust.locator('.pth b').boundingBox())!.x - at.name)).toBeLessThan(4)
+    // It trembles first and is wiped after; stars leave behind the wipe.
+    expect(await dust.locator('.was').evaluate((e) => getComputedStyle(e).animationName)).toBe('dust-shake, dust-was')
+    expect(await dust.locator('.sp').count()).toBe(30)
     await page.waitForTimeout(250)
     await shot('discard-dust')
     await expect.poll(() => readFileSync(join(repo, 'cart.ts'), 'utf8')).toContain('a = 1')

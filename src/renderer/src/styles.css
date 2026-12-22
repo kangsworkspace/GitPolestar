@@ -992,9 +992,11 @@ button.wstrip:focus-visible { outline: var(--bar) solid var(--pole-bandI); outli
 .fl li .pth, .fl li .stl { transition: opacity 0.15s; }
 .fl li:has(.sbtn.del:is(:hover, :focus-visible):not(:disabled)) :is(.pth, .stl), .fl li.going :is(.pth, .stl) { opacity: 0.4; }
 .dust { position: fixed; z-index: 27; pointer-events: none; }
-.dust .was { position: absolute; inset: 0; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--p1); color: var(--ink2); font: var(--fs-sm) / 1.35 var(--mono); opacity: 0; }
-.dust .pth { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dust svg { position: absolute; width: calc(var(--icon-sm) * var(--size)); height: calc(var(--icon-sm) * var(--size)); margin: calc(var(--icon-sm) * var(--size) / -2); color: var(--sc-star); opacity: 0; }
+.dust .was { position: absolute; inset: 0; display: flex; align-items: center; gap: var(--sp-4); padding: 0 var(--sp-4); border-radius: var(--r-md); background: var(--p1); color: var(--ink2); font: var(--fs-sm) / 1.35 var(--sans); opacity: 0; }
+.dust .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dust .sp { position: absolute; width: calc(var(--icon) * var(--size)); height: calc(var(--icon) * var(--size)); margin: calc(var(--icon) * var(--size) / -2); fill: var(--pole-mid); stroke: var(--pole-rim); stroke-width: 1.4; stroke-linejoin: round; opacity: 0; }
+.dust .sp:nth-of-type(3n) { fill: var(--sc-star); }
+.dust .sp svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* 바깥에서 한 작업 (12-21): floats low over the graph — the new commits arrive at its top — and takes no focus. Above the toast and the history sheet, under settings. */
 .replay { position: absolute; left: 50%; bottom: calc(var(--h-cmd) + var(--h-status) + var(--sp-8)); translate: -50% 0; z-index: 8; display: flex; flex-direction: column; width: min(calc(var(--col-ref) * 4.5), calc(100% - var(--sp-10) * 2)); max-height: 56%; border-radius: var(--r-lg); background: var(--p1); box-shadow: 0 0 0 var(--bw) var(--line), 0 var(--sp-7) var(--sp-10) var(--shadow); }

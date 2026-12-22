@@ -4,7 +4,6 @@ import { stashTitle, isUnnamed, stashParts } from '@shared/stash'
 import type { StashEntry } from '@shared/types'
 import { preview } from '../actions'
 import { ago, fullDate } from '../format'
-import { starPath } from '../graph/render'
 import { useLinger } from '../linger'
 import { popup } from '../menuKit'
 import { flightPath, GATHER, SPARKS, starAt, step, usePopList, type Mote, type Point } from '../popList'
@@ -13,14 +12,10 @@ import { useStore, type Tab } from '../store'
 import { tipAttrs } from '../tip'
 import '../pop.css'
 import { Icon } from './Icon'
+import { Star } from './Star'
 import { tx } from './Term'
 
 const moving = (): boolean => document.documentElement.dataset.motion === 'on'
-const Star = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-    <path d={starPath(12, 12, 11, 0.26)} />
-  </svg>
-)
 const popOf = (s: StashEntry) => ({ kind: 'stash-pop', ref: s.ref, hash: s.hash }) as const
 const dropOf = (s: StashEntry) => ({ kind: 'stash-drop', ref: s.ref, hash: s.hash, what: stashTitle(s) }) as const
 /** A stash never changes, so neither does the number of its files. */

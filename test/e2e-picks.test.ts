@@ -106,7 +106,10 @@ describe.skipIf(!run)('Electron flow — 고른 파일 한꺼번에', () => {
     await ask.getByRole('button', { name: '취소' }).click()
     expect(status()).toHaveLength(4)
     await pickMenu(app, menu, () => row('u', 'pay.ts').click({ button: 'right' }))
+    await page.evaluate(() => (document.documentElement.dataset.motion = 'on'))
     await ask.getByRole('button', { name: '버리기 · 파일 3개' }).click()
+    // Two git commands, one farewell: the rows of the first are still flying when the second's join them.
+    await expect.poll(() => page.locator('.dust').count(), { timeout: 5000, interval: 40 }).toBe(3)
     await expect.poll(status, { timeout: 10000 }).toEqual(['M cart.ts'])
     expect(existsSync(join(repo, 'zmemo.ts'))).toBe(false)
     await expect.poll(() => ask.count()).toBe(0)

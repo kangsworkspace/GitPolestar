@@ -21,7 +21,7 @@ import { DEFAULT_SETTINGS } from '@shared/types'
 import { protectNote } from '@shared/rules'
 import { redact } from '@shared/redact'
 import { motionFor, type MotionKind } from '@shared/motion'
-import { dustRows, type DustRow } from './dust'
+import { addDust, dustRows, type FlyingRow } from './dust'
 import { layoutAsync } from './graph/client'
 import { arrivals, type Hint } from './sky'
 import { replayEvents } from './replay'
@@ -135,7 +135,7 @@ export interface Tab {
   /** 별자리 움직임 of the last local write (M4c) — the cue in the toast corner plays it once */
   fx?: { kind: MotionKind; at: number }
   /** Files just thrown away (12-16): their rows turn to star dust where they were — components/Dust.tsx */
-  dust?: { rows: DustRow[]; at: number }
+  dust?: { rows: FlyingRow[] }
   /** Commits a fetch / pull just brought (12-16): hash → step; they light up one after another */
   arrived?: Map<string, number>
   diff?: DiffState
@@ -758,7 +758,7 @@ export const useStore = create<State>((set, get) => {
         const [verb, where] = spec.label.split(' · ')
         patchTab(root, null, { toast: { title: t('toast.done', { what: `${verb[0].toUpperCase()}${verb.slice(1)}` }), sub: where ?? spec.label, at: Date.now(), fx: fx ?? undefined } })
       } else if (fx) patchTab(root, null, { fx: { kind: fx, at: Date.now() } })
-      if (rows.length) patchTab(root, null, { dust: { rows, at: Date.now() } })
+      if (rows.length) patchTab(root, null, (s) => ({ dust: addDust(s.dust, rows, Date.now()) }))
       // What came out of a stash is uncommitted work: show it.
       if (/^stash-(pop|apply|branch|file)$/.test(action.kind)) void get().select(root, WIP)
       if (action.kind === 'commit') patchTab(root, null, { draft: { summary: '', body: '', amend: false } })
