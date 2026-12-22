@@ -16,6 +16,7 @@ import { prTip } from './PrMarks'
 import { useAccount } from '../account'
 import { canPublish, publishLabel, startPublish } from '../publish'
 import { popup } from '../menuKit'
+import { usePopList } from '../popList'
 import { switchToRef } from '../menus'
 import { hiddenSlots, moreItems, nextHidden, type MoreEntry, type ToolSlot } from '../toolbarFit'
 import { term } from './Term'
@@ -170,6 +171,8 @@ export function runTool(tab: Tab, op: ToolOp): void {
   }
   if (op === 'stash') return stashNow(tab)
   if (op === 'stash-message') return askStashMessage(tab)
+  // Never at once: which one is chosen in the list (결정 2026-12-22).
+  if (op === 'pop') return usePopList.getState().open(tab.root)
   if (tool.action) void s.run(tab.root, tool.action)
 }
 
@@ -197,6 +200,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
   const where = whereLabel(head, stopped)
   const st = tab.status
   const busy = !!tab.repo?.running
+  const popping = usePopList((s) => s.root === tab.root)
   const show = (c: string | null, label?: string) => () => setPreview(c, label)
   const all = tools(tab)
   // 툴바 넘침 (M5): after each render, while the row is wider than the window, one more button moves
@@ -260,13 +264,15 @@ export function Toolbar({ tab }: { tab: Tab }) {
     const line = x.off ? `${cmd}  · ${x.off}` : lock ? t('toolbar.notRun', { cmd, why: lock }) : cmd
     // Pull · Push: the graph shows faintly where the labels would go.
     const hint = (x.op === 'pull' || x.op === 'push') && x.action && !x.off && !lock && !busy ? x.op : null
-    const badge = x.op === 'push' && !x.off && st?.ahead ? st.ahead : x.op === 'pop' && !x.off ? (tab.refs?.stashes?.length ?? 0) : 0
+    const badge = x.op === 'push' && !x.off && st?.ahead ? st.ahead : 0
     return (
       <button
         key={x.op}
         className={['tb', (x.off || lock || busy) && 'off'].filter(Boolean).join(' ')}
         aria-disabled={!!x.off || busy}
         aria-label={x.label}
+        data-op={x.op}
+        {...(x.op === 'pop' ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': popping } : {})}
         {...tip}
         onMouseEnter={() => {
           setPreview(line, x.label)
@@ -292,7 +298,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
       >
         <Icon name={x.icon} />
         <span className="tl">{term(x.label, true)}</span>
-        {badge > 0 && <span className={x.op === 'push' ? 'bd go' : 'bd'}>{badge}</span>}
+        {badge > 0 && <span className="bd go">{badge}</span>}
         {lock && <Icon name="lock" small className="lk" />}
       </button>
     )

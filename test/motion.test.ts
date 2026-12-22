@@ -40,7 +40,7 @@ describe('the motion list and its drawings (scripts/brand-assets.mjs)', () => {
 })
 
 describe('「움직임 줄이기」: nothing moves unless html[data-motion="on"]', () => {
-  for (const f of ['motion.css', 'styles.css', 'conflict.css', 'rebase.css']) {
+  for (const f of ['motion.css', 'pop.css', 'styles.css', 'conflict.css', 'rebase.css']) {
     it(`${f}: every animation rule is under html[data-motion='on']`, () => {
       const css = strip(readFileSync(join(SRC, f), 'utf8')).replace(/@keyframes[^{]+\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '')
       const bad: string[] = []

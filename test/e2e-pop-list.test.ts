@@ -1,0 +1,141 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { ElectronApplication, Page } from 'playwright-core'
+import { git, launch, MAIN, menuLabels } from './helpers/electron'
+
+// 꺼내기 (needs `npm run build:js`): the button shows no count and takes nothing out by itself — it opens the
+// stashes, the newest chosen; a second press takes out that one. ↑ ↓ Enter Esc, right click, 움직임 줄이기.
+// TAIL_SHOTS=<dir> also keeps screenshots, TAIL_THEME=<id> the theme.
+
+const run = existsSync(MAIN) && process.env.TAIL_E2E !== '0'
+
+describe.skipIf(!run)('Electron flow — 꺼내기 목록', () => {
+  let tmp = ''
+  let repo = ''
+  let app: ElectronApplication
+  let page: Page
+  const list = () => git(repo, 'stash', 'list').split('\n').filter(Boolean).map((l) => l.replace(/^stash@\{\d+\}: On main: /, ''))
+  const pop = () => page.locator('.tools').getByRole('button', { name: '꺼내기 (Pop)', exact: true })
+  const menu = () => page.getByRole('menu', { name: '꺼내기 (Pop)' })
+  const on = () => page.locator('.popi.on .nm').textContent().catch(() => null)
+  const focused = () => page.evaluate(() => document.activeElement?.querySelector('.nm')?.textContent ?? null)
+  const shot = async (name: string, wait = 0) => {
+    if (!process.env.TAIL_SHOTS) return
+    await page.waitForTimeout(wait)
+    await page.screenshot({ path: join(process.env.TAIL_SHOTS, `${name}.png`) })
+  }
+
+  beforeAll(async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'tail-e2e-pop-'))
+    repo = join(tmp, 'shop-web')
+    git(tmp, 'init', '-q', '-b', 'main', repo)
+    const files = ['cart', 'pay', 'mail', 'coupon']
+    for (const f of files) writeFileSync(join(repo, `${f}.ts`), `${f} 1\n`)
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-q', '-m', 'chore: start')
+    for (const f of files) {
+      writeFileSync(join(repo, `${f}.ts`), `${f} 2\n`)
+      git(repo, 'stash', 'push', '-q', '-m', `${f} try`)
+    }
+    const profile = join(tmp, 'profile')
+    mkdirSync(profile, { recursive: true })
+    writeFileSync(join(profile, 'settings.json'), JSON.stringify({ openTabs: [repo], activeTab: repo, autoFetchMinutes: 0, motion: 'on', ...(process.env.TAIL_THEME ? { theme: process.env.TAIL_THEME } : {}) }))
+    ;({ app, page } = await launch(profile))
+    await page.locator('.tools [data-op="pop"][aria-disabled="false"]').waitFor({ timeout: 20000 })
+  }, 60000)
+
+  afterAll(async () => {
+    await app?.close().catch(() => undefined)
+    if (tmp) rmSync(tmp, { recursive: true, force: true })
+  })
+
+  it('no number on the button; pressing it opens the list and takes nothing out', async () => {
+    expect(await pop().locator('.bd').count()).toBe(0)
+    await pop().click()
+    await menu().waitFor({ timeout: 5000 })
+    expect(await menu().locator('.nm').allTextContents()).toEqual(['coupon try', 'mail try', 'pay try', 'cart try'])
+    await expect.poll(focused).toBe('coupon try')
+    expect(await pop().getAttribute('aria-expanded')).toBe('true')
+    await shot('pop-open', 900)
+    const [b, m] = [await pop().boundingBox(), await menu().boundingBox()]
+    expect(m!.y).toBeGreaterThanOrEqual(b!.y + b!.height - 1)
+    expect(m!.x).toBeLessThan(b!.x + b!.width / 2)
+    expect(m!.x + m!.width).toBeGreaterThan(b!.x + b!.width / 2)
+    expect(list()).toHaveLength(4)
+  })
+
+  it('↓ ↑ End go along, the star with them; Esc closes, back on the button, nothing done', async () => {
+    const star = () => page.locator('.popcur .t1').evaluate((e) => e.getBoundingClientRect().top)
+    const dates = () => page.locator('.popi .mono').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().right)))
+    const [from, still] = [await star(), await dates()]
+    expect(new Set(still).size).toBe(1)
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(focused).toBe('mail try')
+    // Choosing another row does not push its date aside.
+    expect(await dates()).toEqual(still)
+    await expect.poll(async () => (await star()) - from, { timeout: 3000 }).toBeGreaterThan(20)
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(focused).toBe('cart try')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => menu().count()).toBe(0)
+    await expect.poll(() => pop().evaluate((e) => e === document.activeElement)).toBe(true)
+    expect(list()).toHaveLength(4)
+  })
+
+  it('the Enter that opened it, held down, takes nothing out; a new one does', async () => {
+    await page.keyboard.down('Enter')
+    await menu().waitFor({ timeout: 5000 })
+    await expect.poll(focused).toBe('coupon try')
+    await page.keyboard.down('Enter')
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(400)
+    expect(list()).toHaveLength(4)
+    await page.keyboard.up('Enter')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(on).toBe('mail try')
+    await page.keyboard.press('Enter')
+    await page.locator('.popf.f1').waitFor({ state: 'attached', timeout: 5000 })
+    await expect.poll(list, { timeout: 10000 }).toEqual(['coupon try', 'pay try', 'cart try'])
+    // The flight is over by itself.
+    await expect.poll(() => page.locator('.popfly').count(), { timeout: 5000 }).toBe(0)
+    expect(await menu().count()).toBe(0)
+  })
+
+  it('a click on a row takes that one; right click has the rest', async () => {
+    await pop().click()
+    const m = await menuLabels(app, () => menu().getByRole('menuitem', { name: /cart try/ }).click({ button: 'right' }))
+    expect(m.lines.join('\n')).toMatch(/꺼내기/)
+    await expect.poll(() => menu().count()).toBe(0)
+    await pop().click()
+    await menu().getByRole('menuitem', { name: /cart try/ }).click()
+    await expect.poll(list, { timeout: 10000 }).toEqual(['coupon try', 'pay try'])
+  })
+
+  it('pressing beside it closes it', async () => {
+    await pop().click()
+    await menu().waitFor({ timeout: 5000 })
+    await page.mouse.click(700, 600)
+    await expect.poll(() => menu().count()).toBe(0)
+    expect(list()).toHaveLength(2)
+  })
+
+  it('움직임 줄이기: the same list, still, and no flight', async () => {
+    // The star of the one taken out just before is still on its way.
+    await expect.poll(() => page.locator('.popfly').count(), { timeout: 5000 }).toBe(0)
+    await page.evaluate(() => (document.documentElement.dataset.motion = 'reduce'))
+    await pop().click()
+    await menu().waitFor({ timeout: 5000 })
+    expect(await menu().evaluate((el) => [el, ...el.querySelectorAll('*')].flatMap((e) => e.getAnimations()).length)).toBe(0)
+    await expect.poll(focused).toBe('coupon try')
+    await page.keyboard.press('Enter')
+    await expect.poll(list, { timeout: 10000 }).toEqual(['pay try'])
+    // git is done before the app would let the star go: look for a while, not once.
+    for (let i = 0; i < 15; i++) {
+      expect(await page.locator('.popfly').count()).toBe(0)
+      await page.waitForTimeout(80)
+    }
+  })
+})

@@ -34,6 +34,7 @@ import { dragSidebar, RAIL, SIDEBAR } from './rail'
 import { usePublish } from './publish'
 import { FindBox, useFind } from './components/Find'
 import { DropMenu } from './components/DropMenu'
+import { PopList } from './components/PopList'
 import { useAttention } from './attention'
 import { useLinger } from './linger'
 import { installMenus } from './menuKit'
@@ -319,6 +320,7 @@ export function App() {
       )}
       {tab && historyOpen && <HistoryPanel tab={tab} />}
       {tab && <Dust tab={tab} />}
+      {tab && <PopList key={`pop:${tab.root}`} tab={tab} />}
       <Replay />
       <Tip />
       <CommandLine tab={tab} />
