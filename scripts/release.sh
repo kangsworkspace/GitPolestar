@@ -82,6 +82,8 @@ elif [[ -z $CHECK ]]; then
   [[ $(git rev-parse -q --verify "refs/tags/$TAG^{commit}") == $HEAD ]] || die "이 커밋에 태그 $TAG 가 없음"
   # An annotated tag is listed twice; the line ending in ^{} is the commit.
   [[ $(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -1 | cut -f1) == $HEAD ]] || die "태그 $TAG 가 origin 에 없거나 다른 커밋"
+  # What the app shows as 패치노트 is what GitHub gets too.
+  CHANGES=$(node scripts/release-note.mjs $VERSION) || die "CHANGELOG.md · CHANGELOG.en.md 에 $VERSION 을 적지 않음"
   [[ -n $REPO ]] || die "origin 이 GitHub 저장소가 아님"
   gh auth status >/dev/null 2>&1 || die "gh 로그인 안 됨"
   ! gh release view "$TAG" --repo $REPO >/dev/null 2>&1 || die "릴리스 $TAG 가 이미 있음"
@@ -180,7 +182,9 @@ Download **\`$F\`** only, open it, and drag the app to Applications.
 
 > \`.zip\` · \`.blockmap\` · \`latest-mac.yml\` 은 앱 자동 업데이트가 쓰는 파일이에요. 받지 않아도 돼요. · The other files are for in-app updates.
 $SAME
-$ELSE" > $NOTES
+$ELSE
+
+$CHANGES" > $NOTES
   UP=(gh release create "$TAG" $FILES --repo $REPO --verify-tag --draft $PRE --title "GitPolestar $VERSION" --notes-file $NOTES --generate-notes)
   $UP || die "올리기 실패 — 서명 · 공증은 끝났다. 다시 빌드하지 말고, 초안이 남았으면 지운 뒤: ${(j: :)${(@q)UP}}"
 fi

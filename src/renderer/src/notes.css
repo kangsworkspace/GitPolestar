@@ -1,0 +1,26 @@
+/* 패치노트 (components/PatchNotes.tsx): the versions as one constellation, drawn as the 꺼내기 목록 is (pop.css).
+   Stars take the scene's colours; only the version running here is the polestar's blue. Every movement is under
+   html[data-motion='on']. */
+.sets.nts { position: relative; grid-template-columns: minmax(0, 1fr); width: min(calc(var(--sp-10) * 24), calc(100% - var(--sp-10) * 2)); height: min(calc(var(--sp-10) * 30), calc(100% - var(--sp-10) * 2)); }
+.sets.nts::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 0 0, var(--sc-sky), transparent 70%); }
+.nts .setmain { position: relative; }
+.setbody.ntb { flex: 1; min-height: 0; gap: 0; padding-top: var(--sp-3); outline: none; --col: calc(var(--sp-10) * 2); --row: calc(var(--fs) * 1.5); }
+.ntv { flex: none; display: flex; gap: var(--sp-5); }
+.ntc { position: relative; flex: none; width: var(--col); }
+.nto { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--row) / 2); width: calc(var(--icon) * 0.75); height: calc(var(--icon) * 0.75); margin: calc(var(--icon) * -0.375); fill: var(--sc-star); }
+.ntv[data-now] .nto { width: calc(var(--icon) * 1.4); height: calc(var(--icon) * 1.4); margin: calc(var(--icon) * -0.7); fill: var(--pole-mid); stroke: var(--pole-rim); overflow: visible; filter: drop-shadow(0 0 var(--sp-2) var(--pole-halo)); }
+.ntw { position: absolute; left: 0; top: calc(var(--row) / 2); width: 100%; height: 100%; overflow: visible; transform-origin: 50% 0; }
+.ntw line { stroke: var(--sc-line); stroke-width: var(--bw); vector-effect: non-scaling-stroke; opacity: 0.5; }
+.ntx { flex: 1; min-width: 0; padding-bottom: calc(var(--sp-10) * 1.1); font-size: var(--fs-sm); line-height: 1.6; color: var(--ink2); }
+.ntv:last-child .ntx { padding-bottom: 0; }
+.ntx h3 { display: flex; align-items: baseline; gap: var(--sp-4); margin: 0 0 var(--sp-2); font: 650 var(--fs)/1.5 var(--mono); color: var(--ink); }
+.ntx time { font-size: var(--fs-xs); font-weight: 400; color: var(--mute); }
+.ntx ul { margin: 0; padding: 0; list-style: none; }
+.ntx li { position: relative; padding-left: var(--sp-6); word-break: keep-all; overflow-wrap: anywhere; }
+.ntx li::before { content: ''; position: absolute; left: var(--sp-1); top: 0.7em; width: var(--sp-2); height: var(--sp-2); border-radius: 50%; background: var(--mute); opacity: 0.6; }
+.ntx .tm { white-space: normal; }
+.ntq { margin: var(--sp-4) 0 0; color: var(--ink); word-break: keep-all; }
+
+html[data-motion='on'] .nto { animation: pop-born 0.45s ease-out calc(0.1s + var(--step) * 0.07s) both; }
+html[data-motion='on'] .ntw { animation: pop-join 0.3s ease-out calc(0.22s + var(--step) * 0.07s) both; }
+html[data-motion='on'] .ntv[data-now] .nto { animation: pop-born 0.45s ease-out 0.1s both, pop-shine 1.8s ease-in-out 0.55s infinite; }

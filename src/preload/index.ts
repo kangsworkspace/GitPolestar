@@ -107,7 +107,6 @@ const api: TailApi = {
   downloadUpdate: () => ipcRenderer.send('update:download'),
   cancelUpdate: () => ipcRenderer.send('update:cancel'),
   restartUpdate: () => ipcRenderer.send('update:restart'),
-  about: () => ipcRenderer.send('app:about'),
   shortcuts: () => ipcRenderer.invoke('app:shortcuts'),
   setZoom: (factor) => ipcRenderer.send('ui:zoom', factor),
   onRepoState: (cb) => {

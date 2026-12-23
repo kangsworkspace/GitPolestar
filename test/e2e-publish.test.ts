@@ -38,7 +38,7 @@ describe.skipIf(!run)('Electron flow — GitHub에 올리기', () => {
   const start = async (work: string, gh: FakeGh) => {
     const profile = join(tmp, `p${++n}`)
     mkdirSync(profile)
-    writeFileSync(join(profile, 'settings.json'), JSON.stringify({ openTabs: [work], activeTab: work, autoFetchMinutes: 0, welcome: 'skipped' }))
+    writeFileSync(join(profile, 'settings.json'), JSON.stringify({ openTabs: [work], activeTab: work, autoFetchMinutes: 0, welcome: 'skipped', notesSeen: '999.0.0' }))
     ;({ app, page } = await launch(profile, { GIT_CONFIG_GLOBAL: gcfg }, gh, { identity: false }))
   }
   const make = (name: string, commit = true) => {
