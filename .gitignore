@@ -9,6 +9,8 @@
 !/scripts/
 !/src/
 !/test/
+!/CHANGELOG.md
+!/CHANGELOG.en.md
 !/CONTRIBUTING.md
 !/LICENSE
 !/README.md

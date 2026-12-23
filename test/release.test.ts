@@ -85,7 +85,7 @@ describe('release.sh', () => {
     dir = mkdtempSync(join(tmpdir(), 'release-'))
     log = join(dir, 'calls')
     for (const d of ['bin', 'repo/scripts']) mkdirSync(join(dir, d), { recursive: true })
-    for (const f of ['scripts/release.sh', 'scripts/builder-config.cjs', 'package.json', '.gitignore']) writeFileSync(join(dir, 'repo', f), readFileSync(resolve(f)))
+    for (const f of ['scripts/release.sh', 'scripts/release-note.mjs', 'scripts/builder-config.cjs', 'package.json', '.gitignore', 'CHANGELOG.md', 'CHANGELOG.en.md']) writeFileSync(join(dir, 'repo', f), readFileSync(resolve(f)))
     // A release as it should be: clean main = origin/main, the tag there too.
     execFileSync('git', ['init', '-q', '--bare', join(dir, 'origin.git')])
     execFileSync('git', ['init', '-q', '-b', 'main', join(dir, 'repo')])
@@ -215,6 +215,18 @@ printf 'version: ${VERSION}\npath: %s.zip\nsha512: %s\n' $F "$(openssl dgst -sha
     expect(r.calls.some((c) => c.startsWith('gh'))).toBe(false)
     expect(run({}, '--chekc').out).toContain('모르는 선택지')
   })
+  it('a version nobody wrote about stops before signing', () => {
+    saved(GOOD)
+    const f = join(dir, 'repo/CHANGELOG.en.md')
+    writeFileSync(f, readFileSync(f, 'utf8').replace(`## ${VERSION} ·`, '## 9.9.9 ·'))
+    git('commit', '-q', '-am', 'no note')
+    git('tag', '-f', '-a', TAG, '-m', TAG)
+    git('push', '-q', '-f', 'origin', 'main', TAG)
+    const r = run({})
+    expect(r.code).toBe(1)
+    expect(r.out).toContain('CHANGELOG')
+    expect(r.calls.some((c) => c.startsWith('npm') || c.includes('submit'))).toBe(false)
+  })
   it('uploads a draft last: dmg · zip · blockmap · latest-mac.yml, --prerelease when asked', () => {
     saved(GOOD)
     const r = run({})
@@ -238,6 +250,10 @@ printf 'version: ${VERSION}\npath: %s.zip\nsha512: %s\n' $F "$(openssl dgst -sha
     expect(notes).toContain(`**macOS (Apple Silicon)** → [\`${dmg}\`](https://github.com/shop/shop-web/releases/latest/download/${dmg})`)
     expect(notes).toContain(`Download **\`${dmg}\`** only`)
     for (const s of ['`.zip`', '`.blockmap`', '`latest-mac.yml`', 'No Intel build yet', `\`GitPolestar-${VERSION}-arm64.dmg\` is the same file`]) expect(notes).toContain(s)
+    // What changed comes from CHANGELOG.md · CHANGELOG.en.md, the same words the app shows.
+    const told = execFileSync('node', [resolve('scripts/release-note.mjs'), VERSION], { encoding: 'utf8' }).trim()
+    expect(told.length).toBeGreaterThan(50)
+    expect(notes).toContain(told)
     // Nothing of this Mac: no folder of the build, no home.
     expect(notes).not.toMatch(/release\/|\/Users\/|\/var\/|\/tmp\//)
     // The file is gone with the temp folder once the script ends.

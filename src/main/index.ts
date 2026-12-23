@@ -256,6 +256,7 @@ async function buildMenu(): Promise<void> {
       role: 'appMenu',
       submenu: [
         { role: 'about', label: t('menu.about', { app: APP_NAME }) },
+        { label: t('menu.notes'), click: () => summon({ type: 'notes' }) },
         { type: 'separator' },
         { label: t('menu.settings'), accelerator: 'CmdOrCtrl+,', click: () => summon({ type: 'settings' }) },
         { type: 'separator' },
@@ -551,7 +552,6 @@ function registerIpc(): void {
   ipcMain.on('update:cancel', () => updates.cancel())
   // Not in the middle of a git write: the button is off then too.
   ipcMain.on('update:restart', () => busyRepos.size === 0 && updates.restart())
-  ipcMain.on('app:about', () => app.showAboutPanel())
   ipcMain.handle('app:shortcuts', () => {
     const m = Menu.getApplicationMenu()
     // The app menu's label is the app name: show it as such.

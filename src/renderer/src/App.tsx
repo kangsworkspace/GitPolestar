@@ -14,6 +14,8 @@ import { HistoryPanel } from './components/HistoryPanel'
 import { FilePast } from './components/FilePast'
 import { Empty, OpenBand } from './components/Empty'
 import { ShortcutSheet, useShortcuts } from './components/Shortcuts'
+import { PatchNotes } from './components/PatchNotes'
+import { startNotes, useNotes } from './notes'
 import { SettingsSheet } from './components/Settings'
 import { Sidebar } from './components/Sidebar'
 import { Splitter } from './components/Splitter'
@@ -88,11 +90,13 @@ export function App() {
   const welcome = useAccount((s) => !!s.welcome)
   const cloneOpen = useAccount((s) => s.cloneOpen)
   const keysOpen = useShortcuts((s) => s.open)
+  const notesOpen = useNotes((s) => s.open)
   useAttention()
   // 계정 (12-14): who is logged in, and the 시작 화면 on the first run.
   useEffect(() => {
     if (!ready) return
     void useAccount.getState().refresh()
+    void startNotes()
     void window.tail.welcomeNeeded().then((need) => need && useAccount.getState().setWelcome('start'))
   }, [ready])
   const motionSetting = useStore((s) => s.settings.motion)
@@ -158,6 +162,7 @@ export function App() {
       else if (a.type === 'zoom') s().zoom(a.dir)
       else if (a.type === 'history') s().toggleHistory()
       else if (a.type === 'settings') s().toggleSettings(true)
+      else if (a.type === 'notes') useNotes.getState().toggle(true)
       else if (a.type === 'lang') s().setLang(a.lang)
       else if (a.type === 'find') useFind.getState().toggle()
       else if (a.type === 'terminal') {
@@ -333,6 +338,7 @@ export function App() {
       {welcome && <Welcome />}
       {cloneOpen && <CloneSheet />}
       {keysOpen && <ShortcutSheet />}
+      {notesOpen && <PatchNotes />}
     </div>
   )
 }

@@ -127,6 +127,22 @@ describe.skipIf(!run)('Electron flow — 낮은 밤에서 색만', () => {
     )
   })
 
+  it('패치노트', { timeout: 30000 }, async () => {
+    const notes = page.getByRole('dialog', { name: '패치노트' })
+    await both(
+      'notes',
+      async () => {
+        await page.getByRole('button', { name: '버전' }).click()
+        await notes.waitFor()
+        await page.waitForTimeout(1200)
+      },
+      async () => {
+        await page.keyboard.press('Escape')
+        await notes.waitFor({ state: 'detached' })
+      }
+    )
+  })
+
   it('새 탭 화면', { timeout: 30000 }, async () => {
     await page.keyboard.press('Meta+t')
     await page.waitForTimeout(300)

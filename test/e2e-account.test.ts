@@ -193,7 +193,7 @@ describe.skipIf(!run)('Electron flow — 계정 (시작 화면 · 로그인 · �
     git(work, 'config', 'remote.origin.pushurl', deny)
     const profile = join(tmp, 'p3')
     mkdirSync(profile)
-    writeFileSync(join(profile, 'settings.json'), JSON.stringify({ openTabs: [work], activeTab: work, autoFetchMinutes: 0, welcome: 'skipped' }))
+    writeFileSync(join(profile, 'settings.json'), JSON.stringify({ openTabs: [work], activeTab: work, autoFetchMinutes: 0, welcome: 'skipped', notesSeen: '999.0.0' }))
     const gh = fakeGh()
     await open(profile, gh)
     await page.getByText('fix: 결제 3').first().waitFor({ timeout: 20000 })
