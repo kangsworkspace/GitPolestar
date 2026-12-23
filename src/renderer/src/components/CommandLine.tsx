@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { shownArg } from '@shared/commands'
 import { formatCommand } from '@shared/gitParse'
-import { APP_NAME } from '@shared/brand'
 import { prStatus, zoomPercent } from '@shared/frame'
 import { shortHome } from '@shared/home'
 import { t } from '@shared/i18n'
@@ -9,6 +8,8 @@ import { DARK_THEME_ID, getTheme, LIGHT_THEME_ID, resolveLook } from '../theme'
 import { usePr } from '../pr'
 import { canPublish, publishLabel, startPublish } from '../publish'
 import { loginInSettings, useAccount } from '../account'
+import { useNotes } from '../notes'
+import { useVersion } from '../version'
 import { useShortcuts } from './Shortcuts'
 import { selectThemeId, useStore, type Tab } from '../store'
 import { Icon } from './Icon'
@@ -191,22 +192,9 @@ export function StatusBar({ tab }: { tab: Tab | null }) {
           <Icon name="contrast" small />
         </button>
       )}
-      <button className="sbi mono sbv" aria-label={t('status.version')} title={t('status.about', { app: APP_NAME })} onClick={() => window.tail.about()}>
+      <button className="sbi mono sbv" aria-label={t('status.version')} title={t('notes.title')} onClick={() => useNotes.getState().toggle(true)}>
         {version}
       </button>
     </footer>
   )
-}
-
-let versionCache = ''
-function useVersion(): string {
-  const [v, setV] = useState(versionCache)
-  useEffect(() => {
-    if (versionCache) return
-    void window.tail.appVersion().then((x) => {
-      versionCache = x
-      setV(x)
-    })
-  }, [])
-  return v
 }

@@ -127,12 +127,14 @@ git 이 2.38 보다 낮으면 「양쪽이 같은 파일을 고쳤나」로 대�
 
 `feature/*` → `develop` → 릴리스할 때만 `main`. `main` 의 커밋 하나가 릴리스 하나다.
 
-1. `develop` 에서 `package.json` 버전을 올리고, `develop` → `main` PR 을 합친다.
+1. `develop` 에서 `package.json` 버전을 올리고 `CHANGELOG.md` · `CHANGELOG.en.md` 의 그 버전에 날짜를 적은 뒤, `develop` → `main` PR 을 합친다.
 2. `main` 을 받아 그 커밋에 태그 `v<버전>` 을 달고 태그를 올린다.
 3. `main` 에서 `scripts/release.sh` — 서명 · 공증 · 확인 뒤 `.dmg` · `.zip` · `.zip.blockmap` · `latest-mac.yml` 을 **초안**으로 올린다. 시험판은 `--prerelease`.
 4. GitHub 에서 초안을 보고 공개한다. 깔린 앱은 그때부터 새 버전을 본다(시험판은 보지 않는다).
 
-`main` 이 아니거나, 커밋하지 않은 변경이 있거나, `origin/main` · 태그와 어긋나면 서명 전에 멈춘다. 서명만 시험할 때는 `GITPOLESTAR_RELEASE_ALLOW_ANY_BRANCH=1` — 이때는 올리지 않는다. Actions 에는 비밀을 두지 않는다.
+달라진 점은 `CHANGELOG.md`(한국어) · `CHANGELOG.en.md`(영어)에만 적는다 — 앱의 패치노트와 GitHub 릴리스가 같은 글을 쓴다. `## 버전 · 날짜` · `- 줄` · `> “한마디”`. 날짜가 없는 다음 버전은 만들면서 적어 두고, 앱에는 그 버전이 되면 보인다.
+
+`main` 이 아니거나, 커밋하지 않은 변경이 있거나, `origin/main` · 태그와 어긋나거나, 그 버전의 달라진 점이 없으면 서명 전에 멈춘다. 서명만 시험할 때는 `GITPOLESTAR_RELEASE_ALLOW_ANY_BRANCH=1` — 이때는 올리지 않는다. Actions 에는 비밀을 두지 않는다.
 
 ## 자동 업데이트
 

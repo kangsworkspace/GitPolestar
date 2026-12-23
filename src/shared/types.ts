@@ -267,6 +267,8 @@ export interface Settings {
   zoom?: number
   /** 시작 화면 (12-14): finished or skipped. Unset = show it on the next start */
   welcome?: import('./account').WelcomeRecord
+  /** 패치노트: the newest version whose start has been seen. An update shows them once */
+  notesSeen?: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -483,8 +485,6 @@ export interface TailApi {
   cancelUpdate(): void
   /** Quit, install the downloaded version, start again */
   restartUpdate(): void
-  /** 「GitPolestar 정보」 */
-  about(): void
   /** The 단축키 sheet, made from the menu bar */
   shortcuts(): Promise<import('./frame').ShortcutRow[]>
   setZoom(factor: number): void
@@ -516,6 +516,7 @@ export type MenuAction =
   | { type: 'undo' }
   | { type: 'history' }
   | { type: 'settings' }
+  | { type: 'notes' }
   | { type: 'pr' }
   | { type: 'new-tab' }
   | { type: 'reopen-tab' }
