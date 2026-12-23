@@ -2,7 +2,7 @@
 
 [한국어](CHANGELOG.md)
 
-## 0.1.14
+## 0.1.14 · 2026-12-23
 
 - Added patch notes: click the version at the bottom right
 - The first start after an update shows what changed, once
