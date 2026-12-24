@@ -224,6 +224,25 @@ html[data-motion='on'] .chip[data-joined] { animation: drop-join 1.2s ease-out 1
 @keyframes drop-shake { 0%, 100% { transform: none; } 25% { transform: translateX(calc(var(--bw) * -1.5)) rotate(-8deg); } 75% { transform: translateX(calc(var(--bw) * 1.5)) rotate(8deg); } }
 @keyframes drop-join { 0% { box-shadow: 0 0 0 0 var(--acc); } 35% { box-shadow: 0 0 0 calc(var(--bw) * 3) var(--acc), 0 0 calc(var(--sp-5) * 2) var(--acc); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
+/* 드래그로 병합 (12-24): a line drawn between two stars like a constellation — dashed while it looks for one,
+   whole once it holds. Over a star it would collide with it is red. Picked, light runs the way the merge
+   goes. 줄이기 = the same line, still. */
+.joinl { position: absolute; top: 0; z-index: 2; overflow: visible; pointer-events: none; }
+.joinl path { fill: none; stroke-linecap: round; }
+.joinl .ln { stroke: var(--c); stroke-width: calc(var(--lw) * 0.75); opacity: 0.85; }
+.joinl[data-on='free'] .ln { stroke-dasharray: calc(var(--lw) * 1.5) calc(var(--lw) * 2.5); }
+.joinl .lt { stroke: var(--pole-mid); stroke-width: calc(var(--lw) * 1.25); stroke-dasharray: 0.12 0.88; opacity: 0; }
+.joinl .st { fill: var(--c); stroke: var(--dot-bg); stroke-width: calc(var(--lw) * 0.5); paint-order: stroke; }
+.joinl .ring { fill: none; stroke: var(--c); stroke-width: calc(var(--lw) * 0.75); }
+html[data-motion='on'] .joinl .st { transform-box: fill-box; transform-origin: center; animation: join-twinkle 1.6s ease-in-out calc(var(--i, 0) * 0.22s) infinite; }
+html[data-motion='on'] .joinl .ring { transform-box: fill-box; transform-origin: center; animation: fx-born 0.28s cubic-bezier(0.3, 1.6, 0.6, 1) both; }
+html[data-motion='on'] .joinl:not([data-on='clash']) .lt { opacity: 1; animation: join-run 1.3s linear infinite; }
+html[data-motion='on'] .joinl[data-on='bond'] .lt { animation-duration: 0.6s; }
+html[data-motion='on'] .joinl[data-back] .lt { animation-direction: reverse; }
+html[data-motion='on'] .grab::after { transition: opacity 0.14s; }
+@keyframes join-twinkle { 0%, 100% { transform: scale(0.8); opacity: 0.7; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes join-run { from { stroke-dashoffset: 0.12; } to { stroke-dashoffset: -0.88; } }
+
 /* 바뀐 파일 띠 (12-16): a star crosses the strip, then the sky is quiet for a while. 줄이기 = no flight. */
 html[data-motion='on'] .wstrip .comet { animation: strip-fly 9s linear infinite; }
 @keyframes strip-fly { 0% { transform: translate(-41%, 12%); opacity: 0; } 3% { opacity: 0.6; } 8% { opacity: 0.6; } 11% { transform: translate(-22%, -6%); opacity: 0; } 100% { transform: translate(-22%, -6%); opacity: 0; } }

@@ -441,6 +441,7 @@
   "find.group.file": "파일",
   "find.results": "찾은 것",
   "find.title": "찾기",
+  "graph.grab": "{name} · 끌어서 병합 (Merge)",
   "history.button": "기록 (⇧⌘L)",
   "history.close": "기록 닫기",
   "history.closeTip": "닫기 (Esc · ⌘⇧L)",

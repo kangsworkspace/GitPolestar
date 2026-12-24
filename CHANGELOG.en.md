@@ -2,6 +2,13 @@
 
 [한국어](CHANGELOG.md)
 
+## 0.1.15
+
+- Drag the star at the end of a branch onto another branch to merge it
+- Also merges two branches you are not on: it switches first, then merges
+
+> “Join the stars and you get a constellation. Join the wrong ones and you get a conflict.”
+
 ## 0.1.14 · 2026-12-23
 
 - Added patch notes: click the version at the bottom right

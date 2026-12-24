@@ -441,6 +441,7 @@
   "find.group.file": "Files",
   "find.results": "Results",
   "find.title": "Find",
+  "graph.grab": "{name} · drag to merge",
   "history.button": "History (⇧⌘L)",
   "history.close": "Close history",
   "history.closeTip": "Close (Esc · ⌘⇧L)",

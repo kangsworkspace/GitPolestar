@@ -17,15 +17,15 @@ import { stashItems } from './stash'
 
 const st = () => useStore.getState()
 
-/** Switch, asking what to do with uncommitted changes first (2판 「전환 — 이름표 두 번 누르기」). */
-export function switchTo(tab: Tab, action: WriteAction | null, target: string): void {
+/** Switch, asking what to do with uncommitted changes first (2판 「전환 — 이름표 두 번 누르기」). `then`: what follows once there. */
+export function switchTo(tab: Tab, action: WriteAction | null, target: string, then?: WriteAction[]): Promise<unknown> | void {
   if (!action) return
   const files = tab.status?.files.filter((f) => f.kind !== 'ignored').length ?? 0
   if (files > 0) {
-    st().setBand(tab.root, { k: 'switch-dirty', action, target, files })
+    st().setBand(tab.root, { k: 'switch-dirty', action, target, files, then })
     return
   }
-  void st().run(tab.root, action)
+  return st().run(tab.root, action, { then })
 }
 
 /** 「폴더 열기 · shop-coupon」: what going to a branch says when another folder has it. */

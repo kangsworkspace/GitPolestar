@@ -51,7 +51,7 @@ export type Band =
   | { k: 'stash'; value: string }
   | { k: 'stash-rename' | 'stash-branch'; stash: StashEntry }
   | { k: 'stash-left'; ref: string; hash: string }
-  | { k: 'switch-dirty'; action: WriteAction; target: string; files: number }
+  | { k: 'switch-dirty'; action: WriteAction; target: string; files: number; then?: WriteAction[] }
   | { k: 'diverged'; result: WriteResult }
   | { k: 'fail'; action?: WriteAction; result: WriteResult; open?: boolean; fetched?: boolean }
   | { k: 'notice'; text: string }
@@ -779,8 +779,18 @@ export const useStore = create<State>((set, get) => {
       if (/^stash-(pop|apply|branch|file)$/.test(action.kind)) void get().select(root, WIP)
       // Written while a slow hook ran: that is the next commit's message.
       if (action.kind === 'commit') patchTab(root, null, (t) => ({ draft: t.draft.summary === sent?.summary && t.draft.body === sent.body ? { summary: '', body: '', amend: false } : { ...t.draft, amend: false } }))
-      for (const next of opt.then ?? []) {
+      // What was agreed to runs on — but a branch it has just switched to may be a protected one: that asks here.
+      let on = action.kind === 'switch' ? action.name : undefined
+      const then = opt.then ?? []
+      for (const [i, next] of then.entries()) {
+        const note = on && protectNote(next, on, get().settings.repos?.[root])
+        if (note) {
+          const s = commandFor(next)
+          patchTab(root, null, { band: { k: 'confirm', text: s.danger ? `${s.danger} · ${note}` : note, action: next, ok: s.label, then: then.slice(i + 1), severe: s.severe } })
+          return false
+        }
         if (!(await get().run(root, next, { confirmed: true }))) return false
+        if (next.kind === 'switch') on = next.name
       }
       return true
     },

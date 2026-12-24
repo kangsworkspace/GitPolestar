@@ -231,6 +231,23 @@ describe('trial merges on temp repositories', () => {
     ])
   })
 
+  it('into: two branches, neither checked out (드래그로 병합) — only that pair, in memory', async () => {
+    const d = repo()
+    put(d, 'x.txt', lines(6))
+    commitAll(d, 'base')
+    for (const b of ['a', 'b']) {
+      git(d, 'switch', '-q', '-c', b, 'main')
+      put(d, 'x.txt', lines(6).replace('line 1\n', `line 1 ${b}\n`))
+      commitAll(d, b)
+    }
+    git(d, 'switch', '-q', 'main')
+    const p = await predict(d, { picked: 'a', into: 'b' })
+    expect(p.branch).toBe('b')
+    expect(p.items.map((x) => [x.target, x.state, x.files.length])).toEqual([['a', 'clash', 1]])
+    expect((await predict(d, { picked: 'a', into: 'gone' })).items).toEqual([])
+    expect(git(d, 'branch', '--show-current').trim()).toBe('main')
+  })
+
   it('leaves the repository untouched: no new objects, same index, same refs, same files', async () => {
     const d = clashRepo()
     // the check itself must not refresh the index

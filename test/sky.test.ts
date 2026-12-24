@@ -1,7 +1,7 @@
 // 움직임 여섯 (12-16): which commits light up, where the polestar flies, what a button would change,
 // and which file rows cross between the lists.
 import { describe, expect, it } from 'vitest'
-import { arrivals, flightPath, foresee, type ForeseeView } from '../src/renderer/src/sky'
+import { arrivals, flightPath, foresee, joinLine, type ForeseeView } from '../src/renderer/src/sky'
 import { crossings } from '../src/renderer/src/slide'
 import type { BranchRef, Commit, RefList } from '../src/shared/types'
 
@@ -98,6 +98,27 @@ describe('foresee — what the graph would look like', () => {
     expect(foresee(view({ track: '[behind 900]', up: 'not-loaded' }), 'pull')).toBeNull()
     expect(foresee(view({}), 'pull')).toBeNull()
     expect(foresee(view({ track: '[behind 1]', up: 'n' }), null)).toBeNull()
+  })
+})
+
+describe('joinLine — the line between two branch tips', () => {
+  const at = { lane: 16, trim: [8, 8] as [number, number] }
+  it('starts and ends just outside the two stars', () => {
+    const l = joinLine({ x: 20, y: 15 }, { x: 220, y: 15 }, at)!
+    expect(l.d).toBe('M28 15Q120 15 212 15')
+  })
+  it('one tip above the other: it bows out of the lane instead of hiding on it', () => {
+    const l = joinLine({ x: 20, y: 15 }, { x: 20, y: 315 }, at)!
+    const xs = l.stars.map((p) => p.x)
+    expect(Math.max(...xs)).toBeGreaterThan(20 + 16 / 2)
+  })
+  it('the longer the line the more small stars on it, up to five; all between its ends', () => {
+    const n = (len: number) => joinLine({ x: 0, y: 0 }, { x: len, y: 0 }, at)?.stars.length
+    expect([n(40), n(120), n(900), n(4000)]).toEqual([0, 2, 5, 5])
+    for (const p of joinLine({ x: 0, y: 0 }, { x: 900, y: 0 }, at)!.stars) expect(p.x > 8 && p.x < 892).toBe(true)
+  })
+  it('too close to draw: nothing', () => {
+    expect(joinLine({ x: 0, y: 0 }, { x: 10, y: 0 }, at)).toBeNull()
   })
 })
 
