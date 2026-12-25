@@ -2,7 +2,7 @@
 
 [한국어](CHANGELOG.md)
 
-## 0.1.15
+## 0.1.15 · 2026-12-25
 
 - Drag the star at the end of a branch onto another branch to merge it
 - Also merges two branches you are not on: it switches first, then merges
