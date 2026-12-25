@@ -119,6 +119,24 @@ describe('드래그로 병합', () => {
     expect(git(repo, 'rev-parse', 'feature/mail')).toBe(mail)
   }, 60000)
 
+  it('Undo after that takes the merge back; one step, as everywhere: it stays on the branch it went to', async () => {
+    await start()
+    const refs = git(repo, 'for-each-ref')
+    await hold('feature/mail', 'feature/coupon')
+    await page.mouse.up()
+    await pick(/feature\/mail → feature\/coupon/)
+    await expect.poll(() => parents('feature/coupon').length, { timeout: 10000 }).toBe(2)
+    await writesDone(page, repo)
+    const undo = page.locator('.tools').getByRole('button', { name: '실행 취소 (Undo)', exact: true })
+    await expect.poll(() => undo.getAttribute('data-tip-note'), { timeout: 10000 }).toContain('병합')
+    await undo.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: '실행 취소' }).click()
+    await expect.poll(() => git(repo, 'for-each-ref'), { timeout: 10000 }).toBe(refs)
+    expect(git(repo, 'branch', '--show-current')).toBe('feature/coupon')
+    expect(git(repo, 'status', '--porcelain')).toBe('')
+    await expect.poll(() => undo.isDisabled(), { timeout: 5000 }).toBe(true)
+  }, 60000)
+
   it('from the current branch: the way it was dragged first, then the other way · Esc leaves all as it was', async () => {
     await start()
     const refs = git(repo, 'for-each-ref')
