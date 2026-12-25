@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ElectronApplication, Page } from 'playwright-core'
 import { setLang, t, type Lang } from '../src/shared/i18n'
-import { git, launch, MAIN, pickMenu } from './helpers/electron'
+import { git, launch, MAIN, pickMenu, writesDone } from './helpers/electron'
 
 // Stash · Pop through the built app (needs `npm run build:js`): one click stashes · the typed summary names
 // it · message band · the stash row, its files (new ones too) and diff · right click everywhere a stash or an
@@ -77,6 +77,7 @@ describe.skipIf(!run)('Electron flow — 임시 보관 · 꺼내기', () => {
   it('Stash: one click, nothing asked — the row hangs on its commit under git’s own name', async () => {
     await tool('toolbar.stash').click()
     await expect.poll(list, { timeout: 10000 }).toEqual([expect.stringMatching(/^WIP on main: [0-9a-f]{7,} feat: mail$/)])
+    await writesDone(page, repo)
     expect(status()).toEqual([])
     await expect.poll(() => rows().count(), { timeout: 10000 }).toBe(1)
     expect(await rows().locator('.mt').textContent()).toMatch(/^WIP on main: /)
@@ -110,6 +111,7 @@ describe.skipIf(!run)('Electron flow — 임시 보관 · 꺼내기', () => {
     await page.locator('#commit-summary').fill('refund try')
     await panel().getByRole('button', { name: t('stash.do'), exact: true }).click()
     await expect.poll(list, { timeout: 10000 }).toEqual(['On main: refund try'])
+    await writesDone(page, repo)
     put('pay.ts', 'export const pay = 2\n')
     await refresh(1)
     await page.locator('.wstrip').click()
@@ -129,6 +131,7 @@ describe.skipIf(!run)('Electron flow — 임시 보관 · 꺼내기', () => {
     expect(await strip().locator('.cmdp').textContent()).toBe("git stash push -m 'pay rounding'")
     await page.keyboard.press('Enter')
     await expect.poll(list, { timeout: 10000 }).toEqual(['On main: pay rounding', 'On main: refund try'])
+    await writesDone(page, repo)
     expect(status()).toEqual(['?? memo.ts'])
   })
 
@@ -145,6 +148,7 @@ describe.skipIf(!run)('Electron flow — 임시 보관 · 꺼내기', () => {
     await pickMenu(app, t('stash.menu.files', { what: t('common.files', { n: 2 }) }), () => file('memo.ts').click({ button: 'right' }))
     await expect.poll(() => list()[0], { timeout: 10000 }).toBe('On main: cart.ts +1')
     await expect.poll(status, { timeout: 10000 }).toEqual(['M  mail.ts'])
+    await writesDone(page, repo)
     expect(git(repo, 'show', '--format=', '--name-only', '--diff-merges=first-parent', 'stash@{0}')).toBe('cart.ts')
     git(repo, 'reset', '-q', '--hard')
     await tool('toolbar.reload').click()
@@ -174,6 +178,7 @@ describe.skipIf(!run)('Electron flow — 임시 보관 · 꺼내기', () => {
     await shot('05-stash-detail')
     await file('coupon.ts').getByRole('button', { name: t('stash.applyFile', { path: 'coupon.ts' }) }).click()
     await expect.poll(status, { timeout: 10000 }).toEqual(['?? coupon.ts'])
+    await writesDone(page, repo)
     expect(list()).toHaveLength(3)
     rmSync(join(repo, 'coupon.ts'))
     await tool('toolbar.reload').click()
@@ -215,6 +220,7 @@ describe.skipIf(!run)('Electron flow — 임시 보관 · 꺼내기', () => {
     await page.keyboard.press('Enter')
     await expect.poll(() => git(repo, 'branch', '--show-current'), { timeout: 10000 }).toBe('feature/refund')
     await expect.poll(status, { timeout: 10000 }).toEqual(['M cart.ts', '?? coupon.ts'])
+    await writesDone(page, repo)
     expect(list()).toHaveLength(2)
     await panel().waitFor({ timeout: 10000 })
     git(repo, 'add', '.')
@@ -232,6 +238,7 @@ describe.skipIf(!run)('Electron flow — 임시 보관 · 꺼내기', () => {
     await popNewest()
     await strip().getByRole('button', { name: t('band.fail.stashRetry') }).click({ timeout: 10000 })
     await expect.poll(() => readFileSync(join(repo, 'pay.ts'), 'utf8'), { timeout: 10000 }).toBe('export const pay = 2\n')
+    await writesDone(page, repo)
     expect(list()).toHaveLength(1)
     expect(list()[0]).not.toContain('round up')
   })

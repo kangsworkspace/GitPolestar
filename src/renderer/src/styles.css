@@ -785,6 +785,10 @@ html[data-fx~='scan'] .app::after { content: ''; position: absolute; inset: 0; p
 .chip[draggable='true'] { cursor: grab; }
 .chip[data-drop] { box-shadow: 0 0 0 calc(var(--bw) * 2) var(--acc); }
 .chip[data-drop='clash'] { box-shadow: 0 0 0 calc(var(--bw) * 2) var(--err); }
+.grab { position: absolute; top: 0; left: var(--x); width: calc(var(--icon) + var(--sp-2)); height: 100%; translate: -50% 0; cursor: grab; }
+.grab::after { content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--icon) + var(--sp-3)); height: calc(var(--icon) + var(--sp-3)); box-sizing: border-box; translate: -50% -50%; border: calc(var(--lw) * 0.6) solid var(--c); border-radius: 50%; opacity: 0; pointer-events: none; }
+.grab:hover::after, .grab[data-held]::after { opacity: 0.9; }
+.grab[data-can]::after { border-style: dashed; opacity: 0.55; }
 .dropbg { position: absolute; inset: 0; z-index: 26; }
 .dropm { position: fixed; display: flex; flex-direction: column; gap: var(--sp-1); min-width: calc(var(--sp-10) * 9); padding: var(--sp-3); background: var(--p1); border: var(--bw) solid var(--line); border-radius: var(--r-md); box-shadow: 0 var(--sp-3) calc(var(--sp-10) * 1.5) var(--shadow); }
 .dropi { display: flex; align-items: center; gap: var(--sp-4); height: var(--h-item); padding: 0 var(--sp-5); border: 0; border-radius: var(--r-sm); background: none; color: var(--ink2); font: var(--fs-sm) var(--sans); text-align: left; cursor: pointer; }

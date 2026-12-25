@@ -5,6 +5,7 @@
 // test waited 10 s for a band that never came. Now the stub tells the test whether it clicked,
 // and `pickMenu` opens the menu again until the item is there and enabled.
 import { execFileSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { _electron, type ElectronApplication, type Page } from 'playwright-core'
@@ -74,6 +75,24 @@ export async function launch(
     }
   })
   return { app, page, gh }
+}
+
+/**
+ * Wait until the git commands the app started for a write have ended. What a write leaves can be seen before that:
+ * `git stash` puts the stash in the list first and cleans the working folder after it, so a file written in between
+ * is wiped by git (0.1.14: e2e-stash failed most of the time). Call it before a test touches the repository itself.
+ */
+export async function writesDone(page: Page, repo: string, timeout = 10000): Promise<void> {
+  // git names the folder by its real path, and so does the app (macOS: /var is /private/var).
+  const root = realpathSync(repo)
+  const end = Date.now() + timeout
+  while (Date.now() < end) {
+    // The app's own 기록: a write is there as `running` from before git starts until its process has ended.
+    const writes = await page.evaluate((r) => window.tail.history(r, true), root)
+    if (writes.length && !writes.some((w) => w.running)) return
+    await new Promise((r) => setTimeout(r, 20))
+  }
+  throw new Error('a write of the app is still running (or it never wrote here)')
 }
 
 /** Open a menu, pick nothing: its lines as shown (off = 「(x) 」, a submenu's lines indented) and where it was put. */

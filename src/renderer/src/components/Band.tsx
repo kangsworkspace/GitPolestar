@@ -212,6 +212,7 @@ function TabBand({ tab, band }: { tab: Tab; band: BandT }) {
     }
     case 'switch-dirty': {
       const stash: WriteAction = { kind: 'stash-push', message: t('band.switch.stashMessage', { branch: tab.refs?.head.branch ?? 'HEAD' }) }
+      const go = [band.action, ...(band.then ?? [])].map((a) => preview(a)).join(' → ')
       return (
         <div className="strip anim" role="alertdialog" aria-label={t('band.switch.title')}>
           <Icon name="warn" className="acc" />
@@ -220,17 +221,17 @@ function TabBand({ tab, band }: { tab: Tab; band: BandT }) {
           </span>
           <span className="sp" />
           <span className="bx">
-            <button className="btn sm pri" autoFocus onClick={() => void run(root, band.action, { confirmed: true })}>
+            <button className="btn sm pri" autoFocus onClick={() => void run(root, band.action, { confirmed: true, then: band.then })}>
               {t('band.switch.carry')}
             </button>
-            <button className="btn sm" onClick={() => void run(root, stash, { then: [band.action] })}>
+            <button className="btn sm" onClick={() => void run(root, stash, { then: [band.action, ...(band.then ?? [])] })}>
               {tx('band.switch.stash')}
             </button>
             <button className="btn sm ghost" onClick={close}>
               {t('common.cancel')}
             </button>
           </span>
-          <Cmd text={`${preview(band.action)}   ·   ${preview(stash)} → ${preview(band.action)}`} />
+          <Cmd text={`${go}   ·   ${preview(stash)} → ${go}`} />
         </div>
       )
     }

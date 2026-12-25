@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { rank, score, type FindItem } from '../src/shared/find'
 import { DROP_ORDER, hiddenSlots, moreItems, nextHidden, type MoreEntry } from '../src/renderer/src/toolbarFit'
-import { dropActions, dropPair } from '../src/shared/drop'
+import { dropActions, dropMerges, dropPair, mergeInto, tipRefs } from '../src/shared/drop'
 import { trayItems, TRAY_RECENT } from '../src/shared/tray'
 import { dimBitmap, dotBitmap, trayFrame } from '../src/main/trayArt'
 import { FOLLOW_DARK, FOLLOW_LIGHT, firstPaintBg, rememberBg } from '../src/shared/windowBg'
@@ -87,6 +87,38 @@ describe('이름표 끌어 놓기', () => {
       merge: { kind: 'merge', name: 'main', into: 'feature/refund' },
       rebase: { kind: 'rebase', onto: 'main', branch: 'feature/refund' }
     })
+  })
+})
+
+describe('드래그로 병합 — the dragged branch goes into the one it is dropped on', () => {
+  const head = { kind: 'local' as const, name: 'main', head: true }
+  const a = { kind: 'local' as const, name: 'feature/a' }
+  const b = { kind: 'local' as const, name: 'feature/b' }
+  it('onto a branch that is not checked out: switch to it, then merge', () => {
+    expect(mergeInto(a, b, 'main')).toEqual({ head: 'feature/b', other: 'feature/a', switch: true })
+    expect(mergeInto({ kind: 'remote', name: 'origin/a' }, b, 'main')).toEqual({ head: 'feature/b', other: 'origin/a', switch: true })
+    expect(mergeInto(a, b, undefined)).toEqual({ head: 'feature/b', other: 'feature/a', switch: true })
+  })
+  it('never into a remote branch, a tag, itself, or from a detached HEAD', () => {
+    expect(mergeInto(a, { kind: 'remote', name: 'origin/b' }, 'main')).toBeNull()
+    expect(mergeInto(a, { kind: 'tag', name: 'v1' }, 'main')).toBeNull()
+    expect(mergeInto({ kind: 'tag', name: 'v1' }, b, 'main')).toBeNull()
+    expect(mergeInto(b, b, 'main')).toBeNull()
+    expect(mergeInto({ kind: 'head', name: 'HEAD', head: true }, b, undefined)).toBeNull()
+  })
+  it('the way it was dragged comes first; the current branch can also stay where it is', () => {
+    expect(dropMerges(a, head, 'main')).toEqual([{ head: 'main', other: 'feature/a' }])
+    expect(dropMerges(a, b, 'main')).toEqual([{ head: 'feature/b', other: 'feature/a', switch: true }])
+    expect(dropMerges(head, a, 'main')).toEqual([
+      { head: 'feature/a', other: 'main', switch: true },
+      { head: 'main', other: 'feature/a' }
+    ])
+    expect(dropMerges(head, { kind: 'remote', name: 'origin/a' }, 'main')).toEqual([{ head: 'main', other: 'origin/a' }])
+  })
+  it('a star stands for its branches: the current one, then local, then remote; tags never', () => {
+    const r = [{ kind: 'tag' as const, name: 'v1' }, { kind: 'remote' as const, name: 'origin/a' }, a, head]
+    expect(tipRefs(r).map((x) => x.name)).toEqual(['main', 'feature/a', 'origin/a'])
+    expect(tipRefs([{ kind: 'tag', name: 'v1' }])).toEqual([])
   })
 })
 

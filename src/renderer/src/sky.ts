@@ -54,6 +54,35 @@ export function flightPath(from: Point, to: Point, view: { top: number; height: 
   return `M${from.x} ${y1}Q${Math.max(from.x, to.x) + bend} ${(y1 + y2) / 2} ${to.x} ${y2}`
 }
 
+const r1 = (n: number) => Math.round(n * 10) / 10
+
+/**
+ * 드래그로 병합 (12-24): the line from one star to another (or to the pointer), as a constellation is drawn —
+ * thin, with small stars on it. It ends `trim` short of each centre. The more upright it is the more it bows
+ * to the right, so it does not lie on the lane both stars may share. null = too close to draw.
+ */
+export function joinLine(a: Point, b: Point, o: { lane: number; trim: [number, number] }): { d: string; stars: Point[] } | null {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const len = Math.hypot(dx, dy)
+  if (len <= o.trim[0] + o.trim[1]) return null
+  const bow = Math.min(o.lane * 2.5, Math.abs(dy) / 3) * (Math.abs(dy) / len)
+  const c = { x: (a.x + b.x) / 2 + bow * 2, y: (a.y + b.y) / 2 }
+  // Shorten from both ends toward the control point: the line leaves each star the way it curves.
+  const from = (p: Point, trim: number): Point => {
+    const l = Math.hypot(c.x - p.x, c.y - p.y)
+    return { x: p.x + ((c.x - p.x) * trim) / l, y: p.y + ((c.y - p.y) * trim) / l }
+  }
+  const [s, e] = [from(a, o.trim[0]), from(b, o.trim[1])]
+  const on = (t: number): Point => {
+    const [u, v, w] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t]
+    return { x: r1(u * s.x + v * c.x + w * e.x), y: r1(u * s.y + v * c.y + w * e.y) }
+  }
+  const n = Math.min(5, Math.floor(len / (o.lane * 3)))
+  // Not evenly spaced: every other one sits a little further along.
+  const stars = Array.from({ length: n }, (_, i) => on((i + 1 + (i % 2 ? 0.18 : -0.12)) / (n + 1)))
+  return { d: `M${r1(s.x)} ${r1(s.y)}Q${r1(c.x)} ${r1(c.y)} ${r1(e.x)} ${r1(e.y)}`, stars }
+}
+
 /** The button under the pointer whose result the graph can show. */
 export type Hint = 'commit' | 'amend' | 'push' | 'pull'
 

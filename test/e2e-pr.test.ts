@@ -168,12 +168,12 @@ describe.skipIf(!run)('Electron flow — PR', () => {
     await gone(v)
   })
 
-  it('drag a branch that is not checked out onto main: only 「PR 만들기」, filled for the two', async () => {
+  it('drag a branch that is not checked out onto main: Merge into main, and 「PR 만들기」 filled for the two', async () => {
     await chip('docs/readme').dragTo(chip('main'))
     const m = page.getByRole('menu')
     await m.waitFor({ timeout: 5000 })
-    expect(await m.getByRole('menuitem').allTextContents()).toEqual([expect.stringContaining('docs/readme → main')])
-    await m.getByRole('menuitem').click()
+    expect(await m.getByRole('menuitem').allTextContents()).toEqual([expect.stringMatching(/Merge.*docs\/readme → main/), expect.stringMatching(/PR 만들기.*docs\/readme → main/)])
+    await m.getByRole('menuitem', { name: /PR 만들기/ }).click()
     const s = sheet()
     await expect.poll(() => s.getByRole('textbox', { name: 'PR 제목' }).inputValue(), { timeout: 5000 }).toBe('docs: how to test')
     expect(await s.getByRole('combobox', { name: '보낼 브랜치' }).inputValue()).toBe('docs/readme')
@@ -186,7 +186,12 @@ describe.skipIf(!run)('Electron flow — PR', () => {
     await chip('feature/search').dragTo(chip('main'))
     const m = page.getByRole('menu')
     await m.waitFor({ timeout: 5000 })
-    expect(await m.getByRole('menuitem').count()).toBe(3)
+    expect(await m.getByRole('menuitem').allTextContents()).toEqual([
+      expect.stringMatching(/Merge.*feature\/search → main/),
+      expect.stringMatching(/Merge.*main → feature\/search/),
+      expect.stringContaining('Rebase'),
+      expect.stringMatching(/PR 만들기.*feature\/search → main/)
+    ])
     await page.keyboard.press('Escape')
     await gone(m)
   })

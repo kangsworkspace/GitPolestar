@@ -382,8 +382,8 @@ export interface TailApi {
   mergeDoc(repo: string, path: string): Promise<Result<import('./conflict').MergeDoc>>
   /** The commits 「여기서부터 다시 정리…」 would rewrite (M4b) */
   rebasePlan(repo: string, from: string): Promise<Result<import('./rebase').RebasePlan>>
-  /** 충돌 미리 알림 (M4c): trial merges of the current branch with its targets (merge-tree, nothing written) */
-  predict(repo: string, picked?: string): Promise<import('./predict').Prediction>
+  /** 충돌 미리 알림 (M4c): trial merges of the current branch with its targets (merge-tree, nothing written). `into`: only `picked` into that branch */
+  predict(repo: string, picked?: string, into?: string): Promise<import('./predict').Prediction>
   /** Open PRs through the logged-in gh (M4b) */
   prs(repo: string): Promise<{ state: import('./pr').GhState; prs: import('./pr').PullRequest[] }>
   /** gh pr create (M4b) */
