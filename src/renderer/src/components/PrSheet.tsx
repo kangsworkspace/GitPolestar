@@ -51,7 +51,7 @@ export function PrSheet({ tab }: { tab: Tab }) {
     const other = tab.refs?.refs.find((r) => r.kind === 'remote' && bareName(tab.refs?.remotes ?? [], r.name) === base)?.name
     if (!head || head !== current || !other) return
     let live = true
-    void clashFiles(root, other).then((n) => live && setClash(n))
+    void clashFiles(root, { head, other }).then((n) => live && setClash(n))
     return () => {
       live = false
     }

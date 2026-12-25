@@ -1,5 +1,6 @@
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { tipRefs } from '@shared/drop'
 import { t } from '@shared/i18n'
 import type { Commit, RefList } from '@shared/types'
 import { facesOf } from '../graph/faces'
@@ -13,12 +14,15 @@ import { branchMenu, checkoutRow, commitMenu, switchToRef } from '../menus'
 import { ancestorMask } from '../rows'
 import { flightPath, foresee, type Foresee, type Point } from '../sky'
 import { colWidths, dragCol, template, type ColId } from '../cols'
+import { useDrop } from '../drop'
 import { useStore, WIP, type Tab } from '../store'
 import { Band } from './Band'
 import { Chips, type ChipHandlers } from './Chips'
 import { Face } from './Face'
 import { Flight } from './Flight'
 import { Icon } from './Icon'
+import { Grab, JoinLine, landing } from './JoinLine'
+import { refTarget } from './refDrag'
 import { Toast } from './Toast'
 import { ViewBar } from './ViewBar'
 import { useDrag } from './Splitter'
@@ -149,7 +153,18 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
   const w = colWidths({ ref: theme.m.refCol, hash: theme.m.hashCol }, saved, listWidth, gw)
   const cols = template(w, gw, !!theme.showHash)
 
+  // 드래그로 병합 (12-24): the row whose star is held stays mounted while the list scrolls — an element that
+  // is gone gets no dragend.
+  const held = useDrop((s) => (s.src?.root === tab.root ? tab.index.get(s.src.at) : undefined))
+  const rangeExtractor = useCallback(
+    (r: Range) => {
+      const out = defaultRangeExtractor(r)
+      return held === undefined || held >= r.count || out.includes(held) ? out : [...out, held].sort((a, b) => a - b)
+    },
+    [held]
+  )
   const virt = useVirtualizer({
+    rangeExtractor,
     count: tab.list.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => g.rh,
@@ -162,7 +177,7 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
   }, [g.rh, virt])
 
   const items = virt.getVirtualItems()
-  const last = items.length ? items[items.length - 1].index : 0
+  const last = virt.range?.endIndex ?? 0
   useEffect(() => {
     if (!tab.end && !tab.loading && last > tab.list.length - PREFETCH_ROWS) void loadMore(tab.root)
   }, [last, tab.end, tab.loading, tab.list.length, tab.root, loadMore])
@@ -199,6 +214,26 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
   // new in the list has its own birth instead (motion.css .pole).
   const [flight, setFlight] = useState<{ path: string; left: number; to: string; at: number } | null>(null)
   const was = useRef<{ root: string; head?: string; star: Point; index: Map<string, number> } | null>(null)
+  /** Where a commit's star is drawn, in the graph column */
+  const starAt = useCallback(
+    (i: number): Point => {
+      const col = tab.rows[i].col
+      return { x: isCut(g, gw, col) ? gw - (g.dot + g.headGap + g.lw) : laneX(g, col), y: i * g.rh + g.rh / 2 }
+    },
+    [tab.rows, g, gw]
+  )
+  const starOf = useCallback(
+    (hash: string) => {
+      const i = tab.index.get(hash)
+      return i === undefined || !tab.rows[i] ? undefined : starAt(i)
+    },
+    [tab.index, tab.rows, starAt]
+  )
+  const colorOf = (hash: string) => colorVar(tab.rows[tab.index.get(hash) ?? -1]?.color ?? -1, laneCount)
+  const graphLeft = useCallback(() => {
+    const cell = scrollRef.current?.querySelector<HTMLElement>('.gwrap')
+    return cell ? (cell.parentElement?.offsetLeft ?? 0) + cell.offsetLeft : 0
+  }, [])
   useLayoutEffect(() => {
     const at = headHash === undefined ? undefined : tab.index.get(headHash)
     const old = was.current
@@ -206,17 +241,14 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
       was.current = null
       return
     }
-    const col = tab.rows[at].col
-    const r = g.dot + g.headGap + g.lw
-    const star = { x: isCut(g, gw, col) ? gw - r : laneX(g, col), y: at * g.rh + g.rh / 2 }
+    const star = starAt(at)
     was.current = { root: tab.root, head: headHash, star, index: tab.index }
     const el = scrollRef.current
     if (!el || !headHash || old?.root !== tab.root || old.head === headHash || !old.index.has(headHash)) return
     if (document.documentElement.dataset.motion !== 'on' || marks.head !== 'polestar') return
     const path = flightPath(old.star, star, { top: el.scrollTop, height: el.clientHeight, row: g.rh, lane: g.lane })
-    const cell = el.querySelector<HTMLElement>('.gwrap')
-    if (path && cell) setFlight({ path, left: (cell.parentElement?.offsetLeft ?? 0) + cell.offsetLeft, to: headHash, at: Date.now() })
-  }, [headHash, tab.root, tab.index, tab.rows, g, gw, marks])
+    if (path) setFlight({ path, left: graphLeft(), to: headHash, at: Date.now() })
+  }, [headHash, tab.root, tab.index, tab.rows, g, marks, starAt, graphLeft])
   useEffect(() => {
     if (!flight) return
     const h = setTimeout(() => setFlight(null), FLIGHT_MS)
@@ -310,6 +342,9 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
         }}
         tabIndex={0}
         onKeyDown={onKey}
+        // Let go over nothing: taken here, so the drag ends at once instead of flying back first.
+        onDragOver={(e) => useDrop.getState().src && e.preventDefault()}
+        onDrop={() => useDrop.getState().end()}
         role="listbox"
         aria-label={t('list.title')}
       >
@@ -356,6 +391,7 @@ export function CommitList({ tab, theme, children }: { tab: Tab; theme: Theme; c
               />
             )
           })}
+          <JoinLine root={tab.root} list={scrollRef} left={graphLeft} star={starOf} color={colorOf} lane={g.lane} r={g.dot + g.headGap + g.lw} />
           {flight && <Flight key={flight.at} path={flight.path} left={flight.left} r={g.dot + g.headGap + 0.5} />}
         </div>
         {tab.loading && tab.list.length > 0 && <div className="more">{t('list.more')}</div>}
@@ -400,6 +436,7 @@ const Row = memo(function Row(p: {
   const chips = useMemo(() => chipsFor(c.refs, p.refs), [c.refs, p.refs])
   const laneColor = colorVar(p.row.color, p.laneCount)
   const cls = ['row', p.selected && 'sel', p.isWip && 'wip', c.stash && 'st', p.dim && 'dim'].filter(Boolean).join(' ')
+  const tip = useMemo(() => (tipRefs(chips).length ? refTarget(() => (useDrop.getState().src?.at === c.hash ? undefined : landing(chips)), c.hash) : undefined), [chips, c.hash])
   const on = useMemo<ChipHandlers>(() => ({ ...p.on, hover: (x) => p.onFocusRef(!!x) }), [p.on, p.onFocusRef])
   return (
     <div
@@ -426,10 +463,11 @@ const Row = memo(function Row(p: {
             <span className="nm">{p.soon.chip.name}</span>
           </span>
         )}
-        <Chips chips={chips} color={laneColor} on={on} leaves={p.leaves?.chip} />
+        <Chips chips={chips} color={laneColor} on={on} leaves={p.leaves?.chip} at={c.hash} />
       </div>
-      <div className={p.fade ? 'gwrap fade' : 'gwrap'} title={c.author && `${c.author} · ${shortDate(c.time)}`}>
+      <div className={p.fade ? 'gwrap fade' : 'gwrap'} title={c.author && `${c.author} · ${shortDate(c.time)}`} {...tip}>
         <GraphCell row={p.row} commit={c} isWip={p.isWip} isHead={p.isHead} g={p.g} laneCount={p.laneCount} width={p.gw} marks={p.marks} born={p.born !== undefined} soon={!!p.soon?.star} face={p.face} />
+        {tip && <Grab chips={chips} at={c.hash} x={isCut(p.g, p.gw, p.row.col) ? p.gw - (p.g.dot + p.g.headGap + p.g.lw) : laneX(p.g, p.row.col)} color={laneColor} />}
       </div>
       <div className="msg">
         {c.stash && <span className="sth">{t('stash.title')}</span>}

@@ -439,7 +439,7 @@ function registerIpc(): void {
     })
   })
   ipcMain.handle('git:refs', (_e, repo: string) => readRefs(repo))
-  ipcMain.handle('git:predict', (_e, repo: string, picked?: string) => predict(repo, { picked }))
+  ipcMain.handle('git:predict', (_e, repo: string, picked?: string, into?: string) => predict(repo, { picked, into }))
   ipcMain.handle('git:show', (_e, repo: string, hash: string, quiet?: boolean) => readCommit(repo, hash, !!quiet))
   ipcMain.handle('git:status', (_e, repo: string, quiet?: boolean) => readStatus(repo, !!quiet))
   ipcMain.handle('settings:get', () => {

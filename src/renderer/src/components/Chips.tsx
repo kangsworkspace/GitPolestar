@@ -1,4 +1,4 @@
-import type { CSSProperties, DragEvent, MouseEvent } from 'react'
+import type { CSSProperties, MouseEvent } from 'react'
 import type { Chip } from '../format'
 import { Icon } from './Icon'
 import { usePr, usePrMap } from '../pr'
@@ -8,9 +8,8 @@ import { useStore } from '../store'
 import { useClashMap } from '../predict'
 import { t } from '@shared/i18n'
 import { clashTitle } from '@shared/predict'
-import { canDrop, canLand, clashFor, useDrop } from '../drop'
-
-const DRAG_TYPE = 'application/x-gitpolestar-ref'
+import { canDrop, clashFor, useDrop } from '../drop'
+import { refSource, refTarget } from './refDrag'
 
 export interface ChipHandlers {
   /** Double click — switch (2판) */
@@ -20,7 +19,8 @@ export interface ChipHandlers {
   hover?: (c: Chip | null) => void
 }
 
-export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: string; on?: ChipHandlers; leaves?: string }) {
+/** `at` = the commit they sit on (끌어 놓기) */
+export function Chips({ chips, color, on, leaves, at }: { chips: Chip[]; color: string; on?: ChipHandlers; leaves?: string; at?: string }) {
   const prs = usePrMap()
   // 충돌 미리 알림 (M4c): a label of a branch that would collide with HEAD gets two leaning stars.
   const active = useStore((s) => s.active)
@@ -33,38 +33,8 @@ export function Chips({ chips, color, on, leaves }: { chips: Chip[]; color: stri
   useDrop((s) => s.clash)
   if (!chips.length) return null
   const drag = (c: Chip) => {
-    if (!on?.dbl || c.kind === 'tag' || !active) return {}
-    return {
-      draggable: true,
-      onDragStart: (e: DragEvent) => {
-        e.dataTransfer.setData(DRAG_TYPE, c.name)
-        e.dataTransfer.effectAllowed = 'move'
-        useDrop.getState().start(active, ref(c))
-      },
-      onDragEnd: () => useDrop.getState().end(),
-      onDragEnter: (e: DragEvent) => {
-        if (!canLand(ref(c))) return
-        e.preventDefault()
-        useDrop.getState().enter(c.key, ref(c))
-      },
-      onDragOver: (e: DragEvent) => {
-        if (!canLand(ref(c))) return
-        e.preventDefault()
-        e.dataTransfer.dropEffect = 'move'
-        if (useDrop.getState().over !== c.key) useDrop.getState().enter(c.key, ref(c))
-      },
-      // Moving onto the label's own text / icon is not leaving it.
-      onDragLeave: (e: DragEvent) => {
-        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
-        useDrop.getState().leave(c.key)
-      },
-      onDrop: (e: DragEvent) => {
-        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
-        e.preventDefault()
-        e.stopPropagation()
-        useDrop.getState().drop(ref(c), e.clientX, e.clientY)
-      }
-    }
+    if (!on?.dbl || c.kind === 'tag' || !active || !at) return {}
+    return { ...refSource(active, ref(c), at), ...refTarget(() => ({ key: c.key, ref: ref(c) }), at) }
   }
   /** While dragging: the label under the pointer (data-drop) — its stars shake when the two would collide. */
   const dropState = (c: Chip) => {

@@ -23,6 +23,7 @@ import {
   type PredictTarget,
   type Prediction
 } from '../../shared/predict'
+import type { RefList } from '../../shared/types'
 import { readConflictState } from './conflict'
 import { readRefs } from './repo'
 import { gitBinary, runGit } from './runGit'
@@ -113,11 +114,25 @@ async function tryOne(root: string, head: string, to: PredictTarget & { tip: str
   return done('clash', { files })
 }
 
+/** Only the branch that was dragged */
+function pair(refs: RefList, name: string | undefined): PredictTarget[] {
+  const r = refs.refs.find((x) => (x.kind === 'local' || x.kind === 'remote') && x.name === name)
+  return r ? [{ name: r.name, kind: 'picked', tip: r.target }] : []
+}
+
+/** What the current branch is tried against */
+async function around(root: string, refs: RefList, branch: string, opt: { picked?: string; max?: number }): Promise<PredictTarget[]> {
+  const me = refs.refs.find((r) => r.kind === 'local' && r.name === branch)
+  const def = await defaultBranch(root, refs.remotes ?? [], me?.upstreamRemote)
+  return pickTargets(refs, { picked: opt.picked, defaultBranch: def, max: opt.max })
+}
+
 /**
  * Trial-merge the current branch with each target. Skips (with a reason) when stopped on conflicts
  * or not on a branch. `picked` is a branch the user asked about (branch menu 「충돌 미리 보기」).
+ * `into`: that pair alone, as if `into` were checked out (드래그로 병합).
  */
-export async function predict(root: string, opt: { picked?: string; max?: number } = {}): Promise<Prediction> {
+export async function predict(root: string, opt: { picked?: string; max?: number; into?: string } = {}): Promise<Prediction> {
   const t0 = performance.now()
   const none = (skipped: string, branch: string | null = null, head = ''): Prediction => ({
     branch,
@@ -130,12 +145,11 @@ export async function predict(root: string, opt: { picked?: string; max?: number
   if (await readConflictState(root)) return none(t('predict.skip.conflict'))
   const refs = await readRefs(root)
   if (!refs.ok) return none(refs.error)
-  const head = refs.value.head.hash ?? ''
-  const branch = refs.value.head.detached ? null : (refs.value.head.branch ?? null)
+  const onto = opt.into === undefined ? undefined : refs.value.refs.find((r) => r.kind === 'local' && r.name === opt.into)
+  const head = (opt.into === undefined ? refs.value.head.hash : onto?.target) ?? ''
+  const branch = opt.into ?? (refs.value.head.detached ? null : (refs.value.head.branch ?? null))
   if (!branch || !head) return none(t('predict.skip.noBranch'), branch, head)
-  const me = refs.value.refs.find((r) => r.kind === 'local' && r.name === branch)
-  const def = await defaultBranch(root, refs.value.remotes ?? [], me?.upstreamRemote)
-  const targets = pickTargets(refs.value, { picked: opt.picked, defaultBranch: def, max: opt.max })
+  const targets = onto ? pair(refs.value, opt.picked) : await around(root, refs.value, branch, opt)
   const sup = await mergeTreeSupported(root)
 
   let tmp: string | null = null
